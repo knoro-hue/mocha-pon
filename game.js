@@ -165,7 +165,7 @@ const start = (n, saved) => {
   S.run = { n, g: G.save() }; store(); if (saved) check();
 };
 const hints = (off) => { for (const v of V.values()) v.was = v.h, v.h = null; if (!off) for (const q of G.groups()) { const f = !q.sp && giftFor(q.cells.length); if (f) for (const [x, y] of q.cells) V.get(G.grid[y][x]).h = f; } for (const v of V.values()) if (v.h && v.h !== v.was) v.sv += 2.2; };
-const mood = (p, s) => { pet.set(p === 'sit' ? 'idle' : p === 'swipe' ? 'point' : p, s); if (p !== 'sleep') pet.kick(0.7); };
+const mood = (p, s) => { const m = p === 'sit' ? 'idle' : p === 'swipe' ? 'point' : p; if (pet.mood === m) { pet.until = s ? pet.t + s : 0; return; } pet.set(m, s); }; // 同じポーズ中は、やり直さない
 const wait = (ms) => new Promise((r) => line.push({ at: now + ms / 1000, f: r }));
 const puff = (x, y, c, n = 7) => { if (calm) n = 2; for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, v = 2 + Math.random() * 5; spark(thick(), { x: px(x), y: py(y), z: Math.random() < 0.3 && tilt > 0.1 ? 1.6 : 0, vx: Math.cos(a) * v * cell, vy: Math.sin(a) * v * cell - cell * 2, t: 0, l: 0.45 + Math.random() * 0.25, c, r: (0.06 + Math.random() * 0.08) * cell, k: i % 3, a: Math.random() * 6 }); } };
 const word = (s, x, y, size, c, l = 0.95) => words.push({ s, x: Math.max(size * 1.4, Math.min(innerWidth - size * 1.4, px(x))), y: py(y), size, c, t: 0, l, r: (Math.random() - 0.5) * 0.2 });
@@ -181,16 +181,16 @@ const show = (ev) => {
         case 'make': see(e.p, e.x, e.y, { s: 0.1 }); play.make(); say(e.p.k, 3); rings.push({ x: e.x, y: e.y, t: 0, l: 0.4, R: 1.4, c: '#fff' }); mood('wow', 1.2); break;
         case 'merge': if (v) Object.assign(v, { go: e.to, gt: 0, slow: 1 }); dimTo = 1; if (!orb) orb = { x: e.to[0], y: e.to[1], t: 0, l: 1.15 }; break;
         case 'turn': V.delete(e.old); see(e.p, e.x, e.y, { s: 0.3 }); play.pop(pops++); puff(e.x, e.y, '#fff', 3); break;
-        case 'charge': { const o = v || see(e.p, e.x, e.y); o.ch = 0; o.cl = e.len / 1000; o.go = undefined; dimTo = 1; play.charge(e.len / 1000); mood('wow', 0.8); line.push({ at: now + (e.len / 1000) * 0.55, f: () => { play.make(); shake = Math.max(shake, 0.18); rings.push({ x: e.x, y: e.y, t: 0, l: 0.45, R: 1.7, c: COLOR[e.p.c]?.hi || '#fff' }); puff(e.x, e.y, '#fff', 5); } }); break; }
-        case 'use': V.delete(e.p); count('sp'); mood('cheer', 1.6); break;
-        case 'combo': orb = null; count('sp'); shake = 0.5; mood('cheer', 2.6); dimTo = 1; flash = { t: 0, l: 0.35, c: '#fff' }; word('合体にゃー！', e.x, e.y - 1.2, 46, '#ffe066', 1.3); rings.push({ x: e.x, y: e.y, t: 0, l: 0.5, R: 3, c: '#ffe27a' }); break;
+        case 'charge': { const o = v || see(e.p, e.x, e.y); o.ch = 0; o.cl = e.len / 1000; o.go = undefined; dimTo = 1; play.charge(e.len / 1000); line.push({ at: now + (e.len / 1000) * 0.55, f: () => { play.make(); shake = Math.max(shake, 0.18); rings.push({ x: e.x, y: e.y, t: 0, l: 0.45, R: 1.7, c: COLOR[e.p.c]?.hi || '#fff' }); puff(e.x, e.y, '#fff', 5); } }); break; }
+        case 'use': V.delete(e.p); count('sp'); break;
+        case 'combo': orb = null; count('sp'); shake = 0.5; dimTo = 1; flash = { t: 0, l: 0.35, c: '#fff' }; word('合体にゃー！', e.x, e.y - 1.2, 46, '#ffe066', 1.3); rings.push({ x: e.x, y: e.y, t: 0, l: 0.5, R: 3, c: '#ffe27a' }); break;
         case 'run': for (const k of [-1, 1]) runs.push({ d: e.d, k, x: e.x, y: e.y, c: e.c, t: 0, st: e.s / 1000 }); glowBand(e); shake = Math.max(shake, 0.22); if (!words.some((w) => (w.s === 'びゅーん！' && w.t < 0.5) || w.s === '合体にゃー！')) word('びゅーん！', e.x, e.y - 0.9, 34, '#a8e4ff', 1.4); play.run(); break;
         case 'boom': booms.push({ x: e.x, y: e.y, R: e.R + 0.6, t: 0, l: e.l }); shake = Math.max(shake, 0.3); line.push({ at: now + e.l * 0.2, f: () => { rings.push({ x: e.x, y: e.y, t: 0, l: 0.9, R: e.R + 2.4, c: '#fff' }); puff(e.x, e.y, '#ffb347', 14); puff(e.x, e.y, '#ffe066', 14); shake = 0.75; flash = { t: 0, l: 0.4, c: '#fff3c4' }; word('どっかーん！', e.x, e.y - e.R * 0.75, e.R > 2 ? 60 : 46, '#ffb347', 1.7); } }); play.boom(); break;
         case 'nova': rings.push({ x: e.x, y: e.y, t: 0, l: 1.6, R: 13, c: '#fff1c4', fill: 1 }); shake = 0.9; flash = { t: 0, l: 0.7, c: '#fff' }; word('ぜんぶ消えるにゃー！', G.w / 2 - 0.5, G.h / 2, 38, '#ffc2cb', 1.8); play.boom(); play.ring(); break;
         case 'ring': see({ k: 'bell', c: e.c, tmp: 1 }, e.x, e.y, { life: e.all + 0.35, all: e.all + 0.35, ring: 1 }); e.cells.forEach(([x, y], n) => glow.push({ x: e.x, y: e.y, a: x, b: y, t: -(e.when[n] - 0.42), c: RAINBOW[n % 6], bend: n % 2 ? 1 : -1 })); play.ring(); flash = { t: 0, l: 0.4, c: '#fff' }; word('みーんな集まれ！', G.w / 2 - 0.5, e.y - 1.2, 34, '#d9c2ff', 1.5); break;
         case 'box': puff(e.x, e.y, '#d99b58', 8); play.box(); if (e.hp <= 0) { V.delete(e.p); } else if (v) v.sv += 5; break;
         case 'mat': mats[e.y][e.x] = e.n; puff(e.x, e.y, '#fff6e4', 6); break;
-        case 'catch': if (v) V.delete(e.p); play.ring(); mood('cheer', 1.6); break;
+        case 'catch': if (v) V.delete(e.p); play.ring(); break;
         case 'goal': if (e.key[0] === 'c' && e.key.length === 2) count('cat'); if (e.hit && $('g-' + e.key)) { const r = $('g-' + e.key).firstChild.getBoundingClientRect(); const s = proj(px(e.x), py(e.y)); flies.push({ x: s[0], y: s[1], a: r.left + r.width / 2, b: r.top + r.height / 2, t: 0, key: e.key, p: goalPiece(e.key), side: Math.random() - 0.5 }); } break;
       }
     } });
@@ -229,8 +229,8 @@ const KNEAD = 1.9, BEATS = 6; let stomps = [];
 const remix = () => {
   G.grid.forEach((r, y) => r.forEach((p, x) => { const v = p && V.get(p); if (v && (v.x !== x || v.y !== y)) Object.assign(v, { mx: v.x, my: v.y, x, y, ty: y, mt: 0, bend: Math.random() < 0.5 ? 1 : -1 }); }));
   const fur = ['#fffaf1', '#d9b48e', '#fffaf1', '#f6bd72', '#a9bccd', '#756b7e']; stomps = [];
-  for (let b = 0; b < BEATS; b++) { const at = 0.1 + (b * (KNEAD - 0.35)) / BEATS; for (let y = 0.4; y < G.h; y += 1.75) for (let x = 0.3 + ((b + Math.round(y / 1.75)) % 2) * 1.05; x < G.w; x += 2.1) stomps.push({ x: x - 0.5 + (Math.random() - 0.5) * 0.7, y: y - 0.5 + (Math.random() - 0.5) * 0.6, t: -at - Math.random() * 0.07, r: (Math.random() - 0.5) * 0.7, c: fur[Math.floor(Math.random() * 6)] }); line.push({ at: now + at + 0.13, f: () => { play.knead(b); shake = Math.max(shake, 0.16); pet.kick(0.8); } }); }
-  mood('swipe', KNEAD); word('ふみふみ！', G.w / 2 - 0.5, G.h / 2 - 0.5, 44, '#ffc2cb', KNEAD);
+  for (let b = 0; b < BEATS; b++) { const at = 0.1 + (b * (KNEAD - 0.35)) / BEATS; for (let y = 0.4; y < G.h; y += 1.75) for (let x = 0.3 + ((b + Math.round(y / 1.75)) % 2) * 1.05; x < G.w; x += 2.1) stomps.push({ x: x - 0.5 + (Math.random() - 0.5) * 0.7, y: y - 0.5 + (Math.random() - 0.5) * 0.6, t: -at - Math.random() * 0.07, r: (Math.random() - 0.5) * 0.7, c: fur[Math.floor(Math.random() * 6)] }); line.push({ at: now + at + 0.13, f: () => { play.knead(b); shake = Math.max(shake, 0.16); } }); }
+  word('ふみふみ！', G.w / 2 - 0.5, G.h / 2 - 0.5, 44, '#ffc2cb', KNEAD);
 };
 const pressed = (x, y) => { let s = 0; for (const e of stomps) { const u = e.t - 0.13; if (u < 0 || u > 0.24) continue; const d = Math.hypot(e.x - x, e.y - y); if (d < 1.15) s = Math.max(s, (1 - d / 1.15) * Math.sin((1 - u / 0.24) * 1.57)); } return s; };
 const finish = async (id) => {
@@ -258,10 +258,10 @@ const use = (k) => {
 };
 const act = (x, y) => {
   if (busy || over || !G.ok(x, y)) return; idle = now;
-  if (tool) { const k = tool, ev = G.tool(k, x, y); if (!ev) return play.no(); tool = null; S.tools[k]--; tip(''); mood('swipe', 0.8); if (k === 'punch') { flies.push({ punch: 1, x, y, t: 0 }); } return turn(ev); }
+  if (tool) { const k = tool, ev = G.tool(k, x, y); if (!ev) return play.no(); tool = null; S.tools[k]--; tip(''); if (k === 'punch') { flies.push({ punch: 1, x, y, t: 0 }); } return turn(ev); }
   const p = G.at(x, y), n = p ? G.group(x, y).length : 0, ev = G.tap(x, y); pet.look((px(x) - 70) / 170, (py(y) - innerHeight + 110) / 260); pet.lookT = pet.t;
   if (!ev) { const v = p && V.get(p); if (v) v.no = 0.35; return play.no(); }
-  lesson = ''; pet.kick(0.5); try { navigator.vibrate?.(8); } catch { /* 非対応 */ }
+  lesson = ''; try { navigator.vibrate?.(8); } catch { /* 非対応 */ }
   turn(ev);
 };
 // 指の位置をマスにする。画面が動いても合うよう、描いている面の「今の位置」を毎回測る
@@ -419,7 +419,7 @@ const frame = (ms) => {
     const t = Math.min(1, orb.t) ** 2.2, x = px(orb.x), y = py(orb.y), h = cell * (0.8 + t * 1.2), r = cell * (0.15 + t * 0.85) * (1 + Math.sin(now * 38) * 0.05 * t); on(x, y, 0, 1, () => halo(x, y, r * 2.6, '#ffd27a', t * 0.8)); on(x, y, h, 0, () => { halo(x, y, r * 2, '#ffe9a0', t); const q = g.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r); q.addColorStop(0, '#fff'); q.addColorStop(0.6, '#ffefad'); q.addColorStop(1, '#ffb74f'); g.globalAlpha = Math.min(1, t * 2); g.fillStyle = q; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.globalAlpha = 1; }); }
   for (const v of top) charge(v);
   // もちゃ。左下から、体をかたむけてのぞきこむ（右手で遊んでもかくれない）
-  const left = Math.max(0, $('play').getBoundingClientRect().left); pet.side = 1; pet.talk = lips(); pet.step(dt); const big = innerWidth < 355 ? 45 : 60; pet.draw(g, left + big, innerHeight + 7, big, 0.07);
+  const left = Math.max(0, $('play').getBoundingClientRect().left); g.save(); g.setTransform(dpr, 0, 0, dpr, 0, 0); /* 画面が揺れても、猫は揺らさない */ pet.side = 1; pet.talk = lips(); pet.step(dt); const big = innerWidth < 355 ? 45 : 60; pet.draw(g, left + big, innerHeight + 7, big, 0.07); g.restore();
   // 光・輪・ロケット・粒・飛ぶ目標
   g.lineCap = g.lineJoin = 'round'; glow = glow.filter((e) => (e.t += dt) < 0.75);
   for (const e of glow) if (e.t > 0) {

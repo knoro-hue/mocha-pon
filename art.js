@@ -132,7 +132,8 @@ const flopEar = (g, C, t) => { for (const k of [-1, 1]) { g.save(); g.translate(
 const curl = (g, C, w) => { g.save(); g.translate(C.long ? 1.2 : 0.98, -0.5); g.rotate(w * 0.22); g.lineCap = 'round'; if (C.long) g.scale(1.2, 1.2); for (const [l, c] of [[0.42, BRUSH], [0.33, C.tail]]) { g.strokeStyle = c; g.lineWidth = l; g.beginPath(); g.arc(0.12, 0, 0.24, 2.4, 6.6); g.stroke(); } g.restore(); };
 // 顔の線。o: lx,ly 向き / open 目の開き / eye 'dot'|'joy'|'sleep'|'star'|'wink' / mouth 0〜1
 const face = (g, coat, o) => {
-  const lx = (o.lx || 0) * 0.1, ly = (o.ly || 0) * 0.07 + FACE, eye = o.eye || 'dot', open = o.open ?? 1, K = coat === 'kuro' ? '#17101c' : BRUSH; g.lineCap = g.lineJoin = 'round';
+  const lx = 0, ly = FACE, gx = (o.lx || 0) * 0.022, gy = (o.ly || 0) * 0.016, // 目・鼻・口は体に固定。視線は、ひとみだけを目の中で動かす
+     eye = o.eye || 'dot', open = o.open ?? 1, K = coat === 'kuro' ? '#17101c' : BRUSH; g.lineCap = g.lineJoin = 'round';
   for (const k of [-1, 1]) wash(g, k * 0.7 + lx * 0.8, ly + 0.21, 0.24, 0.16, '#ff9fae', 0.75); // ほっぺ
   const D = COAT[coat]; if (D.dog) { oval(g, lx * 1.2, ly + 0.17, 0.3, 0.2, D.solid ? D.shade : '#fffefa'); if (D.brow) for (const k of [-1, 1]) oval(g, k * 0.34 + lx, ly - 0.3, 0.1, 0.075, D.brow); }
   for (const k of [-1, 1]) {
@@ -140,7 +141,7 @@ const face = (g, coat, o) => {
     line(g, K, 0.03, () => { const X = x + k * 0.05, d = o.sad ? 0.05 : 0.018; g.moveTo(X - k * 0.055, y - 0.29 - d); g.quadraticCurveTo(X, y - 0.33, X + k * 0.055, y - 0.29 + d); });
     if (e === 'wink') line(g, K, 0.072, () => { g.moveTo(x + 0.13, y - 0.12); g.lineTo(x - 0.11, y - 0.005); g.lineTo(x + 0.13, y + 0.07); });
     else if (e === 'joy' || e === 'sleep' || open < 0.15) line(g, K, 0.07, () => { const d = e === 'joy' ? -1 : 1; g.moveTo(x - 0.13, y - d * 0.05); g.quadraticCurveTo(x, y + d * 0.13, x + 0.13, y - d * 0.05); });
-    else { g.save(); g.translate(x, y); g.scale(1, open); oval(g, 0, 0, 0.158, 0.168, K); oval(g, 0, 0.008, 0.134, 0.143, D.eye || '#d9b24c'); g.save(); g.beginPath(); g.ellipse(0, 0.008, 0.134, 0.143, 0, 0, 7); g.clip(); oval(g, 0, -0.12, 0.17, 0.1, 'rgba(60,40,25,.38)'); oval(g, 0, 0.12, 0.1, 0.05, 'rgba(255,255,220,.45)'); g.restore(); oval(g, 0, 0.0, 0.1, 0.116, '#1d1512'); const m = e === 'star' ? 1.35 : 1; oval(g, -0.045, -0.055, 0.042 * m, 0.045 * m, '#fff'); oval(g, 0.05, 0.055, 0.02 * m, 0.02 * m, '#fff'); g.restore(); }
+    else { g.save(); g.translate(x, y); g.scale(1, open); oval(g, 0, 0, 0.158, 0.168, K); oval(g, 0, 0.008, 0.134, 0.143, D.eye || '#d9b24c'); g.save(); g.beginPath(); g.ellipse(0, 0.008, 0.134, 0.143, 0, 0, 7); g.clip(); oval(g, 0, -0.12, 0.17, 0.1, 'rgba(60,40,25,.38)'); oval(g, 0, 0.12, 0.1, 0.05, 'rgba(255,255,220,.45)'); g.restore(); g.translate(gx, gy); oval(g, 0, 0.0, 0.1, 0.116, '#1d1512'); const m = e === 'star' ? 1.35 : 1; oval(g, -0.045, -0.055, 0.042 * m, 0.045 * m, '#fff'); oval(g, 0.05, 0.055, 0.02 * m, 0.02 * m, '#fff'); g.restore(); }
   }
   for (const k of [-1, 1]) line(g, 'rgba(110,92,82,.5)', 0.012, () => { for (const [a, b, c] of [[0.13, 0.06, -0.05], [0.17, 0.12, 0.04]]) { const X = lx + k * 0.5, Y = ly + a; g.moveTo(X, Y); g.quadraticCurveTo(X + k * 0.25, Y + c * 0.6, X + k * 0.5, Y + b); } });
   const x = lx * 1.25, y = ly + 0.1, m = o.mouth || 0;
@@ -170,11 +171,11 @@ const paw = (g, k, up, C) => {
 };
 // 全身。底の中央が原点。高さは約2.2、横は約2.9
 export const drawCat = (g, coat, o = {}) => {
-  const C = COAT[coat], sq = o.squash || 0, t = o.ear || 0; g.save(); g.scale(1 + sq * 0.7, 1 - sq); g.rotate((o.tilt || 0) * 0.8);
+  const C = COAT[coat], sq = (o.squash || 0) + (o.nod || 0) * 0.45, t = o.ear || 0; g.save(); g.scale(1 + sq * 0.7, 1 - sq); g.rotate((o.tilt || 0) * 0.8);
   const W = o.wear || {}; WEAR[W.body]?.back?.(g);
   g.save(); g.translate(0.95, 0); g.rotate((o.tail || 0) * 0.1); g.translate(-0.95, 0); if (C.dog) curl(g, C, o.tail || 0); else paste(g, tailArt(coat)); g.restore();
-  if (C.dog !== 'flop') for (const k of [-1, 1]) { g.save(); g.scale(k, 1); g.translate((C.long ? 0.75 : 0.7) + (o.lx || 0) * k * 0.03, (C.long ? -1.58 : -1.52) + (o.nod || 0)); g.rotate(0.16 + t * (k > 0 ? 0.8 : 1)); g.scale(C.big ? 1.45 : 1.22, C.big ? 1.45 : 1.22); paste(g, earArt(coat)); g.restore(); }
-  paste(g, bodyArt(coat)); if (C.dog === 'flop') flopEar(g, C, t); g.lineCap = g.lineJoin = 'round'; WEAR[W.body]?.draw(g, 0, hullOf(coat)); g.save(); g.translate(0, (o.nod || 0) * 1.5); face(g, coat, o); g.lineCap = g.lineJoin = 'round'; WEAR[W.face]?.draw(g, (o.lx || 0) * 0.1); g.restore(); paw(g, -1, Math.max(0, o.armL || 0), C); paw(g, 1, Math.max(0, o.armR || 0), C); if (W.head) { g.save(); g.lineCap = g.lineJoin = 'round'; g.translate((o.lx || 0) * 0.04, (o.nod || 0) * 1.2); WEAR[W.head]?.draw(g); g.restore(); } g.restore();
+  if (C.dog !== 'flop') for (const k of [-1, 1]) { g.save(); g.scale(k, 1); g.translate((C.long ? 0.75 : 0.7), C.long ? -1.58 : -1.52); g.rotate(0.16 + t * (k > 0 ? 0.8 : 1)); g.scale(C.big ? 1.45 : 1.22, C.big ? 1.45 : 1.22); paste(g, earArt(coat)); g.restore(); }
+  paste(g, bodyArt(coat)); if (C.dog === 'flop') flopEar(g, C, t); g.lineCap = g.lineJoin = 'round'; WEAR[W.body]?.draw(g, 0, hullOf(coat)); g.save(); face(g, coat, o); g.lineCap = g.lineJoin = 'round'; WEAR[W.face]?.draw(g, 0); g.restore(); paw(g, -1, Math.max(0, o.armL || 0), C); paw(g, 1, Math.max(0, o.armR || 0), C); if (W.head) { g.save(); g.lineCap = g.lineJoin = 'round'; WEAR[W.head]?.draw(g); g.restore(); } g.restore();
 };
 
 // ---- ばねで動く、生きた猫 ----
@@ -189,10 +190,10 @@ export class Pet {
     if (this.until && t > this.until) this.set('idle');
     if (t - (this.lookT ?? -9) > 2.5) this.want = [sin(t * 0.55) * 0.55, sin(t * 0.37) * 0.3];
     const g = { ...S0, lx: this.want[0], ly: this.want[1], tilt: sin(t * 0.9) * 0.035, squash: sin(t * 2.4) * 0.014, armL: 0, armR: 0, mouth: this.talk };
-    if (m === 'cheer') Object.assign(g, { armL: 0.92 + sin(t * 15) * 0.1, armR: 0.92 - sin(t * 15) * 0.1, hop: Math.abs(sin((t - this.from) * 7.5)) * 0.32, tilt: sin(t * 7.5) * 0.07, ear: 0.08 });
-    else if (m === 'wow') Object.assign(g, { armL: 0.85 + sin(t * 9) * 0.05, nod: -0.04, ear: -0.12, tilt: -0.05 });
-    else if (m === 'point') Object.assign(g, { armL: 1 + sin(t * 8) * 0.06, tilt: -0.07 });
-    else if (m === 'worry') Object.assign(g, { ear: 0.32, tilt: sin(t * 5) * 0.03, nod: 0.04 });
+    if (m === 'cheer') Object.assign(g, { armL: 0.92 + sin(t * 4) * 0.05, armR: 0.92 - sin(t * 4) * 0.05, hop: Math.max(0, sin((t - this.from) * 4.2)) * 0.16, tilt: sin((t - this.from) * 2.1) * 0.04, ear: 0.06 });
+    else if (m === 'wow') Object.assign(g, { armL: 0.85 + sin(t * 3) * 0.03, nod: -0.04, ear: -0.12, tilt: -0.05 });
+    else if (m === 'point') Object.assign(g, { armL: 1 + sin(t * 3) * 0.04, tilt: -0.07 });
+    else if (m === 'worry') Object.assign(g, { ear: 0.32, tilt: sin(t * 1.6) * 0.02, nod: 0.04 });
     else if (m === 'sad') Object.assign(g, { ear: 0.45, nod: 0.12, ly: 0.8, tilt: 0.06 });
     else if (m === 'sleep') Object.assign(g, { nod: 0.1 + sin(t * 1.5) * 0.025, tilt: 0.12, ear: 0.15, squash: sin(t * 1.5) * 0.025, lx: 0, ly: 0.5 });
     if (this.side) { [g.armL, g.armR] = [g.armR, g.armL]; g.tilt *= m === 'wow' || m === 'point' ? -1 : 1; } // 画面の左にいる時は、右の手を上げる
@@ -203,9 +204,9 @@ export class Pet {
   }
   draw(g, x, y, size, lean = 0, flip = 1) {
     const s = this.s, m = this.mood; g.save(); g.translate(x, y); g.rotate(lean); g.scale(size * flip, size); g.translate(0, -Math.max(0, s.hop));
-    drawCat(g, this.coat, { ...s, wear: this.wear, open: Math.max(0.05, s.open), sad: m === 'sad' || m === 'worry', tail: Math.sin(this.t * (m === 'cheer' ? 7 : 1.9)), eye: m === 'cheer' ? 'joy' : m === 'sleep' ? 'sleep' : m === 'wow' || m === 'point' ? 'wink' : m === 'worry' ? 'star' : 'dot' });
+    drawCat(g, this.coat, { ...s, wear: this.wear, open: Math.max(0.05, s.open), sad: m === 'sad' || m === 'worry', tail: Math.sin(this.t * (m === 'cheer' ? 3 : 1.9)), eye: m === 'cheer' ? 'joy' : m === 'sleep' ? 'sleep' : m === 'wow' || m === 'point' ? 'wink' : m === 'worry' ? 'star' : 'dot' });
     g.lineCap = 'round'; const n = this.t - (this.from || 0);
-    if (m === 'cheer' || m === 'wow' || m === 'point') { const u = 0.85 + 0.15 * Math.sin(n * 12), q = this.side ? -1 : 1; for (const [a, l] of [[-2.5, 0.3], [-2.2, 0.36], [-1.92, 0.24]]) line(g, '#e9b73c', 0.1, () => { g.moveTo(Math.cos(a) * 1.75 * q, -0.75 + Math.sin(a) * 1.55); g.lineTo(Math.cos(a) * (1.75 + l * u) * q, -0.75 + Math.sin(a) * (1.55 + l * u)); }); }
+    if (m === 'cheer' || m === 'wow' || m === 'point') { const u = 0.92 + 0.08 * Math.sin(n * 5), q = this.side ? -1 : 1; for (const [a, l] of [[-2.5, 0.3], [-2.2, 0.36], [-1.92, 0.24]]) line(g, '#e9b73c', 0.1, () => { g.moveTo(Math.cos(a) * 1.75 * q, -0.75 + Math.sin(a) * 1.55); g.lineTo(Math.cos(a) * (1.75 + l * u) * q, -0.75 + Math.sin(a) * (1.55 + l * u)); }); }
     if (m === 'sleep') { g.fillStyle = BRUSH; for (let i = 0; i < 2; i++) { const u = (this.t * 0.4 + i * 0.5) % 1; g.globalAlpha = Math.sin(u * Math.PI); g.font = `${0.3 + u * 0.2}px "Mochiy Pop One",sans-serif`; g.fillText('z', -1.0 - u * 0.5, -1.8 - u * 0.5); } }
     if (m === 'worry') oval(g, 1.0, -1.45 + ((this.t * 0.8) % 1) * 0.3, 0.08, 0.13, '#8fd3f5');
     if (m === 'sad') for (const k of [-1, 1]) oval(g, k * 0.42, FACE + 0.13, 0.06, 0.08, '#8fd3f5');
