@@ -45,7 +45,10 @@ const starSvg = (n, go) => `<div class="stars${go && !calm ? ' go' : ''}">` + [0
 // ---- 題名の画面 ----
 const speaker = () => { const on = S.sound; const s = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.500v5h3.500L12 19V5L7.500 9.500z" fill="currentColor"/>${on === 2 ? '<path d="M15.500 9a4.500 4.500 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/>' : on === 1 ? '<path d="M15.500 9a4.500 4.500 0 0 1 0 6"/>' : '<path d="M16 9.500l5 5M21 9.500l-5 5"/>'}</svg>`; for (const i of ['sound', 'sound2']) { $(i).innerHTML = s; $(i).setAttribute('aria-label', ['音なし', '効果音だけ', '音あり'][on]); } };
 $('sound').onclick = $('sound2').onclick = () => { S.sound = (S.sound + 2) % 3; setSound(S.sound); speaker(); store(); if (!$('play').hidden) tip(['音なし', '効果音だけ', '音あり'][S.sound], 1100); };
-const home = () => {
+// 主画面は街。3D が使えない端末だけ、題名の画面を使う
+let no3d = false;
+const home = () => { if (no3d) title(); else goTown(); };
+const title = () => {
   roll(); dress(); $('room').hidden = $('town').hidden = true; $('home').hidden = false; $('play').hidden = $('fx').hidden = $('bed').hidden = true; hush(); fitCast(); music('home');
   $('coins').textContent = S.coins;
   const n = next();
@@ -69,7 +72,7 @@ $('daily').onclick = daily;
 $('about').onclick = () => open(`<h2>遊び方</h2><div class="how"><p>同じ色が3個以上つながった所をタップ。目標を集めたらクリアです。</p><ul>
 <li ${mark({ k: 'dash', d: 'h', c: 0 })}><span><b>ロケット</b>：5個以上で登場。1列を消して飛ぶ</span></li><li ${mark({ k: 'yarn', c: 2 })}><span><b>爆弾</b>：7個以上。まわりをまとめて消す</span></li><li ${mark({ k: 'bell', c: 3 })}><span><b>にじ玉</b>：9個以上。同じ色をぜんぶ消す</span></li></ul><p>ブロックの絵がロケットなどに変わったら、押すとそれができる合図です。</p><p>必殺どうしがとなり合うと、合体してもっと派手になります。</p>
 <ul><li ${mark({ k: 'box', hp: 1 })}><span>となりで消すとこわれる。リボンつきは2回</span></li><li ${mark({ k: 'mat', n: 1 })}><span>その場所のブロックを消すとはがれる。桃色は2枚</span></li><li ${mark({ k: 'fish' })}><span>いちばん下まで落とす</span></li></ul>
-<h3>まちづくり</h3><p>パズルで稼いだコインで、お店や家、木や道を置けます。置くほど「にぎわい」が増えて、まちレベルが上がり、作れる物が増えます。お店は1日1回、売上をくれます。まちレベルと部屋の友達が多いほど、パズルのコインも増えます。</p><p>「おへや」では服・友達・家具を買えます。友達は、町におうちを建てると呼べる数が増えます。</p><h3>出典</h3><p>猫「もちゃ」の元の姿：<a href="https://knoro-hue.github.io/shukkin-musou/" target="_blank" rel="noopener">出勤無双</a>。3D表示：three.js（MIT License）。BGM：omfgdude「Chill lofi inspired」（ループ編集 qubodup）、MintoDog「Joyfully」（CC0）。</p></div>`, close);
+<h3>まちづくり</h3><p>最初の画面が町です。パズルで稼いだコインで、お店や家、木や道を置けます。右上の矢印で町を回せます。置くほど「にぎわい」が増えて、まちレベルが上がり、作れる物が増えます。お店は1日1回、売上をくれます。まちレベルと部屋の友達が多いほど、パズルのコインも増えます。</p><p>「おへや」では服・友達・家具を買えます。友達は、町におうちを建てると呼べる数が増えます。</p><h3>出典</h3><p>猫「もちゃ」の元の姿：<a href="https://knoro-hue.github.io/shukkin-musou/" target="_blank" rel="noopener">出勤無双</a>。3D表示：three.js（MIT License）。BGM：omfgdude「Chill lofi inspired」（ループ編集 qubodup）、MintoDog「Joyfully」（CC0）。</p></div>`, close);
 const brief = (n) => {
   const lv = level(n), go = () => { close(); start(n); };
   open(`<h2>ステージ ${n}</h2>${lv.hard ? '<p>むずかしい</p>' : ''}${starSvg(S.stars[n] || 0)}<div class="want">${Object.entries(lv.goals).map(([k, v]) => `<span ${mark(goalPiece(k))}>${v}</span>`).join('')}</div><p>${lv.moves}手以内に集めよう</p>${S.run ? '<p>途中のステージは消えます。</p>' : ''}<button class="big pop" id="ok">スタート</button>`, close);
@@ -195,11 +198,11 @@ const finish = async (id) => {
   const ev = G.finale(); if (ev.length) { G.moves = 0; $('mvn').textContent = 0; await wait(show(ev) + 200); if (id !== token) return; await drop(id); if (id !== token) return; }
   await wait(450); if (id !== token) return; store();
   open(`<div class="hero" data-pet="${['mocha', 'tora', 'mocha', 'kuro', 'mocha', 'shiro', 'mocha', 'blue'][n % 8]} cheer"></div><h2>クリア！</h2>${starSvg(st, 1)}<p>コイン +${pay}</p><button class="big pop" id="ok">${n < COUNT ? 'つぎへ' : 'もどる'}</button><button class="sub" id="again">もう一度</button><button class="sub" id="top">まちへ</button><p>もってるコイン ${S.coins}枚</p>`);
-  $('ok').onclick = () => { close(); home(); if (n < COUNT) brief(n + 1); }; $('again').onclick = () => { close(); start(n); }; $('top').onclick = () => { close(); goTown(); };
+  $('ok').onclick = () => { close(); if (n < COUNT) start(n + 1); else home(); }; $('again').onclick = () => { close(); start(n); }; $('top').onclick = () => { close(); goTown(); };
 };
 const failed = () => {
   const n = G.lv.n, can = S.coins >= 150; play.lose(); mood('sad', 0); say('lose', 9);
-  open(`<div class="hero" data-pet="mocha sad"></div><h2>あと少し！</h2><div class="want">${Object.entries(G.goals).filter(([, v]) => v > 0).map(([k, v]) => `<span ${mark(goalPiece(k))}>${v}</span>`).join('')}</div><button class="big pop" id="ok">${can ? '5手ふやす<small>コイン150枚</small>' : 'もう一度'}</button>${can ? '<button class="sub" id="again">もう一度</button>' : ''}<button class="sub" id="top">題名へ</button><p>コイン ${S.coins}枚</p>`);
+  open(`<div class="hero" data-pet="mocha sad"></div><h2>あと少し！</h2><div class="want">${Object.entries(G.goals).filter(([, v]) => v > 0).map(([k, v]) => `<span ${mark(goalPiece(k))}>${v}</span>`).join('')}</div><button class="big pop" id="ok">${can ? '5手ふやす<small>コイン150枚</small>' : 'もう一度'}</button>${can ? '<button class="sub" id="again">もう一度</button>' : ''}<button class="sub" id="top">まちへ</button><p>コイン ${S.coins}枚</p>`);
   const again = () => { close(); start(n); };
   $('ok').onclick = can ? () => { S.coins -= 150; G.moves += 5; over = false; close(); mood('cheer', 1.2); idle = now; check(); store(); } : again;
   if (can) $('again').onclick = again; $('top').onclick = () => { S.run = null; store(); close(); home(); };
@@ -410,8 +413,8 @@ const aimAt = (k, b) => { $('make').hidden = true; hold = { k, b }; town.begin(k
 const cost = (k) => (S.box[k] ? 0 : TW.BUILD[k].price);
 const aimBar = () => {
   if (!hold || !town.ghost) return; const { k, b } = hold, d = TW.BUILD[k], c = b ? 0 : cost(k), lack = c - S.coins, ok = town.ghost.ok;
-  bar(ok ? (lack > 0 ? `コインがあと${lack}枚たりないよ。パズルでかせごう！` : `${d.name}をどこに置く？ タップか指で動かせるよ`) : 'ここには置けないよ', ['やめる', idleTown], [c ? `おく ${c}` : 'おく', () => {
-    const g = town.ghost; if (!g?.ok || S.coins < c) return; if (b) { b.x = g.x; b.y = g.y; } else { S.coins -= c; if (S.box[k]) S.box[k]--; S.town.b.push({ k, x: g.x, y: g.y, d: d.sale ? today() : '' }); } play.box(); play.buy(); const again = !b && d.tab === 2 && (S.box[k] || S.coins >= d.price); idleTown(); changed(); const t = town.things.children.find((o) => o.userData.b === (b || S.town.b[S.town.b.length - 1])); if (t) t.userData.pop = 0.4; if (again && veil.hidden) aimAt(k);
+  bar(ok ? (lack > 0 ? `コインがあと${lack}枚たりないよ。パズルでかせごう！` : `${d.name}をどこに置く？ タップか指で動かせるよ`) : 'ここには置けないよ', ['やめる', idleTown], ['まわす', () => { play.tap(); town.spinGhost(); }], [c ? `おく ${c}` : 'おく', () => {
+    const g = town.ghost; if (!g?.ok || S.coins < c) return; if (b) { b.x = g.x; b.y = g.y; b.r = g.r; } else { S.coins -= c; if (S.box[k]) S.box[k]--; S.town.b.push({ k, x: g.x, y: g.y, r: g.r, d: d.sale ? today() : '' }); } play.box(); play.buy(); const again = !b && d.tab === 2 && (S.box[k] || S.coins >= d.price); idleTown(); changed(); const t = town.things.children.find((o) => o.userData.b === (b || S.town.b[S.town.b.length - 1])); if (t) t.userData.pop = 0.4; if (again && veil.hidden) aimAt(k);
   }, 'ok', !ok || lack > 0]);
 };
 const paintBar = (k) => { hold = { paint: k }; town.stop(); town.brush = k; const P = TW.PAINT[k]; $('make').hidden = true; bar(P ? `${P.name}：なぞって敷くよ（1マス${P.price}枚・のこり${S.coins}枚）` : 'なぞった道・池・さくを消すよ', [P ? 'けす' : '敷く', () => paintBar(P ? 'erase' : hold.back || 'path')], ['おわる', () => { idleTown(); store(); }, 'ok']); if (P) hold.back = k; };
@@ -422,30 +425,34 @@ const shelf = () => {
   if (mtab === 3) for (const k in TW.PAINT) add(k, TW.PAINT[k].name, `1マス ${TW.PAINT[k].price}枚`, '', () => { play.tap(); paintBar(k); });
   else for (const k in TW.BUILD) { const d = TW.BUILD[k]; if (d.tab !== mtab || d.one) continue; const far = d.lv > lv, own = S.box[k]; add(k, d.name, far ? `まちレベル${d.lv}` : own ? `もってる ${own}` : `${d.price}枚`, far ? 'far' : own ? 'own' : '', () => { if (far) return play.no(); play.tap(); aimAt(k); }); }
 };
-const goTown = async () => {
-  wake(); play.tap(); pet.set('idle'); for (const i of ['home', 'room', 'play', 'fx', 'bed']) $(i).hidden = true; $('town').hidden = false; G = null; music('home'); hush(); bar(''); $('coins3').textContent = S.coins;
+const goTown = async () => { roll();
+  pet.set('idle'); for (const i of ['home', 'room', 'play', 'fx', 'bed']) $(i).hidden = true; $('town').hidden = false; G = null; music('home'); hush(); bar(''); $('coins3').textContent = S.coins;
   try {
     if (!TW) { $('lvt').textContent = '町をよみこみ中…'; TW = await import('./town.js'); } S.town ??= TW.fresh(); if ($('town').hidden) return;
     town ??= new TW.Town($('view'), S.town, { folk: chat, build: info, none: () => { if (!hold) idleTown(); }, aim: () => aimBar(), paint: (k, x, y) => {
       const id = `${x},${y}`; if (x < 0 || y < 0 || x >= TW.N || y >= TW.N) return; const m = S.town.map; if (k === 'erase') { if (!m[id]) return; delete m[id]; } else { const p = TW.PAINT[k].price; if (m[id] === k || town.occ.get(id)) return; if (S.coins < p) return bar(`コインがたりないよ（1マス${p}枚）。パズルでかせごう！`, ['おわる', idleTown, 'ok']), (town.brush = null); m[id] = k; S.coins -= p; } play.pop(k === 'erase' ? 0 : 2); town.floor(); townHud(); paintBar(k);
     } });
     town.fit(); town.people(['mocha', ...S.pals], S.wear); idleTown(); townHud(); store();
-    if (!S.sawTown) { S.sawTown = 1; store(); setTimeout(() => speak('mocha', 'ここがぼくたちの町にゃ！「つくる」でお店を建てるにゃ', 6000), 500); }
-  } catch (e) { console.warn(e); town = null; open('<h2>町をひらけませんでした</h2><p>この端末では3D表示が使えないようです。パズルとおへやは、そのまま遊べます。</p><button class="big pop" id="ok">もどる</button>'); $('ok').onclick = () => { close(); home(); }; }
+    if (!S.sawTown) { S.sawTown = 1; store(); setTimeout(() => speak('mocha', 'ここがぼくたちの町にゃ！パズルで稼いで、お店を建てるにゃ', 6000), 500); }
+  } catch (e) { console.warn(e); town = null; $('town').hidden = true; open('<h2>町をひらけませんでした</h2><p>この端末では3D表示が使えないようです。パズルとおへやは、そのまま遊べます。</p><button class="big pop" id="ok">もどる</button>'); no3d = true; $('ok').onclick = () => { close(); home(); }; }
 };
 const townFrame = (dt) => {
   if (!town) return; town.frame(dt); const pop = $('gains').children;
-  gainsOn.forEach((b, i) => { const d = TW.BUILD[b.k], [x, y] = town.screen(b.x + d.size[0] / 2 - TW.N / 2, (d.h || 1.6) + 1.1, b.y + d.size[1] / 2 - TW.N / 2); if (pop[i]) pop[i].style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; });
-  if (talk) { const p = town.head(talk.id); if (!p || performance.now() > talk.end) { talk = null; $('says').hidden = true; } else { const s = $('says'), w = s.offsetWidth, h = s.offsetHeight; s.style.transform = `translate(${Math.max(6, Math.min(town.w - w - 6, p[0] - w / 2)).toFixed(1)}px,${Math.max(70, p[1] - h).toFixed(1)}px)`; } }
+  gainsOn.forEach((b, i) => { const d = TW.BUILD[b.k], [w, l] = TW.sizeOf(b.k, b.r), [x, y] = town.screen(b.x + w / 2 - TW.N / 2, (d.h || 1.6) + 1.3, b.y + l / 2 - TW.N / 2); if (pop[i]) pop[i].style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; });
+  if (talk) { const p = town.head(talk.id); if (!p || performance.now() > talk.end) { talk = null; $('says').hidden = true; } else { const s = $('says'), w = s.offsetWidth, h = s.offsetHeight; s.style.transform = `translate(${Math.max(6, Math.min(town.w - w - 6, p[0] - w / 2)).toFixed(1)}px,${Math.max(74, p[1] - h).toFixed(1)}px)`; } }
 };
-$('gotown').onclick = goTown; $('build').onclick = () => { play.tap(); shelf(); }; $('tback').onclick = () => { idleTown(); store(); home(); }; $('toden').onclick = () => { idleTown(); goDen(1); }; $('topz').onclick = () => { idleTown(); store(); const n = next(); if (S.run) start(S.run.n, S.run); else brief(n); };
-const skyLabel = () => { $('sky2').textContent = SKY[skyI][0]; }; skyLabel(); $('sky2').onclick = () => { skyI = (skyI + 1) % 4; skyLabel(); play.tap(); if (town) { town.clock = SKY[skyI][1]; town.st1 = 0; } };
+$('gotown').onclick = () => { play.tap(); goTown(); }; $('build').onclick = () => { play.tap(); shelf(); }; $('tback').onclick = () => menu(); $('rot').onclick = () => { play.tap(); if (town) town.turn++; }; $('toden').onclick = () => { idleTown(); goDen(1); }; $('topz').onclick = () => { idleTown(); store(); const n = next(); if (S.run) start(S.run.n, S.run); else brief(n); };
+const menu = () => {
+  idleTown(); play.tap(); roll(); const gift = S.gift !== today() || QUEST.some((q) => S.quest[q.k] >= q.need && !S.quest.took.includes(q.k));
+  open(`<h2 class="logo">もちゃ<i>ポン！</i></h2><div class="menu"><button id="m1">ステージをえらぶ</button><button id="m2" class="${gift ? 'dot' : ''}">おくりもの</button><button id="m3">時間：${SKY[skyI][0]}</button><button id="m4">${['音なし', '効果音だけ', '音あり'][S.sound]}</button><button id="m5">遊び方と出典</button><button id="m6">町にもどる</button></div>`, close);
+  $('m1').onclick = () => $('stages').onclick(); $('m2').onclick = () => daily(); $('m3').onclick = () => { skyI = (skyI + 1) % 4; if (town) { town.clock = SKY[skyI][1]; town.st1 = 0; } menu(); }; $('m4').onclick = () => { $('sound').onclick(); menu(); }; $('m5').onclick = () => $('about').onclick(); $('m6').onclick = close;
+};
 
 const boot = (hot) => {
   let s = hot?.S; try { s = JSON.parse(localStorage.getItem(KEY)) || s; } catch { /* 初回 */ }
   if (s) S = { ...S, ...s, tools: { ...S.tools, ...s.tools }, room: { ...S.room, ...s.room } }; if (S.run && !S.run.g) S.run = null;
   setSound(S.sound); speaker(); $('coinface').append(icon({ k: 'coin' })); $('coinface2').append(icon({ k: 'coin' })); $('coinface3').append(icon({ k: 'coin' }));
-  window.claude?.hot?.snapshot?.(() => ({ S })); home(); requestAnimationFrame(frame);
+  window.claude?.hot?.snapshot?.(() => ({ S })); requestAnimationFrame(frame); home();
 };
 if (window.claude?.hot?.ready) window.claude.hot.ready(boot); else boot(window.claude?.hot?.data ?? {});
 if (/^(localhost|127\.)/.test(location.hostname)) window.T = { get G() { return G; }, get busy() { return busy; }, get over() { return over; }, S: () => S, start, act, say, V: () => V, get pet() { return pet; }, store, get town() { return town; }, get TW() { return TW; }, at: (x, y) => [px(x), py(y)] };

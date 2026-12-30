@@ -95,6 +95,14 @@ const face = (g, coat, o) => {
   if (m > 0.06 || eye === 'joy' || eye === 'wink') { const d = 0.1 + Math.max(m, eye === 'dot' ? 0 : 0.25) * 0.17; g.fillStyle = '#f58c94'; g.strokeStyle = K; g.lineWidth = 0.045; g.beginPath(); g.moveTo(x - 0.075, y + 0.075); g.quadraticCurveTo(x - 0.06, y + 0.07 + d, x, y + 0.07 + d); g.quadraticCurveTo(x + 0.06, y + 0.07 + d, x + 0.075, y + 0.075); g.fill(); g.stroke(); }
   line(g, K, 0.055, () => { g.moveTo(x - 0.15, y + 0.03); g.quadraticCurveTo(x - 0.1, y + 0.12, x, y + 0.035); g.quadraticCurveTo(x + 0.1, y + 0.12, x + 0.15, y + 0.03); }); oval(g, x, y + 0.005, D.dog ? 0.085 : 0.045, D.dog ? 0.06 : 0.032, K);
 };
+// 立体の体に貼る絵。前と後ろを左右に並べる。前は顔と服まで描く
+export const SKINBOX = [-1.3, -1.98, 2.6, 2.06];
+export const coatOf = (coat) => COAT[coat];
+export const skin = (coat, wear = {}, o = {}) => {
+  const S = 256, c = document.createElement('canvas'), g = c.getContext('2d'), C = COAT[coat], [x, y, w, h] = SKINBOX; c.width = S * 2; c.height = S; g.fillStyle = C.patch; g.fillRect(0, 0, S * 2, S);
+  g.save(); g.beginPath(); g.rect(0, 0, S, S); g.clip(); g.scale(S / w, S / h); g.translate(-x, -y); g.save(); g.translate(0, -0.95); g.scale(1.16, 1.16); g.translate(0, 0.95); paste(g, bodyArt(coat)); if (coat === 'buchi') oval(g, 0.55, -1.25, 0.34, 0.36, C.dark); g.lineCap = g.lineJoin = 'round'; WEAR[wear.body]?.draw(g, 0, hull); g.restore(); face(g, coat, o); g.lineCap = g.lineJoin = 'round'; WEAR[wear.face]?.draw(g, 0); g.restore();
+  g.save(); g.beginPath(); g.rect(S, 0, S, S); g.clip(); g.translate(S, 0); g.fillStyle = C.solid || C.dog === 'flop' ? C.patch : C.patch; g.fillRect(0, 0, S, S); g.strokeStyle = C.dark; g.lineCap = 'round'; g.lineWidth = 15; g.globalAlpha = 0.6; if (coat !== 'buchi' && !C.solid) for (const Y of [70, 112, 154]) { g.beginPath(); g.moveTo(84, Y); g.quadraticCurveTo(128, Y + 16, 172, Y); g.stroke(); } if (coat === 'buchi') { g.globalAlpha = 1; oval(g, 90, 110, 34, 28, C.dark); oval(g, 178, 160, 24, 20, C.dark); } g.globalAlpha = 1; const f = { scarf: '#ff9d7e', apron: '#ffd9e0', sweater: '#7cb9ea', sailor: '#5b84c4', hanten: '#d96a5e', cape: '#e4525f' }[wear.body]; if (f) { g.fillStyle = f; g.fillRect(0, wear.body === 'cape' ? 104 : 172, S, wear.body === 'scarf' ? 34 : S); } g.restore(); return c;
+};
 // 前足。up は 0=下 1=上げる
 const paw = (g, k, up, C) => {
   const x = k * (0.42 + up * 0.78), y = -0.02 - up * 0.92; g.save(); g.translate(x, y); g.rotate(k * up * 0.35); g.fillStyle = C.solid ? C.shade : '#fffdf8'; g.strokeStyle = BRUSH; g.lineCap = g.lineJoin = 'round'; g.lineWidth = 0.075;

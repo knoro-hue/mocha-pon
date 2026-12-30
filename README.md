@@ -17,7 +17,7 @@
 | `voice.js` / `snd/voice.mp3` | もちゃのせりふと口の動き / 声（まとめたとき） |
 | `tools/voice.py` | せりふの表と、書き出した声をまとめる |
 | `wear.js` / `room.js` | 着せ替えの服 / おへや・友達・家具 |
-| `town.js` / `lib/three.js` | まち（疑似3Dの箱庭） / 3D表示のライブラリ（three.js r188 から必要分を抜粋、MIT License） |
+| `town.js` / `lib/three.js` | まち（主画面。斜め見下ろしの3D、アニメ塗り） / 3D表示のライブラリ（three.js r188 から必要分を抜粋、MIT License） |
 | `tools/tune.mjs` | 自動プレイで `moves.js` を作り直す（`node tools/tune.mjs`、数分） |
 
 進行は、遊んだ端末のブラウザに保存されます。
