@@ -108,7 +108,7 @@ export class Game {
   }
   boom(ev, x, y, t, q, R) {
     const l = BLAST * Math.sqrt(q.quick) * (R > 2 ? 1.25 : 1); ev.push({ t, e: 'boom', x, y, R, l: l / 1000 });
-    for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) if (Math.abs(i) + Math.abs(j) < R * 2) this.hit(ev, x + i, y + j, t + l * SWELL * Math.min(1, 0.25 + 0.75 * Math.sqrt(Math.hypot(i, j) / (R * 1.35))), q);
+    for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) this.hit(ev, x + i, y + j, t + l * SWELL * Math.min(1, 0.25 + 0.75 * Math.sqrt(Math.hypot(i, j) / (R * 1.42))), q);
   }
   ring(ev, x, y, t, q, c, into) {
     // 鈴：同じ毛色の猫をぜんぶ呼ぶ
@@ -134,7 +134,7 @@ export class Game {
       ev.push({ t, e: 'use', x, y, p });
       if (this.mat[y][x] && !q.mats.has(y * 16 + x)) { q.mats.add(y * 16 + x); this.unmat(ev, x, y, t); }
       if (p.k === 'dash') (p.d === 'h' ? this.row(ev, x, y, t, q, p.c) : this.col(ev, x, y, t, q, p.c));
-      else if (p.k === 'yarn') this.boom(ev, x, y, t, q, 2);
+      else if (p.k === 'yarn') this.boom(ev, x, y, t, q, 1); // まわり1マス（3×3）
       else this.ring(ev, x, y, t, q, p.c);
     }
   }
@@ -165,10 +165,10 @@ export class Game {
         const all = g.map(([a, b]) => this.grid[b][a]), n = (k) => all.filter((o) => o.k === k).length;
         for (const [a, b] of g) { const o = this.grid[b][a]; q.fired.add(o); this.grid[b][a] = null; ev.push({ t: 0, e: 'merge', x: a, y: b, p: o, to: [x, y] }); if (this.mat[b][a]) { q.mats.add(b * 16 + a); this.unmat(ev, a, b, 0); } }
         const T = JOIN, bell = all.find((o) => o.k === 'bell');
-        ev.push({ t: T, e: 'combo', x, y });
+        const kind = n('bell') > 1 ? 'nova' : bell ? (n('yarn') ? 'bellYarn' : 'bellDash') : n('yarn') > 1 ? 'yarn2' : n('yarn') ? 'yarnDash' : 'dash2'; ev.push({ t: T, e: 'combo', x, y, kind });
         if (n('bell') > 1) { ev.push({ t: T, e: 'nova', x, y, lead: NOVA[0] / 1000, k: NOVA[1] / 1000 }); for (let j = 0; j < this.h; j++) for (let i = 0; i < this.w; i++) this.hit(ev, i, j, T + NOVA[0] + Math.hypot(i - x, j - y) ** RUSH * NOVA[1], q); }
         else if (bell) { const into = n('yarn') ? 'yarn' : 'dash', mates = all.filter((o) => o.k === into), mate = mates.includes(p) ? p : mates[0]; this.ring(ev, x, y, T, q, mate.c, into); } // 色は、合体した爆弾・ロケットに合わせる（押した方、なければいちばん近い方）
-        else if (n('yarn') > 1) this.boom(ev, x, y, T, q, 4);
+        else if (n('yarn') > 1) this.boom(ev, x, y, T, q, 3); // 3マス先まで（7×7）
         else if (n('yarn')) for (let i = -1; i <= 1; i++) { if (this.ok(x, y + i)) this.row(ev, x, y + i, T, q, p.c); if (this.ok(x + i, y)) this.col(ev, x + i, y, T, q, p.c); }
         else { this.row(ev, x, y, T, q, all[0].c); this.col(ev, x, y, T, q, all[1].c); }
       } else { q.fired.add(p); q.list.push({ p, x, y, t: 0 }); }

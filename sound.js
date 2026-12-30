@@ -2,9 +2,9 @@
 let ctx, sfx, bgm, voc, node, say1, want = null, vol = 1;
 const buf = {};
 let mouth = null; // いましゃべっているせりふ
-export const setSound = (n) => { vol = n; if (ctx) { sfx.gain.value = n ? 0.5 : 0; bgm.gain.cancelScheduledValues(0); bgm.gain.value = n > 1 ? 0.22 : 0; voc.gain.value = n ? 1.1 : 0; } };
+export const setSound = (n) => { vol = n; if (ctx) { sfx.gain.value = n ? 0.5 : 0; bgm.gain.cancelScheduledValues(0); bgm.gain.value = n > 1 ? 0.22 : 0; voc.gain.value = n ? 1.5 : 0; } };
 export const wake = () => {
-  if (!ctx) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return; ctx = new C(); sfx = ctx.createGain(); bgm = ctx.createGain(); voc = ctx.createGain(); voc.gain.value = 1.1; voc.connect(ctx.destination); sfx.connect(ctx.destination); bgm.connect(ctx.destination); setSound(vol); if (want) music(want); }
+  if (!ctx) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return; ctx = new C(); sfx = ctx.createGain(); bgm = ctx.createGain(); voc = ctx.createGain(); voc.gain.value = 1.5; voc.connect(ctx.destination); sfx.connect(ctx.destination); bgm.connect(ctx.destination); setSound(vol); if (want) music(want); }
   if (ctx.state !== 'running') ctx.resume().catch(() => {});
 };
 document.addEventListener('visibilitychange', () => { if (ctx) (document.hidden ? ctx.suspend() : ctx.resume()).catch(() => {}); });
@@ -13,7 +13,7 @@ const clip = (name) => (buf[name] ??= fetch(`snd/${name}.mp3`).then((r) => { if 
 export const voice = async ([, at, len, env]) => {
   const t0 = performance.now(); mouth = { t0, env: env || Array.from({ length: Math.ceil(len * 12) }, (_, i) => 0.25 + 0.4 * Math.abs(Math.sin(i * 1.15))) };
   if (at === null || !ctx || !vol) return;
-  try { const b = await clip('voice'); if (performance.now() - t0 > 500) return; say1?.stop(); say1 = ctx.createBufferSource(); say1.buffer = b; say1.connect(voc); say1.start(0, at + 0.02, len + 0.1); mouth.t0 = performance.now(); const g = bgm.gain, n = ctx.currentTime; if (vol > 1) { g.cancelScheduledValues(n); g.setTargetAtTime(0.09, n, 0.05); g.setTargetAtTime(0.22, n + len, 0.25); } } catch { /* 声がなくても吹き出しは出る */ }
+  try { const b = await clip('voice'); if (performance.now() - t0 > 500) return; say1?.stop(); say1 = ctx.createBufferSource(); say1.buffer = b; say1.connect(voc); say1.start(0, at, len + 0.08); /* 頭の子音が切れないよう、余白ごと鳴らす */ mouth.t0 = performance.now(); const g = bgm.gain, n = ctx.currentTime; if (vol > 1) { g.cancelScheduledValues(n); g.setTargetAtTime(0.09, n, 0.05); g.setTargetAtTime(0.22, n + len, 0.25); } } catch { /* 声がなくても吹き出しは出る */ }
 };
 export const lips = () => { if (!mouth) return 0; const i = (performance.now() - mouth.t0) / 50, a = mouth.env[Math.floor(i)]; if (a === undefined) { mouth = null; return 0; } return a + ((mouth.env[Math.floor(i) + 1] ?? 0) - a) * (i % 1); };
 export const hush = () => { try { say1?.stop(); } catch { /* 済み */ } mouth = null; };

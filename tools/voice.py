@@ -6,12 +6,18 @@ import json, os, re, subprocess, sys
 import numpy as np
 WHO = 'ずんだもん（あまあま）'
 # 種類: [(吹き出しの文字, 読み)]
-LINES = { # 声を出すのは、必殺ができた時とクリアした時だけ
+LINES = { # 声を出すのは、必殺ができた時・合体した時・クリアした時だけ。順番は tools/say.py と同じ
  'dash': [('ロケットできたにゃー！', 'ろけっと、できたにゃー！'), ('ロケットにゃー！', 'ろけっとにゃー！')],
  'yarn': [('ばくだんにゃー！', 'ばくだんにゃー！')],
  'bell': [('にじ玉にゃ！すごいにゃー！', 'にじだまにゃ！すごいにゃー！')],
  'win': [('やったにゃー！', 'やったにゃー！'), ('クリアにゃー！', 'くりあにゃー！')],
  'three': [('星みっつにゃ！天才にゃー！', 'ほし、みっつにゃ！てんさいにゃー！')],
+ 'nova': [('ぜんぶ消えるにゃー！', 'ぜんぶきえるにゃー！')],
+ 'bellDash': [('虹ロケットにゃー！', 'にじろけっとにゃー！')],
+ 'bellYarn': [('虹ばくだんにゃー！', 'にじばくだんにゃー！')],
+ 'yarnDash': [('ばくだんロケットにゃー！', 'ばくだんろけっとにゃー！')],
+ 'yarn2': [('でっかいばくだんにゃー！', 'でっかいばくだんにゃー！')],
+ 'dash2': [('ダブルロケットにゃー！', 'だぶるろけっとにゃー！')],
 }
 if len(sys.argv) > 2 and sys.argv[1] == '--script':
     open(sys.argv[2], 'w', encoding='utf-8', newline='\r\n').write(''.join(f'{WHO},{y}\n' for r in LINES.values() for _, y in r)); sys.exit()
@@ -24,7 +30,7 @@ for key, rows in LINES.items():
         no += 1; f = have.get(no)
         if not f: miss.append(text); idx[key].append([text, None, round(0.35 + len(text) * 0.09, 2), None]); continue
         raw = subprocess.run(['ffmpeg', '-loglevel', 'error', '-i', f, '-ac', '1', '-ar', str(SR), '-f', 's16le', '-'], capture_output=True, check=True).stdout
-        x = np.frombuffer(raw, np.int16).astype(float) / 32768; on = np.where(np.abs(x) > 0.012)[0]; x = x[max(0, on[0] - 300): on[-1] + 1600]; x = x / np.abs(x).max() * 0.85
+        x = np.frombuffer(raw, np.int16).astype(float) / 32768; on = np.where(np.abs(x) > 0.004)[0]; x = x[max(0, on[0] - 1600): on[-1] + 2600]; r = np.sqrt((x ** 2).mean()); x = np.tanh(x / r * 0.32) * 0.9  # 頭に0.05秒の余白。音量をそろえて、はっきり聞こえるようにする
         n = SR // 20; env = [round(float(min(1, np.sqrt((x[i:i + n] ** 2).mean()) * 4)), 2) for i in range(0, len(x), n)]
         idx[key].append([text, round(t, 3), round(len(x) / SR, 3), env]); x = np.concatenate([x, np.zeros(int(SR * 0.2))]); out.append(x); t += len(x) / SR
 root = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
