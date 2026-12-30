@@ -115,11 +115,12 @@ const text = (t) => { if (t) $('tip').textContent = t; $('tip').classList.toggle
 const tip = (t, ms = 0) => { if (ms) { text(t); bubble = performance.now() + ms; rank = 5; quiet = bubble; } else { lesson = t; if (performance.now() > bubble || t) text(t); } };
 // pri が高いほど、しゃべっている途中でも割りこむ
 const say = (key, pri = 1) => {
+  const a = VOICE[key]; if (!a) return false; // せりふがあるのは、必殺ができた時とクリアした時だけ
   const t = performance.now(); if (t < quiet && pri <= rank) return false;
-  const a = VOICE[key]; let i = Math.floor(Math.random() * a.length); if (a.length > 1 && i === lastLine[key]) i = (i + 1) % a.length; lastLine[key] = i;
+  let i = Math.floor(Math.random() * a.length); if (a.length > 1 && i === lastLine[key]) i = (i + 1) % a.length; lastLine[key] = i;
   rank = pri; quiet = t + a[i][2] * 1000 + 220; bubble = Math.max(t + 1500, quiet + 300); voice(a[i]); text(a[i][0]); return true;
 };
-$('poke').onclick = () => { idle = now; if (say('poke', 2)) { pet.kick(1.4); if (!over) mood('wow', 0.9); } };
+$('poke').onclick = () => { idle = now; pet.kick(1.4); play.pop(3); if (!over) mood('wow', 0.9); };
 
 // ---- 盤 ----
 const fx = $('fx'), g = fx.getContext('2d'), bed = $('bed'), board = $('board');
@@ -160,7 +161,7 @@ const start = (n, saved) => {
   shown = { ...G.goals }; mats = G.mat.map((r) => [...r]);
   G.grid.forEach((r, y) => r.forEach((p, x) => { if (p) see(p, x, saved ? y : y - G.h - 1, { ty: y, wait: saved ? 0 : x * 0.03 + (G.h - 1 - y) * 0.035 }); }));
   dress(); $('home').hidden = $('town').hidden = true; $('play').hidden = fx.hidden = bed.hidden = false; $('lvname').textContent = `ステージ ${n}`; music('result');
-  goals(); hud(); fit(); hints(); mood('sit', 0); text(''); tip(LESSON[n] && !S.stars[n] ? LESSON[n] : ''); setTimeout(() => { if (!over && !busy) say('start', 1); }, 350);
+  goals(); hud(); fit(); hints(); mood('sit', 0); text(''); tip(LESSON[n] && !S.stars[n] ? LESSON[n] : '');
   S.run = { n, g: G.save() }; store(); if (saved) check();
 };
 const hints = (off) => { for (const v of V.values()) v.was = v.h, v.h = null; if (!off) for (const q of G.groups()) { const f = !q.sp && giftFor(q.cells.length); if (f) for (const [x, y] of q.cells) V.get(G.grid[y][x]).h = f; } for (const v of V.values()) if (v.h && v.h !== v.was) v.sv += 2.2; };
@@ -170,26 +171,26 @@ const puff = (x, y, c, n = 7) => { if (calm) n = 2; for (let i = 0; i < n; i++) 
 const word = (s, x, y, size, c, l = 0.95) => words.push({ s, x: Math.max(size * 1.4, Math.min(innerWidth - size * 1.4, px(x))), y: py(y), size, c, t: 0, l, r: (Math.random() - 0.5) * 0.2 });
 // できごとを、時刻どおりに画面へ出す
 const show = (ev) => {
-  let end = 0, pops = 0, cats = 0;
+  let end = 0, pops = 0;
   for (const e of ev) {
     end = Math.max(end, e.t);
     line.push({ at: now + e.t / 1000, f: () => {
       const v = e.p && V.get(e.p);
       switch (e.e) {
-        case 'pop': if (v) { if (e.to) Object.assign(v, { go: e.to, gt: 0 }); else { v.pop = 0; const q = runs.filter((r) => (r.d === 'h' ? r.y === v.y && (v.x - r.x) * r.k >= 0 : r.x === v.x && (v.y - r.y) * r.k >= 0)).pop(), w = booms[booms.length - 1]; const near = Math.random() < 0.22, fling = (vx, vy) => { debris.push({ p: e.p, x: px(v.x), y: py(v.y), vx: vx * cell, vy: vy * cell, vz: (near ? 17 : 8 + Math.random() * 5) * cell, h: thick(), t: 0, r: 0, w: (Math.random() - 0.5) * 9, f: Math.random() * 1.5, s: 7 + Math.random() * 8 }); V.delete(e.p); }, R = () => (Math.random() - 0.5) * 2.5; if (!calm) { if (q) q.d === 'h' ? fling(q.k * 3.2, R()) : fling(R(), q.k * 3.2); else if (w && w.t < 0.5) { const l = Math.hypot(v.x - w.x, v.y - w.y) || 1; fling(((v.x - w.x) / l) * 4.5 + R(), ((v.y - w.y) / l) * 4.5 + R()); } else if (dimTo) fling(R(), R()); }  puff(v.x, v.y, e.p.k === 'balloon' ? '#ffb27c' : COLOR[e.p.c].bg, 5); } } play.pop(pops++); if (e.p.k === 'cat' && ++cats === 20) say('big', 3); break;
+        case 'pop': if (v) { if (e.to) Object.assign(v, { go: e.to, gt: 0 }); else { v.pop = 0; const q = runs.filter((r) => (r.d === 'h' ? r.y === v.y && (v.x - r.x) * r.k >= 0 : r.x === v.x && (v.y - r.y) * r.k >= 0)).pop(), w = booms[booms.length - 1]; const near = Math.random() < 0.22, fling = (vx, vy) => { debris.push({ p: e.p, x: px(v.x), y: py(v.y), vx: vx * cell, vy: vy * cell, vz: (near ? 17 : 8 + Math.random() * 5) * cell, h: thick(), t: 0, r: 0, w: (Math.random() - 0.5) * 9, f: Math.random() * 1.5, s: 7 + Math.random() * 8 }); V.delete(e.p); }, R = () => (Math.random() - 0.5) * 2.5; if (!calm) { if (q) q.d === 'h' ? fling(q.k * 3.2, R()) : fling(R(), q.k * 3.2); else if (w && w.t < 0.5) { const l = Math.hypot(v.x - w.x, v.y - w.y) || 1; fling(((v.x - w.x) / l) * 4.5 + R(), ((v.y - w.y) / l) * 4.5 + R()); } else if (dimTo) fling(R(), R()); }  puff(v.x, v.y, e.p.k === 'balloon' ? '#ffb27c' : COLOR[e.p.c].bg, 5); } } play.pop(pops++); break;
         case 'make': see(e.p, e.x, e.y, { s: 0.1 }); play.make(); say(e.p.k, 3); rings.push({ x: e.x, y: e.y, t: 0, l: 0.4, R: 1.4, c: '#fff' }); mood('wow', 1.2); break;
         case 'merge': if (v) Object.assign(v, { go: e.to, gt: 0, slow: 1 }); dimTo = 1; if (!orb) orb = { x: e.to[0], y: e.to[1], t: 0, l: 1.15 }; break;
         case 'turn': V.delete(e.old); see(e.p, e.x, e.y, { s: 0.3 }); play.pop(pops++); puff(e.x, e.y, '#fff', 3); break;
         case 'charge': { const o = v || see(e.p, e.x, e.y); o.ch = 0; o.cl = e.len / 1000; o.go = undefined; dimTo = 1; play.charge(e.len / 1000); mood('wow', 0.8); line.push({ at: now + (e.len / 1000) * 0.55, f: () => { play.make(); shake = Math.max(shake, 0.18); rings.push({ x: e.x, y: e.y, t: 0, l: 0.45, R: 1.7, c: COLOR[e.p.c]?.hi || '#fff' }); puff(e.x, e.y, '#fff', 5); } }); break; }
-        case 'use': V.delete(e.p); count('sp'); mood('cheer', 1.6); say({ dash: 'fly', yarn: 'boom', bell: 'beam' }[e.p.k], 2); break;
-        case 'combo': orb = null; count('sp'); shake = 0.5; mood('cheer', 2.6); say('combo', 4); dimTo = 1; flash = { t: 0, l: 0.35, c: '#fff' }; word('合体にゃー！', e.x, e.y - 1.2, 46, '#ffe066', 1.3); rings.push({ x: e.x, y: e.y, t: 0, l: 0.5, R: 3, c: '#ffe27a' }); break;
+        case 'use': V.delete(e.p); count('sp'); mood('cheer', 1.6); break;
+        case 'combo': orb = null; count('sp'); shake = 0.5; mood('cheer', 2.6); dimTo = 1; flash = { t: 0, l: 0.35, c: '#fff' }; word('合体にゃー！', e.x, e.y - 1.2, 46, '#ffe066', 1.3); rings.push({ x: e.x, y: e.y, t: 0, l: 0.5, R: 3, c: '#ffe27a' }); break;
         case 'run': for (const k of [-1, 1]) runs.push({ d: e.d, k, x: e.x, y: e.y, c: e.c, t: 0, st: e.s / 1000 }); glowBand(e); shake = Math.max(shake, 0.22); if (!words.some((w) => (w.s === 'びゅーん！' && w.t < 0.5) || w.s === '合体にゃー！')) word('びゅーん！', e.x, e.y - 0.9, 34, '#a8e4ff', 1.4); play.run(); break;
         case 'boom': booms.push({ x: e.x, y: e.y, R: e.R + 0.6, t: 0, l: e.l }); shake = Math.max(shake, 0.3); line.push({ at: now + e.l * 0.2, f: () => { rings.push({ x: e.x, y: e.y, t: 0, l: 0.9, R: e.R + 2.4, c: '#fff' }); puff(e.x, e.y, '#ffb347', 14); puff(e.x, e.y, '#ffe066', 14); shake = 0.75; flash = { t: 0, l: 0.4, c: '#fff3c4' }; word('どっかーん！', e.x, e.y - e.R * 0.75, e.R > 2 ? 60 : 46, '#ffb347', 1.7); } }); play.boom(); break;
         case 'nova': rings.push({ x: e.x, y: e.y, t: 0, l: 1.6, R: 13, c: '#fff1c4', fill: 1 }); shake = 0.9; flash = { t: 0, l: 0.7, c: '#fff' }; word('ぜんぶ消えるにゃー！', G.w / 2 - 0.5, G.h / 2, 38, '#ffc2cb', 1.8); play.boom(); play.ring(); break;
         case 'ring': see({ k: 'bell', c: e.c, tmp: 1 }, e.x, e.y, { life: e.all + 0.35, all: e.all + 0.35, ring: 1 }); e.cells.forEach(([x, y], n) => glow.push({ x: e.x, y: e.y, a: x, b: y, t: -(e.when[n] - 0.42), c: RAINBOW[n % 6], bend: n % 2 ? 1 : -1 })); play.ring(); flash = { t: 0, l: 0.4, c: '#fff' }; word('みーんな集まれ！', G.w / 2 - 0.5, e.y - 1.2, 34, '#d9c2ff', 1.5); break;
-        case 'box': puff(e.x, e.y, '#d99b58', 8); play.box(); if (e.hp <= 0) { V.delete(e.p); say('box', 1); } else if (v) v.sv += 5; break;
+        case 'box': puff(e.x, e.y, '#d99b58', 8); play.box(); if (e.hp <= 0) { V.delete(e.p); } else if (v) v.sv += 5; break;
         case 'mat': mats[e.y][e.x] = e.n; puff(e.x, e.y, '#fff6e4', 6); break;
-        case 'catch': if (v) V.delete(e.p); play.ring(); mood('cheer', 1.6); say('fish', 4); break;
+        case 'catch': if (v) V.delete(e.p); play.ring(); mood('cheer', 1.6); break;
         case 'goal': if (e.key[0] === 'c' && e.key.length === 2) count('cat'); if (e.hit && $('g-' + e.key)) { const r = $('g-' + e.key).firstChild.getBoundingClientRect(); const s = proj(px(e.x), py(e.y)); flies.push({ x: s[0], y: s[1], a: r.left + r.width / 2, b: r.top + r.height / 2, t: 0, key: e.key, p: goalPiece(e.key), side: Math.random() - 0.5 }); } break;
       }
     } });
@@ -213,13 +214,13 @@ const turn = async (ev, extra = 20) => {
   await wait(show(ev) + extra); dimTo = 0; if (id !== token) return;
   await drop(id); if (id !== token) return;
   S.run = { n: G.lv.n, g: G.save() }; store();
-  if (!G.won()) { if (low === 5) { say('five', 4); mood('worry', 1.8); } else if (low === 1) { say('one', 4); mood('worry', 3); } }
+  if (!G.won()) { if (low === 5) { mood('worry', 1.8); } else if (low === 1) { mood('worry', 3); } }
   await check(id);
 };
 const check = async (id = token) => {
   if (G.won()) return finish(id);
   if (G.moves <= 0) { over = true; await wait(500); if (id === token) failed(); return; }
-  if (!G.trio()) { busy = true; const had = G.anyMove(); await wait(250); if (id !== token) return; if (G.shuffle() || !had) { say('mix', 5); fresh(); remix(); await wait(KNEAD * 1000 + 60); } }
+  if (!G.trio()) { busy = true; const had = G.anyMove(); await wait(250); if (id !== token) return; if (G.shuffle() || !had) { fresh(); remix(); await wait(KNEAD * 1000 + 60); } }
   if (id !== token) return; S.run = { n: G.lv.n, g: G.save() }; hints(); busy = false; hud();
 };
 const fresh = () => G.grid.forEach((r, y) => r.forEach((p, x) => { if (p && !V.has(p)) see(p, x, y); })) || V.forEach((v, p) => { if (!G.grid.some((r) => r.includes(p))) V.delete(p); }); // シャッフルで入れかわったもの
@@ -242,7 +243,7 @@ const finish = async (id) => {
   $('ok').onclick = () => { close(); if (n < COUNT) start(n + 1); else home(); }; $('again').onclick = () => { close(); start(n); }; $('top').onclick = () => { close(); goTown(); };
 };
 const failed = () => {
-  const n = G.lv.n, can = S.coins >= 150; play.lose(); mood('sad', 0); say('lose', 9);
+  const n = G.lv.n, can = S.coins >= 150; play.lose(); mood('sad', 0);
   open(`<div class="hero" data-pet="mocha sad"></div><h2>あと少し！</h2><div class="want">${Object.entries(G.goals).filter(([, v]) => v > 0).map(([k, v]) => `<span ${mark(goalPiece(k))}>${v}</span>`).join('')}</div><button class="big pop" id="ok">${can ? '5手ふやす<small>コイン150枚</small>' : 'もう一度'}</button>${can ? '<button class="sub" id="again">もう一度</button>' : ''}<button class="sub" id="top">まちへ</button><p>コイン ${S.coins}枚</p>`);
   const again = () => { close(); start(n); };
   $('ok').onclick = can ? () => { S.coins -= 150; G.moves += 5; over = false; close(); mood('cheer', 1.2); idle = now; check(); store(); } : again;
@@ -252,15 +253,15 @@ const use = (k) => {
   if (busy || over) return; wake(); play.tap();
   if (tool === k) { tool = null; tip(''); return hud(); }
   if (!S.tools[k]) { if (S.coins < TOOLS[k][2]) return tip(`コインが足りません（${S.coins}枚）`, 1600); S.coins -= TOOLS[k][2]; S.tools[k]++; store(); tip(`${TOOLS[k][0]}を買いました（のこり${S.coins}枚）`, 1600); return hud(); }
-  if (k === 'mix') { S.tools.mix--; say('mix', 4); G.shuffle(); busy = true; hints(true); fresh(); remix(); hud(); wait(KNEAD * 1000 + 60).then(() => check()).then(store); return; }
+  if (k === 'mix') { S.tools.mix--; G.shuffle(); busy = true; hints(true); fresh(); remix(); hud(); wait(KNEAD * 1000 + 60).then(() => check()).then(store); return; }
   tool = k; tip(k === 'punch' ? 'こわすマスをタップ' : '走らせる列をタップ'); hud();
 };
 const act = (x, y) => {
   if (busy || over || !G.ok(x, y)) return; idle = now;
-  if (tool) { const k = tool, ev = G.tool(k, x, y); if (!ev) return play.no(); tool = null; S.tools[k]--; tip(''); mood('swipe', 0.8); if (k === 'punch') { say('punch', 4); flies.push({ punch: 1, x, y, t: 0 }); } return turn(ev); }
+  if (tool) { const k = tool, ev = G.tool(k, x, y); if (!ev) return play.no(); tool = null; S.tools[k]--; tip(''); mood('swipe', 0.8); if (k === 'punch') { flies.push({ punch: 1, x, y, t: 0 }); } return turn(ev); }
   const p = G.at(x, y), n = p ? G.group(x, y).length : 0, ev = G.tap(x, y); pet.look((px(x) - 70) / 170, (py(y) - innerHeight + 110) / 260); pet.lookT = pet.t;
-  if (!ev) { const v = p && V.get(p); if (v) v.no = 0.35; say('no', 1); return play.no(); }
-  lesson = ''; pet.kick(0.5); if (p.k === 'cat' && n < 5 && (n === 4 || Math.random() < 0.25)) say('good', 1); try { navigator.vibrate?.(8); } catch { /* 非対応 */ }
+  if (!ev) { const v = p && V.get(p); if (v) v.no = 0.35; return play.no(); }
+  lesson = ''; pet.kick(0.5); try { navigator.vibrate?.(8); } catch { /* 非対応 */ }
   turn(ev);
 };
 // 指の位置をマスにする。画面が動いても合うよう、描いている面の「今の位置」を毎回測る
@@ -351,7 +352,7 @@ const gloss = (x, y, r) => { const q = g.createRadialGradient(x - r * 0.4, y - r
 const petals = (x, y, far, a, al, half) => { if (al <= 0) return; for (let i = 0; i < 6; i++) for (let j = 4; j >= 0; j--) { const b = a + i * 1.047 - j * 0.13, r = cell * 1.25 * far, z = Math.sin(b); if (z * half < 0) continue; const X = x + Math.cos(b) * r, Y = y + z * r * 0.42, q = cell * 0.17 * (1 + z * 0.42) * (1 - j * 0.14); g.globalAlpha = al * (1 - j * 0.2) * (0.8 + 0.2 * z); if (j) { g.fillStyle = RAINBOW[i]; g.beginPath(); g.arc(X, Y, q, 0, 7); g.fill(); } else ball(X, Y, q, RAINBOW[i], '#fff', RAINBOW[i], 1.2); } g.globalAlpha = 1; };
 let castW = 0, castH = 0;
 const fitCast = () => { const r = cast.getBoundingClientRect(); if (!r.width) return; const d = Math.min(2, devicePixelRatio || 1); castW = r.width; castH = r.height; cast.width = castW * d; cast.height = castH * d; };
-cast.onclick = (e) => { const q = cast.getBoundingClientRect(), x = (e.clientX - q.left) / q.width - 0.5, y = (e.clientY - q.top) / q.height; wake(); const o = Math.abs(x) < 0.2 ? pet : pals[(x < 0 ? 0 : 1) + (y < 0.62 ? 2 : 0)]?.p; if (!o) return; o.set('cheer', 1.3); o.kick(1.3); if (o === pet) say(Math.random() < 0.4 ? 'title' : 'poke', 2); else play.pop(3); };
+cast.onclick = (e) => { const q = cast.getBoundingClientRect(), x = (e.clientX - q.left) / q.width - 0.5, y = (e.clientY - q.top) / q.height; wake(); const o = Math.abs(x) < 0.2 ? pet : pals[(x < 0 ? 0 : 1) + (y < 0.62 ? 2 : 0)]?.p; if (!o) return; o.set('cheer', 1.3); o.kick(1.3); play.pop(3); };
 const homeFrame = (dt) => {
   pet.side = 0; if (!castW) fitCast(); const d = cast.width / castW, u = Math.min(castH / 3.2, (castW - 24) / 4.1); cg.setTransform(d, 0, 0, d, 0, 0); cg.clearRect(0, 0, castW, castH);
   const spot = (i) => [i % 2 ? 1 : -1, i < 2]; // 0,1=手前の左右 2,3=奥の左右
@@ -374,7 +375,7 @@ const frame = (ms) => {
   g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, innerWidth, innerHeight);
   if (shake > 0) { shake = Math.max(0, shake - dt); const q = calm ? 0 : Math.min(9, shake * shake * 26); g.translate(Math.sin(now * 46) * q, Math.cos(now * 39) * q); }
   const list = [], hard = now - idle > 6 && !busy && !over ? best() : null, h3 = dt / 2;
-  if (hard && nag === 0) { nag = 1; say('idle', 1); mood('point', 2); } else if (nag === 1 && now - idle > 24) { nag = 2; say('sleep', 1); mood('sleep', 0); } if (pet.mood === 'sleep' && now - idle < 1 && !over) mood('sit', 0);
+  if (hard && nag === 0) { nag = 1; mood('point', 2); } else if (nag === 1 && now - idle > 24) { nag = 2; mood('sleep', 0); } if (pet.mood === 'sleep' && now - idle < 1 && !over) mood('sit', 0);
   for (const v of V.values()) {
     if (v.life !== undefined && (v.life -= dt) < 0) { V.delete(v.p); continue; }
     if (v.go && (v.gt += dt / (v.slow ? 1.12 : 0.2)) >= 1) { V.delete(v.p); continue; }
@@ -464,7 +465,7 @@ const frame = (ms) => {
   flies = flies.filter((e) => {
     e.t += dt / (e.punch ? 0.75 : 0.62);
     if (e.punch) { const a = ease(span(e.t, 0, 0.45)), h = span(e.t, 0.45, 0.62) ** 2.2, b = ease(span(e.t, 0.74, 1)), hit = Math.sin(span(e.t, 0.6, 0.76) * 3.14), X = px(e.x) + (1 - h + b) * cell * 0.9, Y = py(e.y) + (1 - h + b) * cell * 1.1, up = cell * (2 + a * 4 - h * 6 + b * 3.5) + thick(), z = cell * 1.55; shade(X, Y, cell * 0.6, up); g.save(); lift(X, Y, up); g.globalAlpha = Math.min(1, e.t * 8) * (1 - b); g.translate(X, Y); g.rotate(-0.35 - a * 0.3 + h * 0.4); g.scale(z * (1 + hit * 0.2), z * (1 - hit * 0.15)); stampHand(); g.restore(); if (e.t > 0.62 && !e.hit) { e.hit = 1; shake = 0.35; rings.push({ x: e.x, y: e.y, t: 0, l: 0.4, R: 1.5, c: '#fff' }); } return e.t < 1; }
-    if (e.t >= 1) { shown[e.key]--; tick(e.key); if (shown[e.key] === 0 && !G.won()) say('goal', 3); const d = $('g-' + e.key); if (d) { d.classList.remove('hit'); void d.offsetWidth; d.classList.add('hit'); } play.get(); return false; }
+    if (e.t >= 1) { shown[e.key]--; tick(e.key); const d = $('g-' + e.key); if (d) { d.classList.remove('hit'); void d.offsetWidth; d.classList.add('hit'); } play.get(); return false; }
     const t = ease(e.t), u = 1 - t, mx = (e.x + e.a) / 2 + e.side * cell * 4, my = Math.max(e.y, e.b) + cell * 0.6; put(e.p, u * u * e.x + 2 * u * t * mx + t * t * e.a, u * u * e.y + 2 * u * t * my + t * t * e.b, 0.8 - t * 0.15); return true;
   });
 };
