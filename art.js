@@ -12,6 +12,12 @@ const rr = (g, x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); };
 const oval = (g, x, y, a, b, c, r = 0) => { g.fillStyle = c; g.beginPath(); g.ellipse(x, y, a, b, r, 0, 7); g.fill(); };
 const line = (g, c, w, pts) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); pts(g); g.stroke(); };
 const PAW = (g, x, y, s) => { g.ellipse(x, y + s * 0.25, s * 0.42, s * 0.34, 0, 0, 7); for (const [a, b] of [[-0.5, -0.1], [-0.18, -0.42], [0.18, -0.42], [0.5, -0.1]]) { g.moveTo(x + a * s, y + b * s); g.ellipse(x + a * s, y + b * s, s * 0.15, s * 0.2, 0, 0, 7); } };
+// 手だけ。ぷっくりした丸い手に、肉球
+export const hand = (g, fur = '#fffaf1', bean = '#ff9aa5') => {
+  const toes = [[-0.31, -0.12, 0.15], [-0.115, -0.29, 0.165], [0.115, -0.29, 0.165], [0.31, -0.12, 0.15]], P = (o) => { g.beginPath(); for (const [x, y, r] of toes) { g.moveTo(x + r + o, y); g.arc(x, y, r + o, 0, 7); } g.moveTo(0.38 + o, 0.12); g.ellipse(0, 0.12, 0.38 + o, 0.32 + o, 0, 0, 7); g.fill(); };
+  g.fillStyle = INK; P(0.045); g.fillStyle = fur; P(0); g.fillStyle = bean; g.beginPath(); g.moveTo(0, 0.0); g.bezierCurveTo(0.1, 0.0, 0.13, 0.09, 0.2, 0.15); g.bezierCurveTo(0.29, 0.25, 0.15, 0.34, 0, 0.29); g.bezierCurveTo(-0.15, 0.34, -0.29, 0.25, -0.2, 0.15); g.bezierCurveTo(-0.13, 0.09, -0.1, 0.0, 0, 0.0); g.fill();
+  for (const [x, y] of toes) { g.beginPath(); g.ellipse(x * 0.95, y + 0.01, 0.07, 0.09, x * 0.7, 0, 7); g.fill(); } g.fillStyle = 'rgba(255,255,255,.55)'; g.beginPath(); g.ellipse(-0.07, 0.1, 0.045, 0.03, -0.5, 0, 7); g.fill();
+};
 export const drawPaw = (g, x, y, s, c) => { g.fillStyle = c; g.beginPath(); PAW(g, x, y, s); g.fill(); };
 
 // ---- 猫。まんまるの毛玉に、筆の太い線とほっぺの斜線 ----
@@ -262,9 +268,9 @@ const DRAW = {
   mat(g, p) {
     const two = (p.n ?? 1) > 1, top = two ? -0.04 : 0.1; g.fillStyle = two ? '#f58aa0' : '#8fd8cd'; g.strokeStyle = INK; g.lineWidth = 0.035; g.lineJoin = 'round'; rr(g, -0.48, top, 0.96, 0.46 - top, 0.12); g.fill(); g.stroke(); g.fillStyle = '#fffaf1'; rr(g, -0.48, top, 0.96, 0.13, 0.065); g.fill(); g.stroke(); for (const x of [-0.27, 0, 0.27]) oval(g, x, 0.34, 0.045, 0.045, 'rgba(255,255,255,.85)');
   },
-  punch(g) { g.fillStyle = '#fffaf1'; g.strokeStyle = INK; g.lineWidth = 0.05; g.lineJoin = 'round'; g.beginPath(); g.moveTo(-0.17, 0.46); g.lineTo(-0.2, 0.1); g.bezierCurveTo(-0.5, -0.05, -0.4, -0.45, 0, -0.44); g.bezierCurveTo(0.4, -0.45, 0.5, -0.05, 0.2, 0.1); g.lineTo(0.17, 0.46); g.closePath(); g.fill(); g.stroke(); drawPaw(g, 0, -0.14, 0.42, '#ff9aa5'); },
+  punch(g) { g.save(); g.translate(0, 0.03); g.scale(0.94, 0.94); hand(g); g.restore(); },
   lane(g) { rocket(g, 0); },
-  mix(g) { g.lineCap = 'round'; g.lineWidth = 0.12; for (const [k, c] of [[0, '#62b4f3'], [Math.PI, '#ff8597']]) { g.save(); g.rotate(k); g.strokeStyle = g.fillStyle = c; g.beginPath(); g.arc(0, 0, 0.32, 0.35, 2.6); g.stroke(); g.beginPath(); g.moveTo(-0.46, 0); g.lineTo(-0.12, 0.14); g.lineTo(-0.4, 0.34); g.fill(); g.restore(); } drawPaw(g, 0, 0, 0.27, INK); },
+  mix(g) { for (const [x, y, r, f] of [[-0.2, 0.15, -0.28, '#fffaf1'], [0.2, -0.13, 0.22, '#d9b48e']]) { g.save(); g.translate(x, y); g.rotate(r); g.scale(0.62, 0.62); hand(g, f); g.restore(); } },
   coin(g) { oval(g, 0, 0, 0.42, 0.42, INK); oval(g, 0, 0, 0.37, 0.37, '#ffd65c'); drawPaw(g, 0, 0, 0.38, '#d99a1c'); },
 };
 export const draw = (g, p, x, y, s) => { g.save(); g.translate(x, y); g.scale(s, s); DRAW[p.k](g, p); g.restore(); };

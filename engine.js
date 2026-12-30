@@ -18,8 +18,11 @@ export const giftFor = (n) => (n >= NEED.bell ? 'bell' : n >= NEED.yarn ? 'yarn'
 const isSp = (p) => !!p && (p.k === 'dash' || p.k === 'yarn' || p.k === 'bell');
 const falls = (p) => !!p && p.k !== 'box';
 const SIDE = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-// 演出の時間（ms）。STEP=ロケットが1マス進む時間、CHARGE=発動までのため
-const STEP = 160, CHARGE = { dash: 1050, yarn: 1400, bell: 1200 }, JOIN = 1350, CALL = 850, NEXT = 95; // JOIN=合体のため CALL=にじ玉が届くまで NEXT=1匹ごとの間
+// 演出の時間（ms）。必殺は「溜め→変化→動作」。CHARGE は溜めと変化の合計。動作は、はじめゆっくり、だんだん速く
+const CHARGE = { dash: 840, yarn: 1250, bell: 1100 }, JOIN = 1150, CALL = 620;
+export const RUSH = 0.55; // n マス先へ届く時間 = RUN × n^RUSH（1より小さいほど、後半が速い）
+const RUN = 235, BLAST = 1500, SWELL = 0.35; // SWELL=爆発が広がりきるまでの割合
+const speedUp = (n, N, all) => all * (n / Math.max(1, N)) ** 0.6; // N個を all ミリ秒で。間かくがだんだん短くなる
 
 export class Game {
   // lv: {w,h,colors,map:[文字列],goals:{種類:数},moves,fish}
@@ -95,29 +98,29 @@ export class Game {
   unmat(ev, x, y, t) { this.mat[y][x]--; ev.push({ t, e: 'mat', x, y, n: this.mat[y][x] }); if (!this.mat[y][x]) this.got(ev, t, x, y, 'mat', { k: 'mat' }); }
   fresh(quick = 1) { return { quick, n: 0, fired: new Set(), list: [], mats: new Set(), boxes: new Set() }; }
   row(ev, x, y, t, q, c) {
-    const s = STEP * q.quick; ev.push({ t, e: 'run', d: 'h', x, y, c, s });
-    for (let i = 0; i < this.w; i++) this.hit(ev, i, y, t + Math.abs(i - x) * s, q);
+    const s = RUN * q.quick; ev.push({ t, e: 'run', d: 'h', x, y, c, s });
+    for (let i = 0; i < this.w; i++) this.hit(ev, i, y, t + Math.abs(i - x) ** RUSH * s, q);
   }
   col(ev, x, y, t, q, c) {
-    const s = STEP * q.quick; ev.push({ t, e: 'run', d: 'v', x, y, c, s });
-    for (let i = 0; i < this.h; i++) this.hit(ev, x, i, t + Math.abs(i - y) * s, q);
+    const s = RUN * q.quick; ev.push({ t, e: 'run', d: 'v', x, y, c, s });
+    for (let i = 0; i < this.h; i++) this.hit(ev, x, i, t + Math.abs(i - y) ** RUSH * s, q);
   }
   boom(ev, x, y, t, q, R) {
-    ev.push({ t, e: 'boom', x, y, R });
-    for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) if (Math.abs(i) + Math.abs(j) < R * 2) this.hit(ev, x + i, y + j, t + 40 + Math.hypot(i, j) * 120 * q.quick, q);
+    const l = BLAST * Math.sqrt(q.quick) * (R > 2 ? 1.25 : 1); ev.push({ t, e: 'boom', x, y, R, l: l / 1000 });
+    for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) if (Math.abs(i) + Math.abs(j) < R * 2) this.hit(ev, x + i, y + j, t + l * SWELL * Math.min(1, 0.25 + 0.75 * Math.sqrt(Math.hypot(i, j) / (R * 1.35))), q);
   }
   ring(ev, x, y, t, q, c, into) {
     // 鈴：同じ毛色の猫をぜんぶ呼ぶ
     const cells = [];
     for (let j = 0; j < this.h; j++) for (let i = 0; i < this.w; i++) { const p = this.at(i, j); if (p && p.k === 'cat' && p.c === c) cells.push([i, j]); }
-    ev.push({ t, e: 'ring', x, y, c, cells, lead: CALL / 1000, gap: NEXT / 1000 });
+    const N = cells.length, all = Math.min(1500, N * 85), when = cells.map((_, n) => CALL + speedUp(n, N, all)); ev.push({ t, e: 'ring', x, y, c, cells, when: when.map((v) => v / 1000), all: (CALL + all) / 1000 });
     cells.forEach(([i, j], n) => {
-      const at = t + CALL + n * NEXT;
+      const at = t + when[n];
       if (into) {
         const old = this.grid[j][i], p = into === 'dash' ? { k: 'dash', d: this.r() < 0.5 ? 'h' : 'v', c } : { k: 'yarn', c };
         this.popped++; this.got(ev, at, i, j, 'c' + c, old);
         this.grid[j][i] = p; q.fired.add(p); ev.push({ t: at, e: 'turn', x: i, y: j, p, old });
-        q.list.push({ p, x: i, y: j, t: t + CALL + 300 + cells.length * NEXT + n * 130 });
+        q.list.push({ p, x: i, y: j, t: t + CALL + all + 250 + speedUp(n, N, Math.min(1700, N * 120)) });
       } else this.hit(ev, i, j, at, q);
     });
   }
@@ -162,7 +165,7 @@ export class Game {
         for (const [a, b] of g) { const o = this.grid[b][a]; q.fired.add(o); this.grid[b][a] = null; ev.push({ t: 0, e: 'merge', x: a, y: b, p: o, to: [x, y] }); if (this.mat[b][a]) { q.mats.add(b * 16 + a); this.unmat(ev, a, b, 0); } }
         const T = JOIN, bell = all.find((o) => o.k === 'bell');
         ev.push({ t: T, e: 'combo', x, y });
-        if (n('bell') > 1) { ev.push({ t: T, e: 'nova', x, y }); for (let j = 0; j < this.h; j++) for (let i = 0; i < this.w; i++) this.hit(ev, i, j, T + 120 + Math.hypot(i - x, j - y) * 140, q); }
+        if (n('bell') > 1) { ev.push({ t: T, e: 'nova', x, y }); for (let j = 0; j < this.h; j++) for (let i = 0; i < this.w; i++) this.hit(ev, i, j, T + 120 + Math.hypot(i - x, j - y) ** RUSH * 420, q); }
         else if (bell) this.ring(ev, x, y, T, q, bell.c, n('yarn') ? 'yarn' : 'dash');
         else if (n('yarn') > 1) this.boom(ev, x, y, T, q, 4);
         else if (n('yarn')) for (let i = -1; i <= 1; i++) { if (this.ok(x, y + i)) this.row(ev, x, y + i, T, q, p.c); if (this.ok(x + i, y)) this.col(ev, x + i, y, T, q, p.c); }
@@ -178,7 +181,7 @@ export class Game {
     const ev = [], q = this.fresh();
     if (kind === 'mix') { this.shuffle(); return ev; }
     if (!this.ok(x, y)) return null;
-    if (kind === 'punch') { const p = this.at(x, y); if (!p || p.k === 'fish') return null; this.hit(ev, x, y, 160, q); }
+    if (kind === 'punch') { const p = this.at(x, y); if (!p || p.k === 'fish') return null; this.hit(ev, x, y, 465, q); }
     else this.row(ev, x, y, 0, q, 0);
     this.fire(ev, q);
     return ev.sort((a, b) => a.t - b.t);
