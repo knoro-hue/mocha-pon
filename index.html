@@ -2,7 +2,7 @@
 <html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>もちゃポン！</title>
-<meta name="claude:search" content="同じ色のブロックをタップで消していく、縦持ちスマホ向けのパズルゲーム。タップ消し（ブラスト系・マッチ系）で全60ステージ。三毛猫もちゃが右下からのぞいて声で実況する、パステル調のゆるいアニメ絵。猫のシルエットのブロックを3個から消えて、5個以上でロケット、7個以上で爆弾、9個以上でにじ玉。コインで猫の服、友達の猫、部屋の家具を集めて飾れる。広告と課金はない。">
+<meta name="claude:search" content="同じ色のブロックをタップで消していく、縦持ちスマホ向けのパズルゲーム。タップ消し（ブラスト系・マッチ系）で全60ステージ。三毛猫もちゃが右下からのぞいて声で実況する、パステル調のゆるいアニメ絵。猫のシルエットのブロックを3個から消えて、5個以上でロケット、7個以上で爆弾、9個以上でにじ玉。稼いだコインで、カフェや役場、道や木を置いて猫と犬の町を作る。町は斜め上から見る箱庭で、朝夕夜で光が変わる。服や部屋の模様替えもある。広告と課金はない。">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@900&family=Mochiy+Pop+One&display=swap" rel="stylesheet">
 <style>
@@ -36,6 +36,7 @@ h1{margin:clamp(4px,2.4vh,26px) 0 0;font-size:clamp(44px,14vw,74px);line-height:
 h1 b{font-weight:400;color:#ffc2cb}h1 i{font-style:normal;color:#ffe48d}
 #cast{flex:1;width:calc(100% + 32px);margin:0 -16px;min-height:190px;touch-action:manipulation}
 .big{width:min(100%,330px);min-height:66px;border-radius:33px;background:var(--coral);border:var(--line);box-shadow:inset 0 -6px 0 var(--coral2);color:var(--ink);font-size:24px;line-height:1.2;padding-bottom:4px}
+.duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:100%;max-width:420px}.duo .big{width:100%;min-height:84px;font-size:clamp(19px,5.6vw,25px);border-radius:30px;padding:0 4px 5px}.big.green{background:#a9dfa0;box-shadow:inset 0 -6px 0 #7cc476}
 .big small{display:block;font:900 14px 'Zen Maru Gothic',sans-serif}
 .row{display:flex;gap:8px;margin-top:14px}
 .row button{background:var(--milk);border:var(--line);border-radius:99px;min-height:48px;padding:0 17px;position:relative}
@@ -45,7 +46,7 @@ h1 b{font-weight:400;color:#ffc2cb}h1 i{font-style:normal;color:#ffe48d}
     <button class="ico" id="sound" aria-label="音"></button><button class="ico" id="about" aria-label="遊び方と出典"><b class="pop">？</b></button></div>
   <h1><b>もちゃ</b><i>ポン！</i></h1>
   <canvas id="cast" role="img" aria-label="もちゃと仲間の猫たち"></canvas>
-  <button class="big pop" id="go">あそぶ</button>
+  <div class="duo"><button class="big pop" id="go">パズル</button><button class="big pop green" id="gotown">まちづくり</button></div>
   <div class="row"><button id="stages">ステージ</button><button id="den">おへや</button><button id="daily">おくりもの</button></div>
 </main>
 
@@ -105,6 +106,33 @@ h1 b{font-weight:400;color:#ffc2cb}h1 i{font-style:normal;color:#ffe48d}
   <div class="who" id="who"></div>
   <div id="goods"></div>
   <div class="buy"><span id="info" aria-live="polite"></span><button id="buy" hidden></button></div>
+</main>
+
+<style>
+#town{position:fixed;inset:0;background:#a8e0f2}
+#view{position:absolute;inset:0;width:100%;height:100%;touch-action:none;outline-offset:-4px}
+.over{position:absolute;left:0;right:0;max-width:560px;margin:auto;padding:0 10px;pointer-events:none;z-index:3}.over>*{pointer-events:auto}
+#ttop{top:10px;display:flex;gap:8px;align-items:center}
+.lv{flex:1;white-space:nowrap;background:var(--milk);border:var(--line);border-radius:18px;padding:3px 12px 6px;font-size:14px;line-height:1.3}.lv div{height:9px;border-radius:5px;background:#eadfce;overflow:hidden}.lv i{display:block;height:100%;background:#7ed08c;border-radius:5px;transition:width .5s}
+#ttop .coin{margin:0}
+#tbar{bottom:14px;display:flex;gap:8px;align-items:stretch}
+#tbar button,.act button{border:var(--line);border-radius:22px;background:var(--milk);min-height:54px;padding:0 14px;font-size:16px}
+#tbar .main{flex:1;background:#a9dfa0;box-shadow:inset 0 -5px 0 #7cc476;font-size:21px}#tbar .pz{background:var(--coral);box-shadow:inset 0 -5px 0 var(--coral2)}
+.act{bottom:14px;display:flex}.act>div{flex:1;background:var(--milk);border:var(--line);border-radius:26px;padding:10px 12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end}.act p{margin:0;flex:1 1 100%;line-height:1.35;font-size:15px}.act button{min-height:48px}.act .ok{background:var(--coral)}.act button:disabled{background:#efe5d6;color:#806a5a;border-color:#cbb9a5}
+#make{bottom:0}#make>div{background:var(--milk);border:var(--line);border-bottom:0;border-radius:28px 28px 0 0;padding:12px 10px 10px;margin:0 -4px;animation:upp .3s cubic-bezier(.3,1.3,.5,1)}@keyframes upp{from{transform:translateY(70%)}}
+#make .tabs{margin-bottom:8px}#make .tabs .x{position:static;flex:0 0 44px;border:0;background:none;padding:0}
+#shelf{height:min(40dvh,330px);overflow-y:auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;align-content:start}
+#shelf button{border-radius:20px;border:2px solid #dccbb5;background:#eef8f1;padding:2px 2px 7px;font-size:14px;line-height:1.25;display:grid;justify-items:center}#shelf canvas{width:84px;height:84px}#shelf small{font-size:13px;color:#6d5345}#shelf .far{background:#f1e8db}#shelf .far canvas{filter:grayscale(1);opacity:.35}#shelf .own small{color:#2c7d42}
+#says,.gain{position:absolute;left:0;top:0;z-index:2}
+#says{background:var(--milk);border:var(--line);border-radius:20px;padding:5px 14px 6px;font-size:15px;line-height:1.35;pointer-events:none;max-width:230px;text-align:center}#says b{display:block;font-size:13px;color:#b0566a}
+.gain{width:44px;height:44px;margin:-44px 0 0 -22px;display:grid;place-items:center;pointer-events:none}.gain canvas{width:34px;height:34px;animation:bob 1.4s ease-in-out infinite}@keyframes bob{50%{transform:translateY(-6px)}}
+</style>
+<main id="town" hidden>
+  <canvas id="view" role="img" aria-label="猫と犬の町。指で動かし、2本指で拡大する"></canvas><div id="gains"></div><div id="says" hidden></div>
+  <div class="over" id="ttop"><button class="ico" id="tback" aria-label="もどる"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4 7 12l8 8"/></svg></button><div class="lv"><span id="lvt"></span><div><i id="lvb"></i></div></div><div class="coin"><span id="coinface3" style="display:contents"></span><span id="coins3">0</span></div></div>
+  <div class="over" id="tbar"><button class="pop main" id="build">つくる</button><button class="pop pz" id="topz">パズル</button><button id="toden">おへや</button><button id="sky2" aria-label="時間を変える"></button></div>
+  <div class="over act" id="act" hidden><div><p id="actt" aria-live="polite"></p><span id="actb" style="display:contents"></span></div></div>
+  <div class="over" id="make" hidden><div><div class="tabs" role="tablist" id="mtabs"></div><div id="shelf"></div></div></div>
 </main>
 
 <style>

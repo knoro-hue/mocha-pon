@@ -28,6 +28,14 @@ const COAT = { // base 地の色 / patch 毛色 / dark 濃いぶち / shade 毛�
   momo: { base: '#fff3f5', patch: '#ffc2cf', dark: '#f59bb0', shade: '#ffdfe6', tail: '#ffb3c3' },
   mint: { base: '#f3fcf7', patch: '#b2e2cd', dark: '#83c8ac', shade: '#d9f1e6', tail: '#a0d9c0' },
 };
+// ワンコ。dog は耳の形（stand=立ち耳 flop=たれ耳）
+Object.assign(COAT, {
+  mame: { base: '#fff8ea', patch: '#efb068', dark: '#d58e45', shade: '#f3dfbf', tail: '#efb068', dog: 'stand', brow: '#fff3da' },
+  koron: { base: '#fffcf5', patch: '#e2a066', dark: '#b9743d', shade: '#efe0cb', tail: '#e2a066', dog: 'stand', big: 1 },
+  moco: { base: '#d9a77c', patch: '#c98f63', dark: '#a87049', shade: '#e6bd98', tail: '#c98f63', dog: 'flop', solid: 1 },
+  yuki: { base: '#fdfeff', patch: '#93a1b8', dark: '#66748c', shade: '#dde6ef', tail: '#93a1b8', dog: 'stand', brow: '#fff' },
+  buchi: { base: '#fffefb', patch: '#fffefb', dark: '#5a525c', shade: '#ebe6e2', tail: '#fffefb', ear: '#5a525c', dog: 'flop' },
+});
 const rnd = (n) => { let a = n * 48271 + 11; return () => (a = (a * 48271) % 2147483647) / 2147483647; };
 // なめらかな輪郭の上の点と、外向きの向き
 const curve = (P, n, open) => { const out = [], m = P.length, seg = open ? m - 1 : m; for (let i = 0; i < n; i++) { const t = (i / (open ? n - 1 : n)) * seg, k = Math.min(Math.floor(t), seg - 1), f = t - k, q = (j) => (open ? P[Math.max(0, Math.min(m - 1, j))] : P[(j + m) % m]), [a, b, c, d] = [q(k - 1), q(k), q(k + 1), q(k + 2)]; out.push([0, 1].map((e) => 0.5 * (2 * b[e] + (c[e] - a[e]) * f + (2 * a[e] - 5 * b[e] + 4 * c[e] - d[e]) * f * f + (3 * b[e] - a[e] - 3 * c[e] + d[e]) * f * f * f))); } return out; };
@@ -66,12 +74,16 @@ const earArt = (coat) => cached('e' + coat, (g) => { // 原点=付け根。右�
   g.strokeStyle = BRUSH; g.lineCap = g.lineJoin = 'round'; g.lineWidth = 0.08; P(); g.stroke(); g.lineWidth = 0.045; for (const [x, y, X, Y] of [[-0.12, 0.08, 0.01, -0.05], [-0.02, 0.13, 0.1, 0.02], [0.1, 0.18, 0.17, 0.08]]) { g.beginPath(); g.moveTo(x, y); g.lineTo(X, Y); g.stroke(); }
 });
 const FACE = -0.98;
+const flopEar = (g, C, t) => { for (const k of [-1, 1]) { g.save(); g.translate(k * 0.78, -1.62); g.scale(k, 1); g.rotate(-t * 0.6); g.beginPath(); g.moveTo(-0.16, -0.12); g.bezierCurveTo(0.2, -0.3, 0.62, 0.05, 0.6, 0.52); g.bezierCurveTo(0.58, 0.86, 0.26, 0.84, 0.16, 0.52); g.quadraticCurveTo(0.06, 0.24, -0.16, -0.12); g.fillStyle = C.ear || C.dark; g.fill(); g.strokeStyle = BRUSH; g.lineWidth = 0.075; g.lineCap = g.lineJoin = 'round'; g.stroke(); g.restore(); } };
+// くるんと巻いたしっぽ
+const curl = (g, C, w) => { g.save(); g.translate(1.12, -0.72); g.rotate(w * 0.22); g.lineCap = 'round'; for (const [l, c] of [[0.46, BRUSH], [0.32, C.tail]]) { g.strokeStyle = c; g.lineWidth = l; g.beginPath(); g.arc(0.12, 0, 0.24, 2.4, 6.6); g.stroke(); } g.restore(); };
 // 顔の線。o: lx,ly 向き / open 目の開き / eye 'dot'|'joy'|'sleep'|'star'|'wink' / mouth 0〜1
 const face = (g, coat, o) => {
   const lx = (o.lx || 0) * 0.1, ly = (o.ly || 0) * 0.07 + FACE, eye = o.eye || 'dot', open = o.open ?? 1, K = coat === 'kuro' ? '#17101c' : BRUSH; g.lineCap = g.lineJoin = 'round';
   for (const k of [-1, 1]) { // ほっぺ。斜線は3本
     const x = k * 0.72 + lx * 0.8, y = ly + 0.2; oval(g, x, y, 0.2, 0.135, '#ffb9c2'); oval(g, x, y, 0.14, 0.09, '#ffa3b0'); for (const i of [-1, 0, 1]) line(g, '#e4545f', 0.034, () => { g.moveTo(x + i * 0.075 + 0.018, y - 0.05); g.lineTo(x + i * 0.075 - 0.018, y + 0.05); });
   }
+  const D = COAT[coat]; if (D.dog) { oval(g, lx * 1.2, ly + 0.17, 0.3, 0.2, D.solid ? D.shade : '#fffefa'); if (D.brow) for (const k of [-1, 1]) oval(g, k * 0.34 + lx, ly - 0.3, 0.1, 0.075, D.brow); }
   for (const k of [-1, 1]) {
     const x = k * 0.37 + lx * 1.1, y = ly, e = eye === 'wink' ? (k > 0 ? 'wink' : 'dot') : eye;
     line(g, K, 0.045, () => { const X = x + k * 0.05, d = o.sad ? 0.05 : 0.018; g.moveTo(X - k * 0.055, y - 0.29 - d); g.quadraticCurveTo(X, y - 0.33, X + k * 0.055, y - 0.29 + d); });
@@ -81,7 +93,7 @@ const face = (g, coat, o) => {
   }
   const x = lx * 1.25, y = ly + 0.1, m = o.mouth || 0;
   if (m > 0.06 || eye === 'joy' || eye === 'wink') { const d = 0.1 + Math.max(m, eye === 'dot' ? 0 : 0.25) * 0.17; g.fillStyle = '#f58c94'; g.strokeStyle = K; g.lineWidth = 0.045; g.beginPath(); g.moveTo(x - 0.075, y + 0.075); g.quadraticCurveTo(x - 0.06, y + 0.07 + d, x, y + 0.07 + d); g.quadraticCurveTo(x + 0.06, y + 0.07 + d, x + 0.075, y + 0.075); g.fill(); g.stroke(); }
-  line(g, K, 0.055, () => { g.moveTo(x - 0.15, y + 0.03); g.quadraticCurveTo(x - 0.1, y + 0.12, x, y + 0.035); g.quadraticCurveTo(x + 0.1, y + 0.12, x + 0.15, y + 0.03); }); oval(g, x, y + 0.005, 0.045, 0.032, K);
+  line(g, K, 0.055, () => { g.moveTo(x - 0.15, y + 0.03); g.quadraticCurveTo(x - 0.1, y + 0.12, x, y + 0.035); g.quadraticCurveTo(x + 0.1, y + 0.12, x + 0.15, y + 0.03); }); oval(g, x, y + 0.005, D.dog ? 0.085 : 0.045, D.dog ? 0.06 : 0.032, K);
 };
 // 前足。up は 0=下 1=上げる
 const paw = (g, k, up, C) => {
@@ -94,9 +106,9 @@ const paw = (g, k, up, C) => {
 export const drawCat = (g, coat, o = {}) => {
   const C = COAT[coat], sq = o.squash || 0, t = o.ear || 0; g.save(); g.scale(1 + sq * 0.7, 1 - sq); g.rotate((o.tilt || 0) * 0.8);
   const W = o.wear || {}; WEAR[W.body]?.back?.(g);
-  g.save(); g.translate(0.95, 0); g.rotate((o.tail || 0) * 0.1); g.translate(-0.95, 0); paste(g, tailArt(coat)); g.restore();
-  for (const k of [-1, 1]) { g.save(); g.scale(k, 1); g.translate(0.75 + (o.lx || 0) * k * 0.03, -1.6 + (o.nod || 0)); g.rotate(0.16 + t * (k > 0 ? 0.8 : 1)); g.scale(1.22, 1.22); paste(g, earArt(coat)); g.restore(); }
-  paste(g, bodyArt(coat)); g.lineCap = g.lineJoin = 'round'; WEAR[W.body]?.draw(g, 0, hull); g.save(); g.translate(0, (o.nod || 0) * 1.5); face(g, coat, o); g.lineCap = g.lineJoin = 'round'; WEAR[W.face]?.draw(g, (o.lx || 0) * 0.1); g.restore(); paw(g, -1, Math.max(0, o.armL || 0), C); paw(g, 1, Math.max(0, o.armR || 0), C); if (W.head) { g.save(); g.lineCap = g.lineJoin = 'round'; g.translate((o.lx || 0) * 0.04, (o.nod || 0) * 1.2); WEAR[W.head]?.draw(g); g.restore(); } g.restore();
+  g.save(); g.translate(0.95, 0); g.rotate((o.tail || 0) * 0.1); g.translate(-0.95, 0); if (C.dog) curl(g, C, o.tail || 0); else paste(g, tailArt(coat)); g.restore();
+  if (C.dog !== 'flop') for (const k of [-1, 1]) { g.save(); g.scale(k, 1); g.translate(0.75 + (o.lx || 0) * k * 0.03, -1.6 + (o.nod || 0)); g.rotate(0.16 + t * (k > 0 ? 0.8 : 1)); g.scale(C.big ? 1.45 : 1.22, C.big ? 1.45 : 1.22); paste(g, earArt(coat)); g.restore(); }
+  paste(g, bodyArt(coat)); if (coat === 'buchi') { g.save(); hull(g); g.clip(); oval(g, 0.55, -1.25, 0.34, 0.36, C.dark); oval(g, -1.0, -0.4, 0.26, 0.2, C.dark); oval(g, 0.95, -0.3, 0.2, 0.16, C.dark); g.restore(); } if (C.dog === 'flop') flopEar(g, C, t); g.lineCap = g.lineJoin = 'round'; WEAR[W.body]?.draw(g, 0, hull); g.save(); g.translate(0, (o.nod || 0) * 1.5); face(g, coat, o); g.lineCap = g.lineJoin = 'round'; WEAR[W.face]?.draw(g, (o.lx || 0) * 0.1); g.restore(); paw(g, -1, Math.max(0, o.armL || 0), C); paw(g, 1, Math.max(0, o.armR || 0), C); if (W.head) { g.save(); g.lineCap = g.lineJoin = 'round'; g.translate((o.lx || 0) * 0.04, (o.nod || 0) * 1.2); WEAR[W.head]?.draw(g); g.restore(); } g.restore();
 };
 
 // ---- ばねで動く、生きた猫 ----
