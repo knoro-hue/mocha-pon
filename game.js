@@ -66,7 +66,7 @@ $('daily').onclick = daily;
 $('about').onclick = () => open(`<h2>遊び方</h2><div class="how"><p>同じ色が2個以上つながった所をタップ。目標を集めたらクリアです。</p><ul>
 <li ${mark({ k: 'dash', d: 'h', c: 0 })}><span><b>ロケット</b>：5個以上で登場。1列を消して飛ぶ</span></li><li ${mark({ k: 'yarn', c: 2 })}><span><b>爆弾</b>：7個以上。まわりをまとめて消す</span></li><li ${mark({ k: 'bell', c: 3 })}><span><b>にじ玉</b>：9個以上。同じ色をぜんぶ消す</span></li></ul><p>ブロックの絵がロケットなどに変わったら、押すとそれができる合図です。</p><p>必殺どうしがとなり合うと、合体してもっと派手になります。</p>
 <ul><li ${mark({ k: 'box', hp: 1 })}><span>となりで消すとこわれる。リボンつきは2回</span></li><li ${mark({ k: 'mat', n: 1 })}><span>その場所のブロックを消すとはがれる。桃色は2枚</span></li><li ${mark({ k: 'fish' })}><span>いちばん下まで落とす</span></li></ul>
-<h3>出典</h3><p>猫「もちゃ」の元の姿：<a href="https://knoro-hue.github.io/shukkin-musou/" target="_blank" rel="noopener">出勤無双</a>。もちゃの声：Open JTalk と HTS Voice “Mei”（MMDAgent Project Team、名古屋工業大学、<a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>）で合成し、高さを加工。BGM：omfgdude「Chill lofi inspired」（ループ編集 qubodup）、MintoDog「Joyfully」（CC0）。</p></div>`, close);
+<h3>出典</h3><p>猫「もちゃ」の元の姿：<a href="https://knoro-hue.github.io/shukkin-musou/" target="_blank" rel="noopener">出勤無双</a>。BGM：omfgdude「Chill lofi inspired」（ループ編集 qubodup）、MintoDog「Joyfully」（CC0）。</p></div>`, close);
 const brief = (n) => {
   const lv = level(n), go = () => { close(); start(n); };
   open(`<h2>ステージ ${n}</h2>${lv.hard ? '<p>むずかしい</p>' : ''}${starSvg(S.stars[n] || 0)}<div class="want">${Object.entries(lv.goals).map(([k, v]) => `<span ${mark(goalPiece(k))}>${v}</span>`).join('')}</div><p>${lv.moves}手以内に集めよう</p>${S.run ? '<p>途中のステージは消えます。</p>' : ''}<button class="big pop" id="ok">スタート</button>`, close);
@@ -224,10 +224,10 @@ let castW = 0, castH = 0;
 const fitCast = () => { const r = cast.getBoundingClientRect(); if (!r.width) return; const d = Math.min(2, devicePixelRatio || 1); castW = r.width; castH = r.height; cast.width = castW * d; cast.height = castH * d; };
 cast.onclick = (e) => { const r = cast.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - 0.5; wake(); const o = Math.abs(x) < 0.2 ? pet : pals[x < 0 ? (e.clientY - r.top < r.height * 0.5 ? 0 : 2) : e.clientY - r.top < r.height * 0.5 ? 1 : 3].p; o.set('cheer', 1.3); o.kick(1.3); if (o === pet) say(Math.random() < 0.4 ? 'title' : 'poke', 2); else play.pop(3); };
 const homeFrame = (dt) => {
-  if (!castW) fitCast(); const d = cast.width / castW, u = Math.min(castH / 3.3, (castW - 24) / 3.9); cg.setTransform(d, 0, 0, d, 0, 0); cg.clearRect(0, 0, castW, castH);
-  for (const [i, q] of pals.entries()) { q.p.step(dt); if (i < 2) q.p.draw(cg, castW / 2 + q.x * u * 1.02, castH - u * 1.12, u * 0.56); }
-  pet.talk = lips(); pet.step(dt); pet.draw(cg, castW / 2 - u * 0.06, castH - u * 0.26, u);
-  for (const [i, q] of pals.entries()) if (i > 1) q.p.draw(cg, castW / 2 + q.x * u * 1.68, castH - u * 0.12, u * 0.6, 0, i === 2 ? -1 : 1);
+  if (!castW) fitCast(); const d = cast.width / castW, u = Math.min(castH / 3.2, (castW - 24) / 4.1); cg.setTransform(d, 0, 0, d, 0, 0); cg.clearRect(0, 0, castW, castH);
+  for (const [i, q] of pals.entries()) { q.p.step(dt); if (i < 2) q.p.draw(cg, castW / 2 + (i ? 1 : -1) * u * 1.36, castH - u * 1.72, u * 0.54, 0, i ? 1 : -1); }
+  pet.talk = lips(); pet.step(dt); pet.draw(cg, castW / 2, castH - u * 0.5, u);
+  for (const [i, q] of pals.entries()) if (i > 1) q.p.draw(cg, castW / 2 + (i > 2 ? 1 : -1) * u * 1.4, castH - u * 0.08, u * 0.5, 0, i > 2 ? 1 : -1);
 };
 let prev = 0;
 const frame = (ms) => {
@@ -270,7 +270,7 @@ const frame = (ms) => {
   mats.forEach((r, y) => r.forEach((n, x) => { if (n) put({ k: 'mat', n }, px(x), py(y)); }));
   if (cur) { g.strokeStyle = INK; g.lineWidth = 4; g.beginPath(); g.roundRect(ox + cur[0] * cell, oy + cur[1] * cell, cell, cell, 12); g.stroke(); }
   // もちゃ。右下から、体をかたむけてのぞきこむ
-  const right = Math.min(innerWidth, $('play').getBoundingClientRect().right); pet.talk = lips(); pet.step(dt); pet.draw(g, right - 58, innerHeight + 26, 63, -0.13);
+  const right = Math.min(innerWidth, $('play').getBoundingClientRect().right); pet.talk = lips(); pet.step(dt); pet.draw(g, right - 72, innerHeight + 7, 62, -0.09);
   // 光・輪・ロケット・粒・飛ぶ目標
   g.lineCap = g.lineJoin = 'round'; glow = glow.filter((e) => (e.t += dt * 3) < 1.7);
   for (const e of glow) if (e.t > 0) { const t = ease(Math.min(1, e.t)); g.globalAlpha = 1 - ease(Math.max(0, Math.min(1, (e.t - 0.8) / 0.9))); const X = px(e.x + (e.a - e.x) * t), Y = py(e.y + (e.b - e.y) * t); g.strokeStyle = e.c; g.lineWidth = cell * 0.15; g.beginPath(); g.moveTo(px(e.x), py(e.y)); g.lineTo(X, Y); g.stroke(); g.strokeStyle = '#fff'; g.lineWidth = cell * 0.055; g.stroke(); g.fillStyle = '#fff'; drawStar(g, X, Y, cell * 0.24); }
