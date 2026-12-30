@@ -26,3 +26,8 @@
 
 - 猫「もちゃ」の元の姿：[出勤無双](https://github.com/knoro-hue/shukkin-musou)
 - BGM（CC0）：omfgdude [Chill lofi inspired](https://opengameart.org/content/chill-lofi-inspired)（ループ編集 qubodup）、MintoDog [Joyfully](https://opengameart.org/content/joyfully)
+
+## テストモードとセーブ
+- メニューの「テストモード」：コイン無限、建物の全解放、町の一括作成（軽め・多め・限界）、住民の全員配置、負荷テスト。保存先は本番と別（`mocha-pon-test`）
+- セーブ：`save.js`。端末への自動保存（`mocha-pon-1`）のほか、引き継ぎリンク・コード・ファイルで別のブラウザへ移せる。リンクの `#` より後ろはサーバーへ送られない。サーバー保存はしていないので、GitHub 版は端末どうしの自動同期はしない
+- 画質：自動／きれい／ふつう／かるい。自動は、カクつきが続くと1段ずつ下げる

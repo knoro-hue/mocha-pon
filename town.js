@@ -1,6 +1,6 @@
 // まち：斜め上から見下ろす3Dの箱庭。アニメ塗り（3段の明るさ）と、奥行きから拾った茶色の線で描く
 import * as T from './lib/three.js';
-import { skin, coatOf } from './art.js';
+import { skin, flank, coatOf } from './art.js';
 export const N = 18; // まちの1辺のマス
 // size [横,奥] / pt にぎわい / lv 建てられるまちレベル / sale 1日の売上
 export const BUILD = {
@@ -29,6 +29,16 @@ export const PAINT = { path: { name: '石の道', price: 4, pt: 0.4 }, brick: { 
 export const TABS = ['おみせ', 'くらし', 'かざり', 'みち'];
 const STEPS = [0, 45, 110, 200, 320, 480, 700, 1000, 1400];
 export const fresh = () => ({ map: { ...Object.fromEntries(Array.from({ length: 7 }, (_, i) => [`8,${9 + i}`, 'path'])), ...Object.fromEntries(Array.from({ length: 7 }, (_, i) => [`${5 + i},12`, 'path'])) }, b: [{ k: 'hall', x: 7, y: 7, d: '' }, { k: 'house', x: 11, y: 9, d: '' }, { k: 'tree', x: 4, y: 7, d: '' }, { k: 'tree', x: 13, y: 7, d: '' }, { k: 'sakura', x: 5, y: 10, d: '' }, { k: 'bed', x: 6, y: 9, d: '' }, { k: 'lamp', x: 10, y: 11, d: '' }] });
+// テスト用の町。level 0=軽め 1=多め 2=限界
+export const bulk = (level) => {
+  const map = {}, b = [], used = new Set(), put = (k, x, y, r = 0) => { const [w, l] = sizeOf(k, r); if (x + w > N || y + l > N) return false; for (let j = 0; j < l; j++) for (let i = 0; i < w; i++) if (used.has(`${x + i},${y + j}`) || map[`${x + i},${y + j}`]) return false; for (let j = 0; j < l; j++) for (let i = 0; i < w; i++) used.add(`${x + i},${y + j}`); b.push({ k, x, y, r, d: 'x' }); return true; };
+  const shop = ['cafe', 'house', 'flower', 'wheel', 'bakery', 'house', 'fish', 'bath', 'book', 'post', 'clock', 'house', 'fountain'], deco = ['tree', 'sakura', 'lamp', 'bed', 'bench', 'stall', 'statue']; let n = 0, m = 0;
+  if (level < 2) for (let i = 0; i < N; i++) { for (const y of [2, 5, 8, 11, 14, 17]) if (level || y === 8 || y === 14) map[`${i},${y}`] = i % 2 ? 'path' : 'brick'; for (const x of [5, 12]) map[`${x},${i}`] ??= 'path'; }
+  put('hall', 7, 9 - (level === 2 ? 1 : 0)); const max = [10, 60, 200][level];
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (b.length < max && put(shop[n % shop.length], x, y)) n++; else if (b.length < max && !used.has(`${x},${y}`) && !map[`${x},${y}`] && put(['cafe', 'house', 'flower'][n % 3], x, y)) n++;
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if ((level || (x * 7 + y * 5) % 9 < 1) && put(deco[m % deco.length], x, y)) m++;
+  return { map, b };
+};
 export const score = (t) => Math.floor(t.b.reduce((a, b) => a + BUILD[b.k].pt, 0) + Object.values(t.map).reduce((a, k) => a + PAINT[k].pt, 0));
 export const rank = (t) => { const s = score(t); let l = 1; while (l < STEPS.length && s >= STEPS[l]) l++; return { lv: l, s, from: STEPS[l - 1], to: STEPS[l] ?? null }; };
 export const room4 = (t) => 2 + 2 * t.b.filter((b) => b.k === 'house').length; // 友達のよべる数
@@ -155,7 +165,8 @@ float d(vec2 o){ float v = texture2D(z, vUv + o * px).r; return near * far / (fa
 float edge(float w){ float c = d(vec2(0.)), l = d(vec2(-w, 0.)), r = d(vec2(w, 0.)), u = d(vec2(0., w)), n = d(vec2(0., -w)); float e = max(abs(l + r - 2. * c), abs(u + n - 2. * c)); return smoothstep(.055, .12, e * (1. - smoothstep(.0, 1., (c - tilt - 16.) / 24.))); }
 void main(){ vec3 c = texture2D(a, vUv).rgb, q = texture2D(b, vUv).rgb; c += max(q - .8, 0.) * mix(.15, .8, night);
  c = c * (1.04 + .16 * c) / (1. + .2 * c); float l = dot(c, vec3(.3, .59, .11)); c = mix(vec3(l), c, 1.14);
- float e = max(edge(1.), edge(1.9) * .85); c = mix(c, mix(vec3(.085, .042, .03), vec3(.03, .025, .07), night), e * .88);
+ float e = max(edge(1.), edge(1.9) * .85); vec2 k = px * 1.9; float fur = 1. - min(texture2D(a, vUv).a, min(min(texture2D(a, vUv + vec2(k.x, 0.)).a, texture2D(a, vUv - vec2(k.x, 0.)).a), min(texture2D(a, vUv + vec2(0., k.y)).a, texture2D(a, vUv - vec2(0., k.y)).a))); // 毛は、毛の色を少し濃くするだけ
+ c = mix(c, mix(mix(vec3(.085, .042, .03), vec3(.03, .025, .07), night), c * .55, fur), e * mix(.88, .5, fur));
  c = pow(max(c, 0.), vec3(1. / 2.2)); gl_FragColor = vec4(c, 1.); }` };
 export const sizeOf = (k, r = 0) => (r % 2 ? [BUILD[k].size[1], BUILD[k].size[0]] : BUILD[k].size);
 
@@ -173,24 +184,74 @@ const HAT = { // 帽子。頭のてっぺんが y=0
   witch: (h, P) => { const c = P(G3.cone, '#6d5aa8', 0.02, 0.24, 0, 0.2, 0.5, 0.2); c.rotation.z = -0.16; h.add(P(G3.tube, '#6d5aa8', 0, 0.0, 0, 0.4, 0.035, 0.4), c, P(G3.tube, '#ffd65c', 0, 0.045, 0, 0.2, 0.06, 0.2)); },
   crown: (h, P) => { h.add(P(G3.tube, '#ffd65c', 0, 0.05, 0, 0.19, 0.13, 0.19)); for (let i = 0; i < 6; i++) h.add(P(G3.cone, '#ffd65c', Math.sin(i * 1.047) * 0.17, 0.17, Math.cos(i * 1.047) * 0.17, 0.055, 0.13, 0.055)); },
 };
+// 色ちがいの小さな部品を1つの形にまとめて、描く回数を減らす
+let paintMat, hairMat;
+const fuse = (G, keep = []) => {
+  const v = [], n = [], c = [], gone = []; G.updateMatrixWorld(true); const inv = G.matrixWorld.clone().invert(), p = new T.Vector3();
+  for (const o of [...G.children]) { if (!o.isMesh || keep.includes(o)) continue; const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry, m = inv.clone().multiply(o.matrixWorld), nm = m.clone().invert().transpose(), P0 = g.attributes.position, N0 = g.attributes.normal, C = o.material.color; for (let i = 0; i < P0.count; i++) { p.fromBufferAttribute(P0, i).applyMatrix4(m); v.push(p.x, p.y, p.z); p.fromBufferAttribute(N0, i).transformDirection(nm); n.push(p.x, p.y, p.z); c.push(C.r, C.g, C.b); } gone.push(o); }
+  if (gone.length < 2) return; gone.forEach((o) => G.remove(o)); const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(v, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(n, 3)); g.setAttribute('color', new T.Float32BufferAttribute(c, 3)); G.add(new T.Mesh(g, (paintMat ??= toon({ vertexColors: true }))));
+};
+// 胴。真横から絵を写す
+const TRUNK = () => { const g = new T.SphereGeometry(1, 28, 20), p = g.attributes.position, u = g.attributes.uv; for (let i = 0; i < p.count; i++) u.setXY(i, 0.5 + p.getZ(i) * 0.49, 0.5 + p.getY(i) * 0.49); return g; };
+const kept = {}, keepTex = (k, fn) => (kept[k] ??= toon({ map: tex(fn()) }));
+// 服の布。横向きに写すので、縦線が胴を一周する縞になる
+const CLOTH = {
+  apron: ['#ffd9e0', (g) => { g.fillStyle = '#fff'; for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) { g.beginPath(); g.arc(12 + i * 22 + (j % 2) * 11, 10 + j * 22, 4, 0, 7); g.fill(); } }],
+  sweater: ['#fff6e6', (g) => { g.fillStyle = '#7cb9ea'; for (let i = 0; i < 5; i++) g.fillRect(8 + i * 26, 0, 13, 128); }],
+  sailor: ['#fffdf8', (g) => { g.fillStyle = '#5b84c4'; g.fillRect(84, 0, 44, 70); g.fillStyle = '#fff'; g.fillRect(90, 0, 4, 64); }],
+  hanten: ['#d96a5e', (g) => { g.fillStyle = '#ffe9c4'; for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { g.beginPath(); g.arc(16 + i * 32, 16 + j * 34 + (i % 2) * 14, 7, 0, 7); g.fill(); } g.fillStyle = '#4d4a63'; g.fillRect(108, 0, 20, 128); }],
+  cape: ['#e4525f', () => {}],
+};
+const cloth3 = (k) => keepTex('w' + k, () => { const c = document.createElement('canvas'), g = c.getContext('2d'), [f, d] = CLOTH[k]; c.width = c.height = 128; g.fillStyle = f; g.fillRect(0, 0, 128, 128); d(g); return c; });
+const UP = new T.Vector3(0, 1, 0);
+const tuft = (col, x, y, z, dx, dy, dz, len, wide) => { const m = part(G3.ear, col, x, y, z, wide, len, wide * 0.7); m.quaternion.setFromUnitVectors(UP, new T.Vector3(dx, dy, dz).normalize()); return m; };
+// 細い毛を1つの形にまとめて植える。毛 = [根もと, 面の向き, 毛の向き, 長さ, 太さ, 色]
+const plant = (list) => {
+  const n = list.length * 9, v = new Float32Array(n * 3), nn = new Float32Array(n * 3), c = new Float32Array(n * 3), a = new T.Vector3(), b = new T.Vector3(), d = new T.Vector3(), q = new T.Vector3(); let i = 0;
+  for (const [p, m, e, len, w, col] of list) { d.set(...e).normalize(); a.set(d.y, -d.x, 0.31 * d.z + 0.02).cross(d).normalize(); b.crossVectors(d, a); const B = [0, 1, 2].map((k) => { const t = k * 2.094; return [0, 1, 2].map((j) => p[j] + (a.getComponent(j) * Math.cos(t) + b.getComponent(j) * Math.sin(t)) * w); }), tip = [p[0] + d.x * len, p[1] + d.y * len - len * 0.12, p[2] + d.z * len]; q.set(...m).normalize();
+    for (let k = 0; k < 3; k++) for (const [P0, s] of [[B[k], 0.9], [B[(k + 1) % 3], 0.9], [tip, 1.06]]) { v.set(P0, i); nn[i] = q.x; nn[i + 1] = q.y; nn[i + 2] = q.z; for (let j = 0; j < 3; j++) c[i + j] = Math.min(1, col[j] * s); i += 3; } }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(v, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nn, 3)); g.setAttribute('color', new T.Float32BufferAttribute(c, 3)); return new T.Mesh(g, (hairMat ??= (() => { const m = toon({ vertexColors: true }); m.onBeforeCompile = (h) => { h.fragmentShader = h.fragmentShader.replace('#include <opaque_fragment>', '#include <opaque_fragment>\n gl_FragColor.a = 0.;'); }; return m; })())); // a=0 は「毛」の印。仕上げで縁取りを弱める
+};
+const dye = new T.Color(), rgb = (h, k = 1) => { dye.set(h); return [dye.r * k, dye.g * k, dye.b * k]; };
+// 絵の色を拾う
+const picker = (cv) => { const { width: w, height: h } = cv, D = cv.getContext('2d').getImageData(0, 0, w, h).data; return (u, v, k) => { const i = (Math.min(h - 1, Math.max(0, ((1 - v) * h) | 0)) * w + Math.min(w - 1, Math.max(0, (u * w) | 0))) * 4; dye.setRGB(D[i] / 255, D[i + 1] / 255, D[i + 2] / 255, T.SRGBColorSpace); return [dye.r * k, dye.g * k, dye.b * k]; }; };
+// 球の上へ均等に点を打つ
+const dots = (n, fn) => { const out = []; for (let i = 0; i < n; i++) { const y = 1 - (2 * (i + 0.5)) / n, q = Math.sqrt(1 - y * y), a = i * 2.39996, h = fn(q * Math.cos(a), y, q * Math.sin(a), ((i * 7919) % 97) / 97, ((i * 104729) % 89) / 89); if (h) out.push(h); } return out; };
+const headFur = (pic, hr, hy) => { const at = picker(pic); return plant(dots(1500, (x, y, z, r, q) => { if (z > 0.52 - Math.max(0, y) * 0.1) return; const front = z >= -0.02, side = Math.max(0, 1 - Math.abs(y + 0.25) * 1.1) * Math.max(0, 1 - Math.max(0, z) * 1.2); return [[x * hr * 0.97, y * hy * 0.97, z * 0.281], [x, y, z], [x * 1.1 + (r - 0.5) * 0.4, y * 0.6 - 0.45 + (q - 0.5) * 0.3 + (y > 0.6 ? 0.45 : 0), z * 0.6 - 0.3], (0.045 + side * 0.115) * (0.7 + r * 0.6), 0.0125, at(front ? 0.25 + x * 0.2325 : 0.75 - x * 0.2325, 0.5 + y * 0.465, 0.88 + q * 0.2)]; })); };
+const bodyFur = (pic, bw, bh, bl, by, dressed) => { const at = picker(pic); return plant(dots(1700, (x, y, z, r, q) => { if ((dressed && z > -0.72) || (y < -0.8 && r > 0.4)) return; const chest = z > 0.35 && y > -0.5; return [[x * bw * 0.97, by + y * bh * 0.97, -0.14 + z * bl * 0.97], [x, y, z], [x * 0.75 + (r - 0.5) * 0.35, y * 0.35 - 0.6, chest ? z * 0.7 : -0.55 + (q - 0.5) * 0.3], (chest ? 0.15 : y < 0.3 ? 0.12 : 0.075) * (0.7 + r * 0.6), 0.0135, at(0.5 + z * 0.49, 0.5 + y * 0.49, 0.86 + q * 0.22)]; })); };
+// 住民。頭・胴・4本の足・しっぽ。長毛は毛の房が広がり、短毛はほっそり
 const pet3 = (id, wear = {}) => {
-  G3.ball ??= new T.SphereGeometry(1, 20, 14); G3.cone ??= new T.ConeGeometry(1, 1, 20); G3.tube ??= new T.CylinderGeometry(1, 1, 1, 24); G3.body ??= BALL(); G3.ear ??= (() => { const g = new T.ConeGeometry(1, 1, 18); g.translate(0, 0.5, 0); return g; })();
-  const C = coatOf(id), root = new T.Group(), G = new T.Group(), maps = [skin(id, wear, { open: 1 }), skin(id, wear, { open: 0 }), skin(id, wear, { eye: 'joy' })].map((c) => tex(c)), mat = toon({ map: maps[0] }), P = part, white = C.solid ? C.shade : '#fffdf8';
-  const B = P(G3.body, mat, 0, 0.4, 0, 0.45, 0.4, 0.4); B.rotation.x = -0.34; /* 上から見ても顔が見えるよう、少し見上げる */ G.add(B); const earC = C.ear || (C.solid ? C.patch : C.patch), R = [];
-  for (const k of [-1, 1]) { const e = new T.Group(); if (C.dog === 'flop') { e.add(P(G3.ball, C.ear || C.dark, k * 0.06, -0.13, 0, 0.1, 0.19, 0.12)); e.position.set(k * 0.38, 0.62, 0.05); e.rotation.z = k * 0.28; } else { const s = C.big ? 1.25 : 1; e.add(P(G3.ear, earC, 0, 0, 0, 0.135 * s, 0.27 * s, 0.085 * s), P(G3.ear, '#ffb9c0', 0, 0.02, 0.04 * s, 0.08 * s, 0.17 * s, 0.055 * s)); e.position.set(k * 0.235, 0.68, 0.03); e.rotation.z = -k * 0.36; } G.add(e); R.push(e); }
-  for (const k of [-1, 1]) G.add(P(G3.ball, white, k * 0.16, 0.055, 0.3, 0.1, 0.07, 0.12), P(G3.ball, white, k * 0.2, 0.05, -0.2, 0.1, 0.06, 0.12));
-  const t = new T.Group(); t.position.set(0, 0.3, -0.34); if (C.dog) { const c = P(G3.ring ??= new T.TorusGeometry(1, 0.42, 10, 20, 4.9), C.tail, 0, 0.16, -0.03, 0.105); c.rotation.y = Math.PI / 2; t.add(c); } else for (const [y, z, r] of [[0.0, -0.05, 0.1], [0.1, -0.15, 0.115], [0.22, -0.2, 0.12], [0.33, -0.19, 0.1]]) t.add(P(G3.ball, y > 0.3 ? C.dark : C.tail, 0, y, z, r)); G.add(t);
-  if (HAT[wear.head]) { const h = new T.Group(); h.position.set(0, 0.79, 0); HAT[wear.head](h, P); G.add(h); }
-  if (wear.body === 'cape') { const c = P(G3.cone, '#e4525f', 0, 0.3, -0.12, 0.47, 0.62, 0.42); G.add(c); }
-  if (wear.body === 'scarf') { const c = P(new T.TorusGeometry(1, 0.17, 10, 28), '#ff9d7e', 0, 0.24, 0, 0.4, 0.37, 0.4); c.rotation.x = Math.PI / 2; G.add(c); }
-  G.traverse((o) => { if (o.isMesh) o.castShadow = false; }); root.add(G); return { root, G, mat, maps, ears: R, tail: t };
+  G3.ball ??= new T.SphereGeometry(1, 20, 14); G3.cone ??= new T.ConeGeometry(1, 1, 20); G3.tube ??= new T.CylinderGeometry(1, 1, 1, 24); G3.body ??= BALL(); G3.trunk ??= TRUNK(); const pics = [skin(id, wear, { open: 1 }), skin(id, wear, { open: 0 }), skin(id, wear, { eye: 'joy' })]; G3.bead ??= new T.SphereGeometry(1, 9, 7); G3.ear ??= (() => { const g = new T.ConeGeometry(1, 1, 12); g.translate(0, 0.5, 0); return g; })();
+  const C = coatOf(id), L = !!C.long, P = part, white = C.solid ? C.base : '#fffdf8', root = new T.Group(), G = new T.Group(), H = new T.Group(), maps = pics.map((c) => tex(c)), mat = toon({ map: maps[0] });
+  // 胴
+  const bw = L ? 0.255 : 0.195, bh = L ? 0.235 : 0.19, bl = L ? 0.37 : 0.35, by = L ? 0.33 : 0.34, trunk = P(G3.trunk, keepTex('f' + id, () => flank(id)), 0, by, -0.14, bw, bh, bl), keep = [trunk]; G.add(trunk);
+  if (CLOTH[wear.body]) { const cape = wear.body === 'cape', c = P(G3.trunk, cloth3(wear.body), 0, by + (cape ? 0.06 : 0.005), cape ? -0.17 : -0.1, bw * 1.13, bh * 1.1, bl * (cape ? 1.02 : 0.8)); if (cape) c.rotation.x = 0.12; keep.push(c); G.add(c); }
+  const chestZ = 0.17, furs = []; if (L) furs.push([G, bodyFur(flank(id), bw, bh, bl, by, !!CLOTH[wear.body])]); if (wear.body === 'bowtie' || wear.body === 'sailor') { const q = wear.body === 'bowtie' ? '#62b4f3' : '#ff7a8c'; for (const k of [-1, 1]) G.add(P(G3.ball, q, k * 0.075, 0.33, chestZ + 0.13, 0.075, 0.055, 0.04)); }
+  if (wear.body === 'scarf') { const c = P(G3.muffler ??= new T.TorusGeometry(1, 0.3, 10, 24), '#ff9d7e', 0, 0.44, 0.07, 0.21, 0.19, 0.21); c.rotation.x = Math.PI / 2 + 0.25; G.add(c, P(G3.ball, '#ff9d7e', 0.13, 0.31, chestZ + 0.1, 0.055, 0.13, 0.035)); }
+  if (wear.body === 'cape') G.add(P(G3.ball, '#ffd65c', 0, 0.38, chestZ + 0.13, 0.05));
+  // 足。対角の2本ずつを組にして歩かせる
+  const legs = [new T.Group(), new T.Group()], lr = L ? 0.078 : 0.062; for (const [x, z, n] of [[-1, 0.08, 0], [1, 0.08, 1], [-1, -0.36, 1], [1, -0.36, 0]]) legs[n].add(P(G3.tube, z > 0 || !C.solid ? white : C.patch, x * bw * 0.6, 0.14, z, lr, 0.24, lr), P(G3.ball, white, x * bw * 0.6, 0.05, z + 0.035, lr * 1.2, 0.055, lr * 1.5)); G.add(...legs);
+  // 頭
+  const hr = L ? 0.335 : 0.315, hy = L ? 0.285 : 0.285, top = P(G3.body, mat, 0, 0, 0, hr, hy, 0.29); H.add(top); H.position.set(0, L ? 0.68 : 0.67, 0.17); H.rotation.order = 'YXZ'; if (L) furs.push([H, headFur(pics[0], hr, hy)]); const earC = C.ear || C.patch, R = [];
+  for (const k of [-1, 1]) { const e = new T.Group(); if (C.dog === 'flop') { e.add(P(G3.ball, C.ear || C.dark, k * 0.05, -0.12, 0, 0.085, 0.17, 0.1)); e.position.set(k * 0.29, 0.16, 0.02); e.rotation.z = k * 0.28; } else { const s = (C.big ? 1.2 : 1) * (C.dog ? 0.95 : L ? 1 : 1.08); e.add(P(G3.ear, earC, 0, 0, 0, 0.115 * s, 0.24 * s, 0.075 * s), P(G3.ear, '#ffb9c0', 0, 0.015, 0.036 * s, 0.068 * s, 0.15 * s, 0.05 * s)); if (L && !C.dog) for (const [a, l] of [[-0.16, 0.08], [0.02, 0.11], [0.2, 0.08]]) e.add(tuft(C.dark, 0, 0.19, 0, a, 1, 0, l, 0.011)); e.position.set(k * 0.185, 0.18, 0.0); e.rotation.z = -k * 0.32; } H.add(e); R.push(e); }
+  if (HAT[wear.head]) { const h = new T.Group(); h.position.set(0, 0.26, 0); h.scale.setScalar(0.82); HAT[wear.head](h, P); H.add(h); } G.add(H);
+  // しっぽ
+  const t = new T.Group(); t.position.set(0, by + 0.06, -0.14 - bl * 0.86);
+  if (C.dog) { const s = L ? 0.12 : 0.085, c = P(G3.ring ??= new T.TorusGeometry(1, 0.5, 10, 20, 4.9), C.tail, 0, 0.13, 0.0, s); c.rotation.y = Math.PI / 2; t.add(c); }
+  else {
+    const mark = ['mocha', 'kiji', 'tora'].includes(id), spine = (u) => L ? [0, u * 0.48, -0.14 * Math.sin(u * 2.4) - 0.05 * u] : [0, u * 0.56, -0.13 * Math.sin(u * 3) - 0.08 * Math.max(0, u - 0.7)], wide = (u) => L ? 0.045 + 0.065 * Math.sin(Math.min(1, u * 1.05 + 0.06) * 2.7) : 0.047, hue = (u) => (u > 0.8 || (mark && Math.floor(u * 18) % 5 === 4) ? C.dark : C.tail);
+    for (let i = 0; i < 18; i++) { const u = i / 17, w = wide(u); t.add(P(G3.bead, hue(u), ...spine(u), w, L ? w : 0.055, w)); }
+    if (L) furs.push([t, plant(Array.from({ length: 900 }, (_, i) => { const u = (i + 0.5) / 900, a = i * 2.39996, r = ((i * 7919) % 97) / 97, q = ((i * 104729) % 89) / 89, w = wide(u), p = spine(u), X = Math.cos(a), Z = Math.sin(a), end = Math.max(0, u - 0.8) * 5; return [[p[0] + X * w * 0.9, p[1], p[2] + Z * w * 0.9], [X, 0.3, Z], [X * (0.8 - end * 0.45) + (r - 0.5) * 0.3, 0.75 + end * 0.6, Z * (0.8 - end * 0.45) - 0.1], (0.085 + 0.05 * Math.sin(u * 3)) * (0.7 + r * 0.6), 0.0125, rgb(C.gold && q > 0.7 && u < 0.8 ? C.gold : hue(Math.min(1, u + (r - 0.5) * 0.05)), 0.88 + q * 0.2)]; }))]);
+  }
+  G.add(t); const hat = H.children.find((o) => o.isGroup && !R.includes(o)); if (hat) fuse(hat);
+  fuse(G, keep); fuse(H, [top]); fuse(t); legs.forEach((e) => fuse(e)); R.forEach((e) => fuse(e)); furs.forEach(([g, m]) => g.add(m)); root.add(G); return { root, G, H, legs, mat, maps, ears: R, tail: t };
 };
 
 // ---- まち ----
 export class Town {
   constructor(canvas, st, hooks) {
     setup(); this.cv = canvas; this.st = st; this.on = hooks;
-    const r = (this.r = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' })); r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap; r.shadowMap.autoUpdate = false; // 影は、町や時間が変わったときだけ描き直す
+    const r = (this.r = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' })); r.info.autoReset = false; this.q = 2; r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap; r.shadowMap.autoUpdate = false; // 影は、町や時間が変わったときだけ描き直す
     this.scene = new T.Scene(); this.cam = new T.PerspectiveCamera(22, 1, 4, 140); this.at = new T.Vector3(0.6, 0, 1.6); this.dist = 38; this.turn = 0; this.yaw = Math.PI / 4; this.goal = null; this.time = 0; this.clock = null; this.night = 0;
     this.hemi = new T.HemisphereLight(0xffffff, 0xb8c89a, 1.6); this.sun = new T.DirectionalLight(0xffffff, 2.6); const s = this.sun; s.castShadow = true; s.shadow.mapSize.set(2048, 2048); Object.assign(s.shadow.camera, { left: -15, right: 15, top: 15, bottom: -15, near: 1, far: 60 }); s.shadow.bias = -0.0008; s.shadow.normalBias = 0.03; this.scene.add(this.hemi, s, s.target);
     this.sea = new T.Mesh(new T.PlaneGeometry(120, 120), waterMat(1)); this.sea.rotation.x = -Math.PI / 2; this.sea.position.y = -0.55; this.scene.add(this.sea);
@@ -204,9 +265,21 @@ export class Town {
   spark(k, x, y, z, v, l, s = 1) { const b = this.bits.find((e) => e.l <= 0); if (!b) return; b.q.material = this.bm[k]; b.q.visible = true; b.q.position.set(x, y, z); b.v = v; b.l = b.L = l; b.k = k; b.s = s; }
   post() { const mat = (f, u) => new T.ShaderMaterial({ vertexShader: POST.v, fragmentShader: f, uniforms: u, depthTest: false, depthWrite: false }); this.blur = mat(POST.blur, { m: { value: null }, d: { value: new T.Vector2() } }); this.mix = mat(POST.mix, { a: { value: null }, b: { value: null }, z: { value: null }, px: { value: new T.Vector2() }, near: { value: 4 }, far: { value: 140 }, night: { value: 0 }, tilt: { value: 1 } }); this.fs = new T.Mesh(new T.PlaneGeometry(2, 2), this.mix); this.fs.frustumCulled = false; this.fscene = new T.Scene(); this.fscene.add(this.fs); this.fcam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1); }
   fit() {
-    const r = this.cv.getBoundingClientRect(); if (!r.width) return; const d = Math.min(2, Math.max(1.5, devicePixelRatio || 1)); this.w = r.width; this.h = r.height; this.r.setPixelRatio(d); this.r.setSize(r.width, r.height, false); for (const k of ['A', 'B', 'C']) this[k]?.dispose();
+    const r = this.cv.getBoundingClientRect(); if (!r.width) return; const D = devicePixelRatio || 1, d = [1, Math.max(1, Math.min(1.5, D)), Math.min(2, Math.max(1.5, D))][this.q]; this.w = r.width; this.h = r.height; this.r.setPixelRatio(d); this.r.setSize(r.width, r.height, false); for (const k of ['A', 'B', 'C']) this[k]?.dispose();
     const W = Math.round(r.width * d), H = Math.round(r.height * d), o = { type: T.HalfFloatType, minFilter: T.LinearFilter, magFilter: T.LinearFilter }; this.A = new T.WebGLRenderTarget(W, H, { ...o, depthTexture: new T.DepthTexture(W, H, T.UnsignedIntType) }); this.B = new T.WebGLRenderTarget(W >> 2, H >> 2, { ...o, depthBuffer: false }); this.C = new T.WebGLRenderTarget(W >> 2, H >> 2, { ...o, depthBuffer: false }); this.cam.aspect = r.width / r.height; this.cam.updateProjectionMatrix();
   }
+  // 画質。2=きれい 1=ふつう 0=かるい
+  quality(q) { if (q === this.q) return; this.q = q; const m = this.sun.shadow; m.mapSize.set(q ? 2048 : 1024, q ? 2048 : 1024); m.map?.dispose(); m.map = null; this.r.shadowMap.needsUpdate = true; this.fit(); }
+  // 動かない建物を、材質ごとに1つの形へまとめる。1つずつの形は、指の当たり判定と、動かす間だけ使う
+  merge() {
+    this.solid?.children.forEach((m) => m.geometry.dispose()); this.solid ??= (() => { const g = new T.Group(); this.scene.add(g); return g; })(); this.solid.clear(); this.things.updateMatrixWorld(true); const by = new Map(), p = new T.Vector3(); this.own = [];
+    this.things.traverse((o) => { if (!o.isMesh) return; for (let q = o; q !== this.things; q = q.parent) if (/^(spin|car)/.test(q.name)) return; this.own.push(o); if (!by.has(o.material)) by.set(o.material, []); by.get(o.material).push(o); });
+    for (const [mat, list] of by) { let n = 0; const gs = list.map((o) => { const g = o.geometry.index ? (o.geometry.userData.flat ??= o.geometry.toNonIndexed()) : o.geometry; n += g.attributes.position.count; return g; }), v = new Float32Array(n * 3), nn = new Float32Array(n * 3), uv = new Float32Array(n * 2), c = gs[0].attributes.color ? new Float32Array(n * 3) : null; let i = 0;
+      gs.forEach((g, k) => { const m = list[k].matrixWorld, a = g.attributes; for (let j = 0; j < a.position.count; j++) { p.fromBufferAttribute(a.position, j).applyMatrix4(m).toArray(v, (i + j) * 3); p.fromBufferAttribute(a.normal, j).transformDirection(m).toArray(nn, (i + j) * 3); } uv.set(a.uv.array, i * 2); c?.set(a.color.array, i * 3); i += a.position.count; });
+      const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(v, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nn, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); if (c) g.setAttribute('color', new T.Float32BufferAttribute(c, 3)); const o = new T.Mesh(g, mat); o.castShadow = o.receiveShadow = !!c; this.solid.add(o); }
+    this.apart = null; this.split(false);
+  }
+  split(on) { if (this.apart === on) return; this.apart = on; this.own.forEach((o) => (o.visible = on)); this.solid.visible = !on; this.r.shadowMap.needsUpdate = true; }
   key(x, y) { return `${x},${y}`; }
   // 使えるマスか。skip は動かしている建物
   free(x, y, w, l, skip) { if (x < 0 || y < 0 || x + w > N || y + l > N) return false; for (let j = y; j < y + l; j++) for (let i = x; i < x + w; i++) { const t = this.st.map[this.key(i, j)]; if (t === 'pond' || t === 'fence') return false; const b = this.occ.get(this.key(i, j)); if (b && b !== skip) return false; } return true; }
@@ -214,6 +287,7 @@ export class Town {
     this.occ = new Map(); for (const b of this.st.b) { const [w, l] = sizeOf(b.k, b.r); for (let j = 0; j < l; j++) for (let i = 0; i < w; i++) this.occ.set(this.key(b.x + i, b.y + j), b); }
     this.r.shadowMap.needsUpdate = true; this.floor(); this.things.clear(); this.lamps = []; this.live = [];
     for (const b of this.st.b) { const G = make(b.k); this.place(G, b.k, b.x, b.y, b.r); G.userData.b = b; this.things.add(G); const d = BUILD[b.k], p = G.position; if (d.lamp) this.lamps.push([p.x, 1.5, p.z + 0.35]); else if (d.h) { const a = G.rotation.y, f = d.size[1] / 2 + 0.7; this.lamps.push([p.x + Math.sin(a) * f, 0.9, p.z + Math.cos(a) * f]); }; if (d.wheel || d.fountain || d.chimney || d.stack || b.k === 'sakura') this.live.push([G, d, b.k]); }
+    this.merge();
   }
   place(G, k, x, y, r = 0) { const [w, l] = sizeOf(k, r); G.position.set(x + w / 2 - N / 2, 0, y + l / 2 - N / 2); G.rotation.y = (r * Math.PI) / 2; }
   floor() {
@@ -224,7 +298,7 @@ export class Town {
   }
   // ---- 住民 ----
   people(ids, wear) {
-    const drop = (f) => { this.crowd.remove(f.m.root, f.s); f.m.maps.forEach((t) => t.dispose()); };
+    const drop = (f) => { this.crowd.remove(f.m.root, f.s); f.m.root.traverse((o) => { if (o.isMesh && (o.material === paintMat || o.material === hairMat)) o.geometry.dispose(); }); f.m.maps.forEach((t) => t.dispose()); };
     for (const [k, f] of this.folk) if (!ids.includes(k)) { drop(f); this.folk.delete(k); }
     ids.forEach((id, i) => {
       let f = this.folk.get(id); const sig = JSON.stringify(wear[id] || {}); if (f && f.sig === sig) return; const m = pet3(id, wear[id] || {});
@@ -277,6 +351,7 @@ export class Town {
     if (this.goal) { this.at.lerp(this.goal, 1 - Math.exp(-dt * 5)); if (this.at.distanceTo(this.goal) < 0.03) this.goal = null; }
     this.sd = (this.sd ?? this.dist * 1.5) + (this.dist - (this.sd ?? this.dist * 1.5)) * (1 - Math.exp(-dt * 6)); const e = this.sd, A = 0.64, yw = Math.PI / 4 + this.turn * (Math.PI / 2); this.yaw += (yw - this.yaw) * (1 - Math.exp(-dt * 6)); if (Math.abs(yw - this.yaw) > 0.001) this.st1 = Math.min(this.st1, 0.05); this.cam.position.set(this.at.x + Math.sin(this.yaw) * Math.cos(A) * e, Math.sin(A) * e, this.at.z + Math.cos(this.yaw) * Math.cos(A) * e); this.cam.lookAt(this.at.x, 0.4, this.at.z);
     for (const G of this.things.children) if (G.userData.pop > 0) { G.userData.pop -= dt; const k = Math.max(0, G.userData.pop) / 0.4, s = Math.sin((1 - k) * 12) * k * 0.13; G.scale.set(1 - s * 0.5, 1 + s, 1 - s * 0.5); }
+    this.split(!!this.ghost || this.things.children.some((G) => G.userData.pop > 0));
     for (const [G, d, k] of this.live) { const p = G.position; if (d.wheel) spin(G, t * 0.16); if (d.fountain && Math.random() < dt * 34) { const a = Math.random() * 6.28; this.spark('drop', p.x, 1.0, p.z, [Math.cos(a) * 0.55, 2.1, Math.sin(a) * 0.55], 0.75); } if ((d.chimney || d.stack) && Math.random() < dt * 1.6) { const a = G.rotation.y, ox = d.stack ? 1.05 : 0.49, oz = -0.36; this.spark('smoke', p.x + ox * Math.cos(a) + oz * Math.sin(a), d.stack ? 3.1 : 2.4, p.z - ox * Math.sin(a) + oz * Math.cos(a), [0.12, 0.42, 0], 2.6, 1.2); } if (k === 'sakura' && Math.random() < dt * 0.9) this.spark('petal', p.x + Math.random() - 0.5, 1.4, p.z + Math.random() - 0.5, [0.35, -0.3, 0.1], 3.4, 0.9); }
     if (this.night > 0.5 && Math.random() < dt * 3) this.spark('fly', (Math.random() - 0.5) * N, 0.4 + Math.random(), (Math.random() - 0.5) * N, [0.2, 0.1, 0], 3, 0.8);
     for (const b of this.bits) if (b.l > 0) { b.l -= dt; const q = b.q, u = 1 - b.l / b.L; q.position.x += (b.v[0] + (b.k === 'petal' || b.k === 'fly' ? Math.sin(t * 2.4 + b.L * 9 + q.id) * 0.4 : 0)) * dt; q.position.y += b.v[1] * dt; q.position.z += b.v[2] * dt; if (b.k === 'drop') b.v[1] -= 6 * dt; q.quaternion.copy(this.cam.quaternion); if (b.k === 'petal') q.rotateZ(t * 2 + q.id); const s = b.s * (b.k === 'smoke' ? 1 + u * 1.7 : 1) * Math.min(1, b.l * 3); q.scale.setScalar(s); if (b.l <= 0 || (q.position.y < 0.03 && b.k !== 'smoke')) { b.l = 0; q.visible = false; } }
@@ -284,10 +359,10 @@ export class Town {
     for (const f of this.folk.values()) {
       f.t += dt; f.wait -= dt; f.joy -= dt; const dx = f.tx - f.x, dy = f.ty - f.y, l = Math.hypot(dx, dy); let hop = 0;
       if (l > 0.02 && f.wait <= 0) { const v = Math.min(l, dt * 1.05); f.x += (dx / l) * v; f.y += (dy / l) * v; f.go = Math.atan2(dx, dy); hop = Math.abs(Math.sin(f.t * 8.5)) * 0.13; } else if (l <= 0.02) { f.x = f.tx; f.y = f.ty; if (f.wait <= 0) { const X = Math.round(f.x), Y = Math.round(f.y), o = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([i, j]) => this.walk(X + i, Y + j)).map(([i, j]) => [X + i, Y + j, (this.st.map[this.key(X + i, Y + j)] ? 4 : 1) * (f.last === this.key(X + i, Y + j) ? 0.1 : 1) * (0.4 + Math.random())]).sort((a, b) => b[2] - a[2])[0]; f.last = this.key(X, Y); if (o) [f.tx, f.ty] = o; else if (!this.walk(X, Y)) [f.x, f.y] = [f.tx, f.ty] = this.spot(Math.floor(Math.random() * 40)); if (Math.random() < 0.3) f.wait = 1 + Math.random() * 3.5; } }
-      const moving = hop > 0; if (f.joy > 0) hop = Math.abs(Math.sin(f.t * 9)) * 0.3; const want = f.joy > 0 || (!moving && f.wait > 0.4) ? this.yaw : (f.go ?? this.yaw), da = Math.atan2(Math.sin(want - f.a), Math.cos(want - f.a)); f.a += da * (1 - Math.exp(-dt * 7));
-      const { m } = f, q = m.maps[f.joy > 0 ? 2 : f.t % 3.4 < 0.13 ? 1 : 0]; if (m.mat.map !== q) m.mat.map = q; const X = f.x + 0.5 - N / 2, Z = f.y + 0.5 - N / 2, z = f.id === 'mocha' ? 1.14 : 0.92, b = Math.sin(f.t * 2.6) * 0.015 + (hop ? 0.05 * Math.cos(f.t * 17) : 0); m.root.position.set(X, hop, Z); m.root.rotation.y = f.a; m.root.scale.set(z * (1 - b), z * (1 + b), z * (1 - b)); m.G.rotation.z = moving ? Math.sin(f.t * 8.5) * 0.07 : 0; m.tail.rotation.z = Math.sin(f.t * (f.joy > 0 ? 14 : 3)) * 0.35; m.ears.forEach((e, n) => { e.rotation.x = f.t % 5 < 0.2 && n ? Math.sin(f.t * 40) * 0.12 : 0; }); f.s.position.set(X, 0.045, Z); f.s.scale.setScalar(z * (1 - hop));
+      const moving = hop > 0; if (f.joy > 0) hop = Math.abs(Math.sin(f.t * 9)) * 0.3; f.side ??= Math.random() < 0.5 ? -1 : 1; const want = f.joy > 0 || (!moving && f.wait > 0.4) ? this.yaw + f.side * 0.85 : (f.go ?? this.yaw), da = Math.atan2(Math.sin(want - f.a), Math.cos(want - f.a)); f.a += da * (1 - Math.exp(-dt * 7));
+      const { m } = f, q = m.maps[f.joy > 0 ? 2 : f.t % 3.4 < 0.13 ? 1 : 0]; if (m.mat.map !== q) m.mat.map = q; const X = f.x + 0.5 - N / 2, Z = f.y + 0.5 - N / 2, z = f.id === 'mocha' ? 1.14 : 0.92, b = Math.sin(f.t * 2.6) * 0.015 + (hop ? 0.05 * Math.cos(f.t * 17) : 0); m.root.position.set(X, hop, Z); m.root.rotation.y = f.a; m.root.scale.set(z * (1 - b), z * (1 + b), z * (1 - b)); m.G.rotation.z = moving ? Math.sin(f.t * 8.5) * 0.035 : 0; const look = Math.max(-0.95, Math.min(0.95, Math.atan2(Math.sin(this.yaw - f.a), Math.cos(this.yaw - f.a)))) * (moving ? 0.45 : 0.9); f.look = (f.look ?? look) + (look - (f.look ?? look)) * (1 - Math.exp(-dt * 6)); m.H.rotation.set(-0.3 + (moving ? Math.sin(f.t * 17) * 0.03 : 0), f.look, 0); m.legs.forEach((e, n) => { const w = moving ? Math.sin(f.t * 8.5 + n * Math.PI) : 0; e.position.set(0, Math.max(0, w) * 0.045, moving ? Math.cos(f.t * 8.5 + n * Math.PI) * 0.06 : 0); }); m.tail.rotation.z = Math.sin(f.t * (f.joy > 0 ? 14 : 3)) * 0.35; m.ears.forEach((e, n) => { e.rotation.x = f.t % 5 < 0.2 && n ? Math.sin(f.t * 40) * 0.12 : 0; }); f.s.position.set(X, 0.045, Z); f.s.scale.setScalar(z * (1 - hop));
     }
     if (this.fog0 !== this.sd && this.scene.fog) { this.fog0 = this.sd; this.scene.fog.near = this.sd + 18; this.scene.fog.far = this.sd + 60; }
-    const r = this.r; r.setRenderTarget(this.A); r.render(this.scene, this.cam); this.fs.material = this.blur; const u = this.blur.uniforms, W = this.B.width, H = this.B.height; let src = this.A; for (const [x, y] of [[1, 0], [0, 1], [2, 0], [0, 2]]) { const to = src === this.B ? this.C : this.B; u.m.value = src.texture; u.d.value.set(x / W, y / H); r.setRenderTarget(to); r.render(this.fscene, this.fcam); src = to; } this.fs.material = this.mix; this.mix.uniforms.a.value = this.A.texture; this.mix.uniforms.b.value = src.texture; this.mix.uniforms.z.value = this.A.depthTexture; this.mix.uniforms.px.value.set(1 / this.A.width, 1 / this.A.height); this.mix.uniforms.tilt.value = this.sd; r.setRenderTarget(null); r.render(this.fscene, this.fcam);
+    const r = this.r; r.info.reset(); r.setRenderTarget(this.A); r.render(this.scene, this.cam); this.fs.material = this.blur; const u = this.blur.uniforms, W = this.B.width, H = this.B.height; let src = this.A; for (const [x, y] of [[1, 0], [0, 1], [2, 0], [0, 2]]) { const to = src === this.B ? this.C : this.B; u.m.value = src.texture; u.d.value.set(x / W, y / H); r.setRenderTarget(to); r.render(this.fscene, this.fcam); src = to; } this.fs.material = this.mix; this.mix.uniforms.a.value = this.A.texture; this.mix.uniforms.b.value = src.texture; this.mix.uniforms.z.value = this.A.depthTexture; this.mix.uniforms.px.value.set(1 / this.A.width, 1 / this.A.height); this.mix.uniforms.tilt.value = this.sd; r.setRenderTarget(null); r.render(this.fscene, this.fcam);
   }
 }
