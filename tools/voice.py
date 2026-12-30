@@ -4,11 +4,10 @@
 import json, os, subprocess, sys
 import numpy as np
 # 場面: [(吹き出しの文字, ファイル名)]
-LINES = {
- 'dash': [('おっけー！', 'ok')], 'yarn': [('いくよ！', 'ikuyo')], 'bell': [('いきましょう！', 'ikimasyo')],
+LINES = { # 声を出すのは、必殺を発動した時だけ
+ 'dash': [('いくよ！', 'ikuyo')], 'yarn': [('あたれ！', 'atare')], 'bell': [('いきましょう！', 'ikimasyo')],
  'dash2': [('とりゃ！', 'torya')], 'yarnDash': [('えいや！', 'eiya')], 'yarn2': [('たあ！', 'ta')],
  'bellDash': [('ド派手にいくよ！', 'dohade')], 'bellYarn': [('ド派手にいくよ！', 'dohade')], 'nova': [('ド派手にいくよ！', 'dohade')],
- 'win': [('やりました！', 'yarimashita')], 'three': [('やりました！', 'yarimashita')],
 }
 SR, out, at, t, idx = 44100, [], {}, 0.0, {}
 for key, rows in LINES.items():

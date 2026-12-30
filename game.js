@@ -118,7 +118,7 @@ const text = (t) => { if (t) $('tip').textContent = t.length > 13 ? t.replace('�
 const tip = (t, ms = 0) => { if (ms) { text(t); bubble = performance.now() + ms; rank = 5; quiet = bubble; } else { lesson = t; if (performance.now() > bubble || t) text(t); } };
 // pri が高いほど、しゃべっている途中でも割りこむ
 const say = (key, pri = 1) => {
-  const a = VOICE[key]; if (!a) return false; // せりふがあるのは、必殺ができた時、合体した時、クリアした時だけ
+  const a = VOICE[key]; if (!a) return false; // せりふがあるのは、必殺を発動した時だけ（1つだけの発動と、合体）
   const t = performance.now(); if (t < quiet && pri <= rank) return false;
   let i = Math.floor(Math.random() * a.length); if (a.length > 1 && i === lastLine[key]) i = (i + 1) % a.length; lastLine[key] = i;
   rank = pri; quiet = t + a[i][2] * 1000 + 220; bubble = Math.max(t + 1500, quiet + 300); voice(a[i]); text(a[i][0]); return true;
@@ -181,7 +181,7 @@ const show = (ev) => {
       const v = e.p && V.get(e.p);
       switch (e.e) {
         case 'pop': if (v) { if (e.to) Object.assign(v, { go: e.to, gt: 0 }); else if (nova && !calm) { shatter(e.p, v.x, v.y); V.delete(e.p); } else { v.pop = 0; const q = runs.filter((r) => (r.d === 'h' ? r.y === v.y && (v.x - r.x) * r.k >= 0 : r.x === v.x && (v.y - r.y) * r.k >= 0)).pop(), w = booms[booms.length - 1]; const near = Math.random() < 0.22, fling = (vx, vy) => { debris.push({ p: e.p, x: px(v.x), y: py(v.y), vx: vx * cell, vy: vy * cell, vz: (near ? 17 : 8 + Math.random() * 5) * cell, h: thick(), t: 0, r: 0, w: (Math.random() - 0.5) * 9, f: Math.random() * 1.5, s: 7 + Math.random() * 8 }); V.delete(e.p); }, R = () => (Math.random() - 0.5) * 2.5; if (!calm) { if (q) q.d === 'h' ? fling(q.k * 3.2, R()) : fling(R(), q.k * 3.2); else if (w && w.t < 0.5) { const l = Math.hypot(v.x - w.x, v.y - w.y) || 1; fling(((v.x - w.x) / l) * 4.5 + R(), ((v.y - w.y) / l) * 4.5 + R()); } else if (dimTo) fling(R(), R()); }  puff(v.x, v.y, e.p.k === 'balloon' ? '#ffb27c' : COLOR[e.p.c].bg, 5); } } if (nova) play.crush(nova.n++); else play.pop(pops++); break;
-        case 'make': see(e.p, e.x, e.y, { s: 0.1 }); play.make(); say(e.p.k, 3); rings.push({ x: e.x, y: e.y, t: 0, l: 0.4, R: 1.4, c: '#fff' }); mood('wow', 1.2); break;
+        case 'make': see(e.p, e.x, e.y, { s: 0.1 }); play.make(); rings.push({ x: e.x, y: e.y, t: 0, l: 0.4, R: 1.4, c: '#fff' }); mood('wow', 1.2); break;
         case 'merge': if (v) Object.assign(v, { go: e.to, gt: 0, slow: 1 }); dimTo = 1; if (!orb) orb = { x: e.to[0], y: e.to[1], t: 0, l: 1.15 }; break;
         case 'turn': V.delete(e.old); see(e.p, e.x, e.y, { s: 0.3 }); play.pop(pops++); puff(e.x, e.y, '#fff', 3); break;
         case 'charge': { const o = v || see(e.p, e.x, e.y); o.ch = 0; o.cl = e.len / 1000; o.go = undefined; dimTo = 1; play.charge(e.len / 1000); line.push({ at: now + (e.len / 1000) * 0.55, f: () => { play.make(); shake = Math.max(shake, 0.18); rings.push({ x: e.x, y: e.y, t: 0, l: 0.45, R: 1.7, c: COLOR[e.p.c]?.hi || '#fff' }); puff(e.x, e.y, '#fff', 5); } }); break; }
@@ -239,7 +239,7 @@ const pressed = (x, y) => { let s = 0; for (const e of stomps) { const u = e.t -
 const finish = async (id) => {
   over = busy = true; const n = G.lv.n, left = G.moves, st = left / G.lv.moves >= 0.3 ? 3 : left / G.lv.moves >= 0.1 ? 2 : 1, first = !S.stars[n], pay = (first ? 80 : 20) + left * 3 + S.team.length * 3 + (S.townLv || 1) * 4;
   S.stars[n] = Math.max(S.stars[n] || 0, st); S.coins += pay; S.run = null; count('win'); store(); // 演出の途中で閉じても結果は残る
-  tip(''); play.win(); mood('cheer', 0); say(st === 3 ? 'three' : 'win', 9); await wait(700); if (id !== token) return;
+  tip(''); play.win(); mood('cheer', 0); await wait(700); if (id !== token) return;
   const ev = G.finale(); if (ev.length) { G.moves = 0; $('mvn').textContent = 0; await wait(show(ev) + 200); if (id !== token) return; await drop(id); if (id !== token) return; }
   await wait(450); if (id !== token) return; store();
   open(`<div class="hero" data-pet="${['mocha', 'tora', 'mocha', 'kuro', 'mocha', 'shiro', 'mocha', 'blue'][n % 8]} cheer"></div><h2>クリア！</h2>${starSvg(st, 1)}<p>コイン +${pay}</p><button class="big pop" id="ok">${n < COUNT ? 'つぎへ' : 'もどる'}</button><button class="sub" id="again">もう一度</button><button class="sub" id="top">まちへ</button><p>もってるコイン ${S.coins}枚</p>`);
@@ -264,6 +264,7 @@ const act = (x, y) => {
   if (tool) { const k = tool, ev = G.tool(k, x, y); if (!ev) return play.no(); tool = null; S.tools[k]--; tip(''); if (k === 'punch') { flies.push({ punch: 1, x, y, t: 0 }); } return turn(ev); }
   const p = G.at(x, y), n = p ? G.group(x, y).length : 0, ev = G.tap(x, y); pet.look((px(x) - 70) / 170, (py(y) - innerHeight + 110) / 260); pet.lookT = pet.t;
   if (!ev) { const v = p && V.get(p); if (v) v.no = 0.35; return play.no(); }
+  if (p.k !== 'cat' && n === 1) say(p.k, 5); // 1つだけの発動。合体の声は combo で出す
   lesson = ''; try { navigator.vibrate?.(8); } catch { /* 非対応 */ }
   turn(ev);
 };
