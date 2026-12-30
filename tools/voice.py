@@ -1,20 +1,18 @@
 # もちゃの声をまとめる（ffmpeg と numpy が必要）
 # 使い方: python3 tools/voice.py <音声ファイルのフォルダ>  … snd/voice.mp3 と voice.js を作る
-# 声: フリーボイス素材屋すぱらんど。「少女元気め」、dohade だけ「少年あざとい」 https://soalunashosya.jimdofree.com/ （素材だけの再配布は禁止。元のファイルはこのリポジトリに置かない）
+# 声: フリーボイス素材屋すぱらんど。 https://soalunashosya.jimdofree.com/ （素材だけの再配布は禁止。元のファイルはこのリポジトリに置かない）
 import json, os, subprocess, sys
 import numpy as np
 # 場面: [(吹き出しの文字, ファイル名)]
-LINES = { # 声を出すのは、必殺を発動した時だけ
- 'dash': [('いくよ！', 'ikuyo')], 'yarn': [('あたれ！', 'atare')], 'bell': [('いきましょう！', 'ikimasyo')],
- 'dash2': [('とりゃ！', 'torya')], 'yarnDash': [('えいや！', 'eiya')], 'yarn2': [('たあ！', 'ta')],
- 'bellDash': [('ド派手にいくよ！', 'dohade')], 'bellYarn': [('ド派手にいくよ！', 'dohade')], 'nova': [('ド派手にいくよ！', 'dohade')],
+LINES = { # 声を出すのは、必殺を発動した時（go）と、クリアした時（win）だけ
+ 'go': [('とりゃ！', 'syozyo8-torya')], 'win': [('やったね！', 'syozyo8-yattane2')],
 }
 SR, out, at, t, idx = 44100, [], {}, 0.0, {}
 for key, rows in LINES.items():
     idx[key] = []
     for text, name in rows:
         if name not in at:
-            f = next(os.path.join(sys.argv[1], n) for n in os.listdir(sys.argv[1]) if n in (f'g_{name}.mp3', f'shozyo2-{name}.mp3'))
+            f = os.path.join(sys.argv[1], name + '.mp3')
             x = np.frombuffer(subprocess.run(['ffmpeg', '-loglevel', 'error', '-i', f, '-ac', '1', '-ar', str(SR), '-f', 's16le', '-'], capture_output=True, check=True).stdout, np.int16) / 32768
             on = np.where(np.abs(x) > 0.006)[0]; x = x[max(0, on[0] - 1300): on[-1] + 3000]; loud = np.sqrt((x[np.abs(x) > 0.02] ** 2).mean()); x = x * min(0.95 / np.abs(x).max(), 0.24 / loud)
             n = SR // 20; env = [round(float(min(1, np.sqrt((x[i:i + n] ** 2).mean()) * 4)), 2) for i in range(0, len(x), n)]
