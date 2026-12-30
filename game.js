@@ -125,7 +125,7 @@ $('poke').onclick = () => { idle = now; pet.kick(1.4); play.pop(3); if (!over) m
 
 // ---- 盤 ----
 const fx = $('fx'), g = fx.getContext('2d'), bed = $('bed'), board = $('board');
-let orb = null, G = null, V = new Map(), busy = false, over = false, now = 0, cell = 40, ox = 0, oy = 0, dpr = 1, shown = {}, line = [], bits = [], runs = [], flies = [], rings = [], glow = [], mats = [], tool = null, shake = 0, flash = null, dim = 0, dimTo = 0, slow = 0, words = [], booms = [], idle = 0, cur = null, token = 0, nag = 0;
+let nova = null, shards = [], orb = null, G = null, V = new Map(), busy = false, over = false, now = 0, cell = 40, ox = 0, oy = 0, dpr = 1, shown = {}, line = [], bits = [], runs = [], flies = [], rings = [], glow = [], mats = [], tool = null, shake = 0, flash = null, dim = 0, dimTo = 0, slow = 0, words = [], booms = [], idle = 0, cur = null, token = 0, nag = 0;
 const see = (p, x, y, o = {}) => { const v = { p, x, y, vy: 0, s: 1, sv: 0, amp: 0, lt: 9, wait: 0, ty: y, ...o }; V.set(p, v); return v; };
 const px = (x) => ox + (x + 0.5) * cell, py = (y) => oy + (y + 0.5) * cell;
 let innerWidth0 = innerWidth, innerHeight0 = innerHeight;
@@ -158,7 +158,7 @@ const LESSON = { 1: '同じ色が3個以上つながった所をタップ！', 2
 const start = (n, saved) => {
   token++; wake(); const lv = level(n);
   try { G = saved ? Game.load(lv, saved.g) : new Game(lv, (Math.random() * 2 ** 32) >>> 0); } catch { G = new Game(lv, Date.now() >>> 0); }
-  V = new Map(); line = []; bits = []; runs = []; flies = []; rings = []; glow = []; words = []; booms = []; orb = null; stomps = []; debris = []; tilt = 0; bed.style.transform = ''; flash = null; dim = dimTo = slow = 0; tool = null; busy = over = false; cur = null; idle = now; shake = 0; nag = 0; lesson = ''; bubble = quiet = 0;
+  V = new Map(); line = []; bits = []; runs = []; flies = []; rings = []; glow = []; words = []; booms = []; orb = null; stomps = []; debris = []; shards = []; nova = null; tilt = 0; bed.style.transform = ''; flash = null; dim = dimTo = slow = 0; tool = null; busy = over = false; cur = null; idle = now; shake = 0; nag = 0; lesson = ''; bubble = quiet = 0;
   shown = { ...G.goals }; mats = G.mat.map((r) => [...r]);
   G.grid.forEach((r, y) => r.forEach((p, x) => { if (p) see(p, x, saved ? y : y - G.h - 1, { ty: y, wait: saved ? 0 : x * 0.03 + (G.h - 1 - y) * 0.035 }); }));
   dress(); $('home').hidden = $('town').hidden = true; $('play').hidden = fx.hidden = bed.hidden = false; $('lvname').textContent = `ステージ ${n}`; music('result');
@@ -178,7 +178,7 @@ const show = (ev) => {
     line.push({ at: now + e.t / 1000, f: () => {
       const v = e.p && V.get(e.p);
       switch (e.e) {
-        case 'pop': if (v) { if (e.to) Object.assign(v, { go: e.to, gt: 0 }); else { v.pop = 0; const q = runs.filter((r) => (r.d === 'h' ? r.y === v.y && (v.x - r.x) * r.k >= 0 : r.x === v.x && (v.y - r.y) * r.k >= 0)).pop(), w = booms[booms.length - 1]; const near = Math.random() < 0.22, fling = (vx, vy) => { debris.push({ p: e.p, x: px(v.x), y: py(v.y), vx: vx * cell, vy: vy * cell, vz: (near ? 17 : 8 + Math.random() * 5) * cell, h: thick(), t: 0, r: 0, w: (Math.random() - 0.5) * 9, f: Math.random() * 1.5, s: 7 + Math.random() * 8 }); V.delete(e.p); }, R = () => (Math.random() - 0.5) * 2.5; if (!calm) { if (q) q.d === 'h' ? fling(q.k * 3.2, R()) : fling(R(), q.k * 3.2); else if (w && w.t < 0.5) { const l = Math.hypot(v.x - w.x, v.y - w.y) || 1; fling(((v.x - w.x) / l) * 4.5 + R(), ((v.y - w.y) / l) * 4.5 + R()); } else if (dimTo) fling(R(), R()); }  puff(v.x, v.y, e.p.k === 'balloon' ? '#ffb27c' : COLOR[e.p.c].bg, 5); } } play.pop(pops++); break;
+        case 'pop': if (v) { if (e.to) Object.assign(v, { go: e.to, gt: 0 }); else if (nova && !calm) { shatter(e.p, v.x, v.y); V.delete(e.p); } else { v.pop = 0; const q = runs.filter((r) => (r.d === 'h' ? r.y === v.y && (v.x - r.x) * r.k >= 0 : r.x === v.x && (v.y - r.y) * r.k >= 0)).pop(), w = booms[booms.length - 1]; const near = Math.random() < 0.22, fling = (vx, vy) => { debris.push({ p: e.p, x: px(v.x), y: py(v.y), vx: vx * cell, vy: vy * cell, vz: (near ? 17 : 8 + Math.random() * 5) * cell, h: thick(), t: 0, r: 0, w: (Math.random() - 0.5) * 9, f: Math.random() * 1.5, s: 7 + Math.random() * 8 }); V.delete(e.p); }, R = () => (Math.random() - 0.5) * 2.5; if (!calm) { if (q) q.d === 'h' ? fling(q.k * 3.2, R()) : fling(R(), q.k * 3.2); else if (w && w.t < 0.5) { const l = Math.hypot(v.x - w.x, v.y - w.y) || 1; fling(((v.x - w.x) / l) * 4.5 + R(), ((v.y - w.y) / l) * 4.5 + R()); } else if (dimTo) fling(R(), R()); }  puff(v.x, v.y, e.p.k === 'balloon' ? '#ffb27c' : COLOR[e.p.c].bg, 5); } } if (nova) play.crush(nova.n++); else play.pop(pops++); break;
         case 'make': see(e.p, e.x, e.y, { s: 0.1 }); play.make(); say(e.p.k, 3); rings.push({ x: e.x, y: e.y, t: 0, l: 0.4, R: 1.4, c: '#fff' }); mood('wow', 1.2); break;
         case 'merge': if (v) Object.assign(v, { go: e.to, gt: 0, slow: 1 }); dimTo = 1; if (!orb) orb = { x: e.to[0], y: e.to[1], t: 0, l: 1.15 }; break;
         case 'turn': V.delete(e.old); see(e.p, e.x, e.y, { s: 0.3 }); play.pop(pops++); puff(e.x, e.y, '#fff', 3); break;
@@ -187,12 +187,12 @@ const show = (ev) => {
         case 'combo': orb = null; count('sp'); shake = 0.5; dimTo = 1; flash = { t: 0, l: 0.35, c: '#fff' }; word('合体にゃー！', e.x, e.y - 1.2, 46, '#ffe066', 1.3); rings.push({ x: e.x, y: e.y, t: 0, l: 0.5, R: 3, c: '#ffe27a' }); break;
         case 'run': for (const k of [-1, 1]) runs.push({ d: e.d, k, x: e.x, y: e.y, c: e.c, t: 0, st: e.s / 1000 }); glowBand(e); shake = Math.max(shake, 0.22); if (!words.some((w) => (w.s === 'びゅーん！' && w.t < 0.5) || w.s === '合体にゃー！')) word('びゅーん！', e.x, e.y - 0.9, 34, '#a8e4ff', 1.4); play.run(); break;
         case 'boom': booms.push({ x: e.x, y: e.y, R: e.R + 0.6, t: 0, l: e.l }); shake = Math.max(shake, 0.3); line.push({ at: now + e.l * 0.2, f: () => { rings.push({ x: e.x, y: e.y, t: 0, l: 0.9, R: e.R + 2.4, c: '#fff' }); puff(e.x, e.y, '#ffb347', 14); puff(e.x, e.y, '#ffe066', 14); shake = 0.75; flash = { t: 0, l: 0.4, c: '#fff3c4' }; word('どっかーん！', e.x, e.y - e.R * 0.75, e.R > 2 ? 60 : 46, '#ffb347', 1.7); } }); play.boom(); break;
-        case 'nova': rings.push({ x: e.x, y: e.y, t: 0, l: 1.6, R: 13, c: '#fff1c4', fill: 1 }); shake = 0.9; flash = { t: 0, l: 0.7, c: '#fff' }; word('ぜんぶ消えるにゃー！', G.w / 2 - 0.5, G.h / 2, 38, '#ffc2cb', 1.8); play.boom(); play.ring(); break;
+        case 'nova': nova = { x: e.x, y: e.y, t: 0, lead: e.lead, k: e.k, n: 0 }; dimTo = 1; shake = 0.3; word('ぜんぶ消えるにゃー！', G.w / 2 - 0.5, G.h * 0.14, 31, '#ffc2cb', 2); words = words.filter((w) => w.s !== '合体にゃー！'); play.nova(); for (let i = 0; i < 7; i++) line.push({ at: now + e.lead + i * 0.25, f: () => (shake = Math.max(shake, 0.28 + i * 0.03)) }); break;
         case 'ring': see({ k: 'bell', c: e.c, tmp: 1 }, e.x, e.y, { life: e.all + 0.35, all: e.all + 0.35, ring: 1 }); e.cells.forEach(([x, y], n) => glow.push({ x: e.x, y: e.y, a: x, b: y, t: -(e.when[n] - 0.42), c: RAINBOW[n % 6], bend: n % 2 ? 1 : -1 })); play.ring(); flash = { t: 0, l: 0.4, c: '#fff' }; word('みーんな集まれ！', G.w / 2 - 0.5, e.y - 1.2, 34, '#d9c2ff', 1.5); break;
-        case 'box': puff(e.x, e.y, '#d99b58', 8); play.box(); if (e.hp <= 0) { V.delete(e.p); } else if (v) v.sv += 5; break;
+        case 'box': puff(e.x, e.y, '#d99b58', 8); play.box(); if (e.hp <= 0) { if (nova && !calm) shatter(e.p, e.x, e.y); V.delete(e.p); } else if (v) v.sv += 5; break;
         case 'mat': mats[e.y][e.x] = e.n; puff(e.x, e.y, '#fff6e4', 6); break;
         case 'catch': if (v) V.delete(e.p); play.ring(); break;
-        case 'goal': if (e.key[0] === 'c' && e.key.length === 2) count('cat'); if (e.hit && $('g-' + e.key)) { const r = $('g-' + e.key).firstChild.getBoundingClientRect(); const s = proj(px(e.x), py(e.y)); flies.push({ x: s[0], y: s[1], a: r.left + r.width / 2, b: r.top + r.height / 2, t: 0, key: e.key, p: goalPiece(e.key), side: Math.random() - 0.5 }); } break;
+        case 'goal': if (e.key[0] === 'c' && e.key.length === 2) count('cat'); if (e.hit && $('g-' + e.key)) { const r = $('g-' + e.key).firstChild.getBoundingClientRect(); const s = proj(px(e.x), py(e.y)); flies.push({ x: s[0], y: s[1], a: r.left + r.width / 2, b: r.top + r.height / 2, t: 0, key: e.key, p: goalPiece(e.key), side: Math.random() - 0.5, star: nova && !calm ? RAINBOW[Math.floor(Math.random() * 6)] : null }); } break;
       }
     } });
   }
@@ -310,6 +310,35 @@ const solid = (p, x, y, sx, sy, al = 1, h = 0) => {
   if (al < 1) g.globalAlpha = al; if (p.k === 'cat' || p.k === 'box') { const H = thick(); for (let i = 0; i < 4; i++) on(x, y, h + (H * i) / 4, 1, () => { g.translate(x, y); putDark(p, sx, sy); }); on(x, y, h + H, 1, () => put(p, x, y, sx, sy)); }
   else { const up = cell * 0.22 * Math.min(1, tilt / 0.3); shade(x, y, cell * 0.42 * sx, up); if (al < 1) g.globalAlpha = al; on(x, y, h + up, 0, () => { if (p.k === 'bell') { g.translate(x, y); g.rotate(now * 0.7); put(p, 0, 0, sx, sx); } else put(p, x, y, sx, sy); }); } g.globalAlpha = 1;
 };
+// ---- 粉砕。ブロックの絵を、ひび割れの形に7つへ切り分けておく ----
+const cuts = new WeakMap(), pieces = (p) => {
+  const c = sprite(p); let L = cuts.get(c); if (L) return L; const n = 7, W = c.width, mx = W * 0.47, my = W * 0.52, R = W * 0.75, rim = Array.from({ length: n }, (_, i) => i * (6.283 / n) + 0.35 * Math.sin(i * 5.3 + 1)), at = (a, r) => [mx + Math.cos(a) * r, my + Math.sin(a) * r];
+  L = rim.map((a, i) => { const b = i + 1 < n ? rim[i + 1] : rim[0] + 6.283, m = (a + b) / 2, d = document.createElement('canvas'), q = d.getContext('2d'); d.width = d.height = W; const path = () => { q.beginPath(); q.moveTo(mx, my); q.lineTo(...at(a + 0.12, R * 0.3)); q.lineTo(...at(a, R)); q.lineTo(...at(m, R * 1.3)); q.lineTo(...at(b, R)); q.lineTo(...at(b + 0.12, R * 0.3)); q.closePath(); }; q.save(); path(); q.clip(); q.drawImage(c, 0, 0); q.globalCompositeOperation = 'source-atop'; q.strokeStyle = 'rgba(255,255,255,.85)'; q.lineWidth = W * 0.035; path(); q.stroke(); q.restore(); const [X, Y] = at(m, W * 0.24); return { c: d, X: X - W / 2, Y: Y - W / 2, a: m }; });
+  cuts.set(c, L); return L;
+};
+const shatter = (p, bx, by) => {
+  const X = px(bx), Y = py(by), dx = bx - nova.x, dy = by - nova.y, l = Math.hypot(dx, dy) || 1, ux = dx / l, uy = dy / l;
+  for (const q of pieces(p)) { const near = Math.random() < 0.08; shards.push({ q, x: X + q.X / dpr, y: Y + q.Y / dpr, h: thick(), vx: (ux * 3.4 + Math.cos(q.a) * 2.4 + (Math.random() - 0.5) * 1.5) * cell, vy: (uy * 3.4 + Math.sin(q.a) * 2.4 + (Math.random() - 0.5) * 1.5) * cell, vz: (near ? 15 : 5 + Math.random() * 6) * cell, r: 0, w: (Math.random() - 0.5) * 16, f: 0, s: 5 + Math.random() * 11, t: 0, l: 0.75 + Math.random() * 0.3 }); }
+  const col = (COLOR[p.c] || { bg: '#e6b27a', hi: '#fff' }); for (let i = 0; i < 4; i++) spark(thick(), { x: X, y: Y, vx: (ux * 4 + (Math.random() - 0.5) * 7) * cell, vy: (uy * 4 + (Math.random() - 0.5) * 7 - 2) * cell, t: 0, l: 0.4 + Math.random() * 0.25, c: i % 2 ? '#fff' : col.bg, r: cell * (0.05 + Math.random() * 0.06), k: i === 0 ? 1 : 0 });
+};
+// 虹の輪。盤の上を、立ち上がる光の壁になって広がる
+const hoop = (cx, cy, r0, r1, h0 = 0, h1 = h0) => { g.beginPath(); for (const [r, h, d] of [[r1, h1, 1], [r0, h0, -1]]) { for (let i = 0; i <= 64; i++) { const a = d * i * 0.09817, q = proj(cx + Math.cos(a) * r, cy + Math.sin(a) * r, h); g[i ? 'lineTo' : 'moveTo'](q[0], q[1]); } g.closePath(); } };
+const drawNova = (dt) => {
+  const e = nova; e.t += dt; const x = px(e.x), y = py(e.y), u = Math.min(1, e.t / e.lead), far = e.t < e.lead ? 0 : ((e.t - e.lead) / e.k) ** (1 / RUSH), max = Math.hypot(G.w, G.h) + 2; if (far > max) { nova = null; return; }
+  const R = cell * (far + 0.55 * ease(u)), band = cell * (0.1 + 0.13 * Math.min(1, far / 2)) * (0.4 + 0.6 * u), fade = Math.min(1, (max - far) / 2.5), H0 = thick() * 0.6;
+  on(x, y, H0, 1, () => { const q = g.createRadialGradient(x, y, 0, x, y, R + 1); q.addColorStop(0, 'rgba(255,255,255,.75)'); q.addColorStop(0.55, 'rgba(255,240,250,.32)'); q.addColorStop(1, 'rgba(255,255,255,.12)'); g.globalAlpha = fade * (0.35 + 0.65 * (1 - Math.min(1, far / 7))); g.fillStyle = q; g.beginPath(); g.arc(x, y, R, 0, 7); g.fill(); });
+  for (let i = 0; i < 6; i++) { g.globalAlpha = fade * 0.95; g.fillStyle = RAINBOW[5 - i]; hoop(x, y, Math.max(0, R - band * (6 - i)), Math.max(0, R - band * (5 - i)), H0); g.fill('evenodd'); } // 地面の虹
+  for (let i = 0; i < 6; i++) { const lo = cell * 0.24 * i, hi = cell * 0.24 * (i + 1), k = 0.5 + 0.5 * u; g.globalAlpha = fade * (0.62 - i * 0.085); g.fillStyle = RAINBOW[i]; hoop(x, y, R, R + cell * 0.03, H0 + lo * k, H0 + hi * k); g.fill('evenodd'); } // 光の壁
+  g.globalAlpha = fade; g.strokeStyle = '#fff'; g.lineWidth = cell * 0.09; hoop(x, y, R, R, H0); g.stroke();
+  const n = 10 + Math.floor(Math.min(14, far * 2)); g.fillStyle = '#fff'; for (let i = 0; i < n; i++) { const a = i * (6.283 / n) + e.t * (i % 2 ? 1.6 : -1.1), h = H0 + cell * (0.3 + 0.7 * Math.abs(Math.sin(e.t * 5 + i * 1.7))), [X, Y, s] = proj(x + Math.cos(a) * R, y + Math.sin(a) * R, h); g.globalAlpha = fade * (0.6 + 0.4 * Math.sin(e.t * 9 + i)); g.save(); g.translate(X, Y); g.rotate(e.t * 5 + i); drawStar(g, 0, 0, cell * 0.17 * s); g.restore(); }
+  if (far < 1.5) on(x, y, cell * 0.8 * u, 0, () => halo(x, y, cell * (0.7 + 1.5 * u), '#ffe9f6', (1 - far / 1.5) * u)); g.globalAlpha = 1;
+  // 輪がせまるマスは、白く光って震える（先ぶれ）
+  if (far > 0) for (const v of V.values()) { const d = Math.hypot(v.x - e.x, v.y - e.y) - far; if (d > 0 && d < 1.3 && v.pop === undefined) { g.globalAlpha = (1 - d / 1.3) * 0.55; g.fillStyle = '#fff'; g.beginPath(); quad(px(v.x) - cell * 0.46, py(v.y) - cell * 0.46, px(v.x) + cell * 0.46, py(v.y) + cell * 0.46, thick() * 1.05); g.fill(); g.globalAlpha = 1; } }
+};
+const drawShards = (dt) => {
+  shards = shards.filter((e) => { e.t += dt; e.vz -= 24 * cell * dt; e.x += e.vx * dt; e.y += e.vy * dt; e.h += e.vz * dt; if (e.h < thick() * 0.4 && e.vz < 0 && !e.hit) { e.hit = 1; e.vz *= -0.35; e.vx *= 0.5; e.vy *= 0.5; } e.r += e.w * dt; e.f += e.s * dt; return e.t < e.l; });
+  for (const e of shards) { const u = e.t / e.l, c = e.q.c, W = (c.width / dpr) * (1.05 - u * 0.35); g.save(); lift(e.x, e.y, e.h); g.translate(e.x, e.y); g.rotate(e.r); g.scale(Math.max(0.2, Math.abs(Math.cos(e.f))), 1); g.globalAlpha = Math.min(1, (1 - u) * 2.6); g.drawImage(c, -W / 2 - (e.q.X / dpr) * (W / (c.width / dpr)), -W / 2 - (e.q.Y / dpr) * (W / (c.width / dpr)), W, W); g.restore(); }
+};
 // 丸い玉。左上から光が当たる
 const ball = (x, y, r, c, lit, dark, edge = 2) => { if (r <= 0.5) return; g.fillStyle = INK; g.beginPath(); g.arc(x, y, r + edge, 0, 7); g.fill(); const q = g.createRadialGradient(x - r * 0.38, y - r * 0.42, r * 0.08, x, y, r * 1.02); q.addColorStop(0, lit); q.addColorStop(0.42, c); q.addColorStop(0.8, c); q.addColorStop(1, dark); g.fillStyle = q; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
 const span = (t, a, b) => Math.max(0, Math.min(1, (t - a) / (b - a)));
@@ -371,7 +400,7 @@ const frame = (ms) => {
   if (!G || $('play').hidden) return;
   if (slow > 0) { slow -= dt; dt *= 0.25; } now += dt; dim += (dimTo - dim) * (1 - Math.exp(-dt * 9));
   for (let i = 0; i < line.length; ) if (line[i].at <= now) line.splice(i, 1)[0].f(); else i++;
-  { const to = calm ? 0 : dimTo ? 0.56 : stomps.length ? 0.42 : flies.some((e) => e.punch) ? 0.34 : booms.length || debris.length ? 0.4 : 0, was = tilt; tilt += (to - tilt) * (1 - Math.exp(-dt * (to > tilt ? 5 : 9))); if (!to && tilt < 0.006) tilt = 0; if (tilt !== was) bed.style.transform = tilt ? `scale(${1 - tilt * 0.2}) perspective(${EYE}px) rotateX(${tilt}rad)` : ''; }
+  { const to = calm ? 0 : dimTo ? 0.56 : stomps.length ? 0.42 : flies.some((e) => e.punch) ? 0.34 : booms.length || debris.length || shards.length || nova ? 0.4 : 0, was = tilt; tilt += (to - tilt) * (1 - Math.exp(-dt * (to > tilt ? 5 : 9))); if (!to && tilt < 0.006) tilt = 0; if (tilt !== was) bed.style.transform = tilt ? `scale(${1 - tilt * 0.2}) perspective(${EYE}px) rotateX(${tilt}rad)` : ''; }
   if (bubble && performance.now() > bubble) { bubble = 0; text(lesson); }
   g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, innerWidth, innerHeight);
   if (shake > 0) { shake = Math.max(0, shake - dt); const q = calm ? 0 : Math.min(9, shake * shake * 26); g.translate(Math.sin(now * 46) * q, Math.cos(now * 39) * q); }
@@ -419,6 +448,7 @@ const frame = (ms) => {
   if (orb && (orb.t += dt / orb.l) < 1.05) { // 合体の光の玉。浮き上がりながら大きくなる
     const t = Math.min(1, orb.t) ** 2.2, x = px(orb.x), y = py(orb.y), h = cell * (0.8 + t * 1.2), r = cell * (0.15 + t * 0.85) * (1 + Math.sin(now * 38) * 0.05 * t); on(x, y, 0, 1, () => halo(x, y, r * 2.6, '#ffd27a', t * 0.8)); on(x, y, h, 0, () => { halo(x, y, r * 2, '#ffe9a0', t); const q = g.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r); q.addColorStop(0, '#fff'); q.addColorStop(0.6, '#ffefad'); q.addColorStop(1, '#ffb74f'); g.globalAlpha = Math.min(1, t * 2); g.fillStyle = q; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.globalAlpha = 1; }); }
   for (const v of top) charge(v);
+  if (nova) drawNova(dt); if (shards.length) drawShards(dt);
   // もちゃ。左下から、体をかたむけてのぞきこむ（右手で遊んでもかくれない）
   const left = Math.max(0, $('play').getBoundingClientRect().left); g.save(); g.setTransform(dpr, 0, 0, dpr, 0, 0); /* 画面が揺れても、猫は揺らさない */ pet.side = 1; pet.talk = lips(); pet.step(dt); const big = innerWidth < 355 ? 45 : 60; pet.draw(g, left + big, innerHeight + 7, big, 0.07); g.restore();
   // 光・輪・ロケット・粒・飛ぶ目標
@@ -467,7 +497,7 @@ const frame = (ms) => {
     e.t += dt / (e.punch ? 0.75 : 0.62);
     if (e.punch) { const a = ease(span(e.t, 0, 0.45)), h = span(e.t, 0.45, 0.62) ** 2.2, b = ease(span(e.t, 0.74, 1)), hit = Math.sin(span(e.t, 0.6, 0.76) * 3.14), X = px(e.x) + (1 - h + b) * cell * 0.9, Y = py(e.y) + (1 - h + b) * cell * 1.1, up = cell * (2 + a * 4 - h * 6 + b * 3.5) + thick(), z = cell * 1.55; shade(X, Y, cell * 0.6, up); g.save(); lift(X, Y, up); g.globalAlpha = Math.min(1, e.t * 8) * (1 - b); g.translate(X, Y); g.rotate(-0.35 - a * 0.3 + h * 0.4); g.scale(z * (1 + hit * 0.2), z * (1 - hit * 0.15)); stampHand(); g.restore(); if (e.t > 0.62 && !e.hit) { e.hit = 1; shake = 0.35; rings.push({ x: e.x, y: e.y, t: 0, l: 0.4, R: 1.5, c: '#fff' }); } return e.t < 1; }
     if (e.t >= 1) { shown[e.key]--; tick(e.key); const d = $('g-' + e.key); if (d) { d.classList.remove('hit'); void d.offsetWidth; d.classList.add('hit'); } play.get(); return false; }
-    const t = ease(e.t), u = 1 - t, mx = (e.x + e.a) / 2 + e.side * cell * 4, my = Math.max(e.y, e.b) + cell * 0.6; put(e.p, u * u * e.x + 2 * u * t * mx + t * t * e.a, u * u * e.y + 2 * u * t * my + t * t * e.b, 0.8 - t * 0.15); return true;
+    const t = ease(e.t), u = 1 - t, mx = (e.x + e.a) / 2 + e.side * cell * 4, my = Math.max(e.y, e.b) + cell * 0.6; const X = u * u * e.x + 2 * u * t * mx + t * t * e.a, Y = u * u * e.y + 2 * u * t * my + t * t * e.b; if (e.star) { for (const [c, r] of [[e.star, 0.3], ['#fff', 0.17]]) { g.fillStyle = c; g.save(); g.translate(X, Y); g.rotate(e.t * 7); drawStar(g, 0, 0, cell * r); g.restore(); } } else put(e.p, X, Y, 0.8 - t * 0.15); return true;
   });
 };
 let bestAt = -1, bestSet = null;

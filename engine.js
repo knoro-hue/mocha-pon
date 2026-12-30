@@ -22,6 +22,7 @@ const SIDE = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const CHARGE = { dash: 840, yarn: 1250, bell: 1100 }, JOIN = 1150, CALL = 620;
 export const RUSH = 0.55; // n マス先へ届く時間 = RUN × n^RUSH（1より小さいほど、後半が速い）
 const RUN = 235, BLAST = 1500, SWELL = 0.35; // SWELL=爆発が広がりきるまでの割合
+const NOVA = [380, 500]; // 虹の輪：[ためる時間, 広がる速さ]。n マス先へは NOVA[0] + NOVA[1] × n^RUSH
 const speedUp = (n, N, all) => all * (n / Math.max(1, N)) ** 0.6; // N個を all ミリ秒で。間かくがだんだん短くなる
 
 export class Game {
@@ -165,7 +166,7 @@ export class Game {
         for (const [a, b] of g) { const o = this.grid[b][a]; q.fired.add(o); this.grid[b][a] = null; ev.push({ t: 0, e: 'merge', x: a, y: b, p: o, to: [x, y] }); if (this.mat[b][a]) { q.mats.add(b * 16 + a); this.unmat(ev, a, b, 0); } }
         const T = JOIN, bell = all.find((o) => o.k === 'bell');
         ev.push({ t: T, e: 'combo', x, y });
-        if (n('bell') > 1) { ev.push({ t: T, e: 'nova', x, y }); for (let j = 0; j < this.h; j++) for (let i = 0; i < this.w; i++) this.hit(ev, i, j, T + 120 + Math.hypot(i - x, j - y) ** RUSH * 420, q); }
+        if (n('bell') > 1) { ev.push({ t: T, e: 'nova', x, y, lead: NOVA[0] / 1000, k: NOVA[1] / 1000 }); for (let j = 0; j < this.h; j++) for (let i = 0; i < this.w; i++) this.hit(ev, i, j, T + NOVA[0] + Math.hypot(i - x, j - y) ** RUSH * NOVA[1], q); }
         else if (bell) { const into = n('yarn') ? 'yarn' : 'dash', mates = all.filter((o) => o.k === into), mate = mates.includes(p) ? p : mates[0]; this.ring(ev, x, y, T, q, mate.c, into); } // 色は、合体した爆弾・ロケットに合わせる（押した方、なければいちばん近い方）
         else if (n('yarn') > 1) this.boom(ev, x, y, T, q, 4);
         else if (n('yarn')) for (let i = -1; i <= 1; i++) { if (this.ok(x, y + i)) this.row(ev, x, y + i, T, q, p.c); if (this.ok(x + i, y)) this.col(ev, x + i, y, T, q, p.c); }

@@ -31,6 +31,7 @@ const noise = (len, from, to, v) => {
 };
 const PENTA = [523, 587, 659, 784, 880, 1047, 1175, 1319, 1568];
 export const play = {
+  crush: (n) => { noise(0.09, 2600 - Math.min(n, 40) * 30, 500, 0.3); tone(900 + (n % 7) * 130, 300, 0.07, 'triangle', 0.12); }, nova: () => { tone(180, 1500, 2.2, 'triangle', 0.16); tone(270, 2250, 2.2, 'sine', 0.1); [0, 4, 7, 11, 14, 19].forEach((k, i) => tone(523 * 2 ** (k / 12), 527 * 2 ** (k / 12), 0.8, 'sine', 0.14, 0.1 + i * 0.09)); noise(0.5, 300, 1800, 0.25); },
   knead: (n) => { noise(0.09, 420, 140, 0.35); tone(n % 2 ? 300 : 250, 130, 0.12, 'sine', 0.4); },
   pop: (n) => tone(PENTA[Math.min(n, 8)], PENTA[Math.min(n, 8)] * 1.5, 0.11, 'triangle', 0.32),
   no: () => tone(190, 130, 0.12, 'square', 0.08), land: () => tone(210, 120, 0.06, 'sine', 0.16),
