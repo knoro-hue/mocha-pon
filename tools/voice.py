@@ -5,7 +5,7 @@ import json, os, subprocess, sys
 import numpy as np
 # 場面: [(吹き出しの文字, ファイル名)]
 LINES = { # 声を出すのは、必殺を発動した時（go）と、クリアした時（win）だけ
- 'go': [('とりゃ！', 'syozyo8-torya')], 'win': [('やったね！', 'syozyo8-yattane2')],
+ 'go': [('いくよ！', 'shozyo2-ikuyo')], 'win': [('やったね！', 'syozyo8-yattane2')],
 }
 SR, out, at, t, idx = 44100, [], {}, 0.0, {}
 for key, rows in LINES.items():
