@@ -112,7 +112,7 @@ const brief = (n) => {
 const pet = new Pet('mocha'), crew = {}, pals = [];
 const dress = () => { pet.wear = S.wear.mocha; pals.length = 0; S.team.forEach((c, i) => { crew[c] ??= new Pet(c, i + 1); crew[c].wear = S.wear[c]; pals.push({ p: crew[c] }); }); };
 let lesson = '', bubble = 0, quiet = 0, rank = 0; const lastLine = {};
-const text = (t) => { if (t) $('tip').textContent = t; $('tip').classList.toggle('off', !t); };
+const text = (t) => { if (t) $('tip').textContent = t.length > 13 ? t.replace('、', '、\n') : t; $('tip').classList.toggle('off', !t); };
 const tip = (t, ms = 0) => { if (ms) { text(t); bubble = performance.now() + ms; rank = 5; quiet = bubble; } else { lesson = t; if (performance.now() > bubble || t) text(t); } };
 // pri が高いほど、しゃべっている途中でも割りこむ
 const say = (key, pri = 1) => {

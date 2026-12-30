@@ -87,6 +87,8 @@ const lockLine = (g, L, w, col = BRUSH) => { g.fillStyle = g.strokeStyle = col; 
 // 面の中の毛束。葉の形の、うすい色の筆あと
 const plumes = (g, n, seed, [x0, y0, x1, y1], flow, cols, skip, len, wide, al) => { const r = rnd(seed); g.save(); for (let i = 0; i < n; i++) { const x = x0 + r() * (x1 - x0), y = y0 + r() * (y1 - y0), k = r(), q = r(), w = r(); if (skip?.(x, y)) continue; const f = flow(x, y), a = Math.atan2(f[1], f[0]) + (k - 0.5) * 0.35, L = len * (0.6 + q * 0.8), W = wide * (0.6 + w * 0.7), B = 0.16 * (x < 0 ? 1 : -1), c = Math.cos(a), s = Math.sin(a), tx = x + Math.cos(a + B) * L, ty = y + Math.sin(a + B) * L; g.fillStyle = cols[i % cols.length]; g.globalAlpha = al * (0.6 + w * 0.6); g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + c * L * 0.4 - s * W, y + s * L * 0.4 + c * W, tx, ty); g.quadraticCurveTo(x + c * L * 0.4 + s * W, y + s * L * 0.4 - c * W, x, y); g.fill(); } g.restore(); };
 const down = (x, y) => [x * 0.6, Math.max(0.15, (y + 1.75) * 0.7) + 0.25];
+// 輪郭の毛の流れ。頭のてっぺんは、まん中から左右へ、少し立ち上がる
+const edge = (x, y) => (y < -1.42 ? [(x < 0 ? -1 : 1) * (0.5 + Math.abs(x)), -0.75 + Math.abs(x) * 0.9] : down(x, y));
 // 毛色だけを、枠いっぱいに塗る。立体の頭にも使う
 const marks = (g, coat) => {
   const C = COAT[coat], f = C.long ? 1 : 0.88; if (coat === 'mocha') return mochaMarks(g, C);
@@ -98,7 +100,7 @@ const marks = (g, coat) => {
   if (coat === 'buchi') { oval(g, 0.5, -1.2, 0.34, 0.36, C.dark); oval(g, -0.62, -0.18, 0.2, 0.16, C.dark); }
 };
 const bodyArt = (coat) => cached('b' + coat, (g) => {
-  const C = COAT[coat], long = C.long, P = curve(SHAPE[formOf(coat)], long ? 58 : 64), size = (x, y) => (y > -0.09 ? 0.004 : y < -1.45 ? 0.008 : long ? (y < -1.2 ? 0.04 : y < -0.4 ? 0.105 : 0.07) : 0.004), T = locks(P, size, down, 5);
+  const C = COAT[coat], long = C.long, P = curve(SHAPE[formOf(coat)], long ? 72 : 64), size = (x, y) => (y > -0.09 ? 0.004 : !long && y < -1.45 ? 0.008 : long ? (y < -1.42 ? 0.062 : y < -1.2 ? 0.07 : y < -0.4 ? 0.105 : 0.07) : 0.004), T = locks(P, size, long ? edge : down, 5);
   lockFill(g, T); g.fillStyle = C.base; g.fill(); g.save(); g.clip(); marks(g, coat); wash(g, 0, 0.05, 1.1, 0.26, C.shade, 0.8);
   const face = (x, y) => (x / 0.86) ** 2 + ((y + 0.95) / 0.44) ** 2 < 1, pale = (x, y) => (coat === 'mocha' ? (x < 0 ? x > -0.68 && y > -0.62 : x < 0.8 && y > -1.2) : !C.solid && Math.abs(x) < 0.86 && y > -1.0);
   if (long) {
@@ -138,7 +140,7 @@ const face = (g, coat, o) => {
   const D = COAT[coat]; if (D.dog) { oval(g, lx * 1.2, ly + 0.17, 0.3, 0.2, D.solid ? D.shade : '#fffefa'); if (D.brow) for (const k of [-1, 1]) oval(g, k * 0.34 + lx, ly - 0.3, 0.1, 0.075, D.brow); }
   for (const k of [-1, 1]) {
     const x = k * 0.37 + lx * 1.1, y = ly, e = eye === 'wink' ? (k > 0 ? 'wink' : 'dot') : eye;
-    line(g, K, 0.03, () => { const X = x + k * 0.05, d = o.sad ? 0.05 : 0.018; g.moveTo(X - k * 0.055, y - 0.29 - d); g.quadraticCurveTo(X, y - 0.33, X + k * 0.055, y - 0.29 + d); });
+    line(g, K, 0.032, () => { const X = x + k * 0.03, d = o.sad ? 0.05 : -0.002; g.moveTo(X - k * 0.075, y - 0.268 - d); g.bezierCurveTo(X - k * 0.045, y - 0.32 - d * 0.5, X + k * 0.045, y - 0.32 + d * 0.5, X + k * 0.075, y - 0.268 + d); }); // 眉。ふだんは左右対称の、まるい山なり。困り顔だけハの字
     if (e === 'wink') line(g, K, 0.072, () => { g.moveTo(x + 0.13, y - 0.12); g.lineTo(x - 0.11, y - 0.005); g.lineTo(x + 0.13, y + 0.07); });
     else if (e === 'joy' || e === 'sleep' || open < 0.15) line(g, K, 0.07, () => { const d = e === 'joy' ? -1 : 1; g.moveTo(x - 0.13, y - d * 0.05); g.quadraticCurveTo(x, y + d * 0.13, x + 0.13, y - d * 0.05); });
     else { g.save(); g.translate(x, y); g.scale(1, open); oval(g, 0, 0, 0.158, 0.168, K); oval(g, 0, 0.008, 0.134, 0.143, D.eye || '#d9b24c'); g.save(); g.beginPath(); g.ellipse(0, 0.008, 0.134, 0.143, 0, 0, 7); g.clip(); oval(g, 0, -0.12, 0.17, 0.1, 'rgba(60,40,25,.38)'); oval(g, 0, 0.12, 0.1, 0.05, 'rgba(255,255,220,.45)'); g.restore(); g.translate(gx, gy); oval(g, 0, 0.0, 0.1, 0.116, '#1d1512'); const m = e === 'star' ? 1.35 : 1; oval(g, -0.045, -0.055, 0.042 * m, 0.045 * m, '#fff'); oval(g, 0.05, 0.055, 0.02 * m, 0.02 * m, '#fff'); g.restore(); }
