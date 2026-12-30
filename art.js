@@ -189,6 +189,7 @@ export class Pet {
     else if (m === 'worry') Object.assign(g, { ear: 0.32, tilt: sin(t * 5) * 0.03, nod: 0.04 });
     else if (m === 'sad') Object.assign(g, { ear: 0.45, nod: 0.12, ly: 0.8, tilt: 0.06 });
     else if (m === 'sleep') Object.assign(g, { nod: 0.1 + sin(t * 1.5) * 0.025, tilt: 0.12, ear: 0.15, squash: sin(t * 1.5) * 0.025, lx: 0, ly: 0.5 });
+    if (this.side) { [g.armL, g.armR] = [g.armR, g.armL]; g.tilt *= m === 'wow' || m === 'point' ? -1 : 1; } // 画面の左にいる時は、右の手を上げる
     this.next -= dt; const blink = this.next < 0.13 && this.next > 0; if (this.next <= 0) this.next = 1.6 + ((t * 7.3) % 1) * 3; g.open = blink ? 0 : 1;
     const h = Math.min(dt, 0.05) / 3; // ばね。3回に分けて解き、コマ落ちしても暴れない
     for (const k in s) { const K = k === 'open' || k === 'mouth' ? 1400 : k === 'squash' ? 320 : k === 'hop' ? 900 : 130, D = 2 * Math.sqrt(K) * (k === 'squash' ? 0.32 : k === 'open' || k === 'mouth' || k === 'hop' ? 1 : 0.62); for (let i = 0; i < 3; i++) { this.v[k] += ((g[k] - s[k]) * K - this.v[k] * D) * h; s[k] += this.v[k] * h; } }
@@ -198,7 +199,7 @@ export class Pet {
     const s = this.s, m = this.mood; g.save(); g.translate(x, y); g.rotate(lean); g.scale(size * flip, size); g.translate(0, -Math.max(0, s.hop));
     drawCat(g, this.coat, { ...s, wear: this.wear, open: Math.max(0.05, s.open), sad: m === 'sad' || m === 'worry', tail: Math.sin(this.t * (m === 'cheer' ? 7 : 1.9)), eye: m === 'cheer' ? 'joy' : m === 'sleep' ? 'sleep' : m === 'wow' || m === 'point' ? 'wink' : m === 'worry' ? 'star' : 'dot' });
     g.lineCap = 'round'; const n = this.t - (this.from || 0);
-    if (m === 'cheer' || m === 'wow' || m === 'point') { const u = 0.85 + 0.15 * Math.sin(n * 12); for (const [a, l] of [[-2.5, 0.3], [-2.2, 0.36], [-1.92, 0.24]]) line(g, '#e9b73c', 0.1, () => { g.moveTo(Math.cos(a) * 1.75, -0.75 + Math.sin(a) * 1.55); g.lineTo(Math.cos(a) * (1.75 + l * u), -0.75 + Math.sin(a) * (1.55 + l * u)); }); }
+    if (m === 'cheer' || m === 'wow' || m === 'point') { const u = 0.85 + 0.15 * Math.sin(n * 12), q = this.side ? -1 : 1; for (const [a, l] of [[-2.5, 0.3], [-2.2, 0.36], [-1.92, 0.24]]) line(g, '#e9b73c', 0.1, () => { g.moveTo(Math.cos(a) * 1.75 * q, -0.75 + Math.sin(a) * 1.55); g.lineTo(Math.cos(a) * (1.75 + l * u) * q, -0.75 + Math.sin(a) * (1.55 + l * u)); }); }
     if (m === 'sleep') { g.fillStyle = BRUSH; for (let i = 0; i < 2; i++) { const u = (this.t * 0.4 + i * 0.5) % 1; g.globalAlpha = Math.sin(u * Math.PI); g.font = `${0.3 + u * 0.2}px "Mochiy Pop One",sans-serif`; g.fillText('z', -1.0 - u * 0.5, -1.8 - u * 0.5); } }
     if (m === 'worry') oval(g, 1.0, -1.45 + ((this.t * 0.8) % 1) * 0.3, 0.08, 0.13, '#8fd3f5');
     if (m === 'sad') for (const k of [-1, 1]) oval(g, k * 0.42, FACE + 0.13, 0.06, 0.08, '#8fd3f5');

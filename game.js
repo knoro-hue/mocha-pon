@@ -235,7 +235,7 @@ const use = (k) => {
 const act = (x, y) => {
   if (busy || over || !G.ok(x, y)) return; idle = now;
   if (tool) { const k = tool, ev = G.tool(k, x, y); if (!ev) return play.no(); tool = null; S.tools[k]--; tip(''); mood('swipe', 0.8); if (k === 'punch') { say('punch', 4); flies.push({ punch: 1, x, y, t: 0 }); } return turn(ev); }
-  const p = G.at(x, y), n = p ? G.group(x, y).length : 0, ev = G.tap(x, y); pet.look((px(x) - innerWidth + 70) / 170, (py(y) - innerHeight + 110) / 260); pet.lookT = pet.t;
+  const p = G.at(x, y), n = p ? G.group(x, y).length : 0, ev = G.tap(x, y); pet.look((px(x) - 70) / 170, (py(y) - innerHeight + 110) / 260); pet.lookT = pet.t;
   if (!ev) { const v = p && V.get(p); if (v) v.no = 0.35; say('no', 1); return play.no(); }
   lesson = ''; pet.kick(0.5); if (p.k === 'cat' && n < 5 && (n === 4 || Math.random() < 0.25)) say('good', 1); try { navigator.vibrate?.(8); } catch { /* 非対応 */ }
   turn(ev);
@@ -301,7 +301,7 @@ let castW = 0, castH = 0;
 const fitCast = () => { const r = cast.getBoundingClientRect(); if (!r.width) return; const d = Math.min(2, devicePixelRatio || 1); castW = r.width; castH = r.height; cast.width = castW * d; cast.height = castH * d; };
 cast.onclick = (e) => { const q = cast.getBoundingClientRect(), x = (e.clientX - q.left) / q.width - 0.5, y = (e.clientY - q.top) / q.height; wake(); const o = Math.abs(x) < 0.2 ? pet : pals[(x < 0 ? 0 : 1) + (y < 0.62 ? 2 : 0)]?.p; if (!o) return; o.set('cheer', 1.3); o.kick(1.3); if (o === pet) say(Math.random() < 0.4 ? 'title' : 'poke', 2); else play.pop(3); };
 const homeFrame = (dt) => {
-  if (!castW) fitCast(); const d = cast.width / castW, u = Math.min(castH / 3.2, (castW - 24) / 4.1); cg.setTransform(d, 0, 0, d, 0, 0); cg.clearRect(0, 0, castW, castH);
+  pet.side = 0; if (!castW) fitCast(); const d = cast.width / castW, u = Math.min(castH / 3.2, (castW - 24) / 4.1); cg.setTransform(d, 0, 0, d, 0, 0); cg.clearRect(0, 0, castW, castH);
   const spot = (i) => [i % 2 ? 1 : -1, i < 2]; // 0,1=手前の左右 2,3=奥の左右
   for (const [i, q] of pals.entries()) { q.p.step(dt); const [k, front] = spot(i); if (!front) q.p.draw(cg, castW / 2 + k * u * 1.36, castH - u * 1.72, u * 0.54, 0, k); }
   pet.talk = lips(); pet.step(dt); pet.draw(cg, castW / 2, castH - u * 0.5, u);
@@ -364,8 +364,8 @@ const frame = (ms) => {
   if (orb && (orb.t += dt / orb.l) < 1.05) { // 合体の光の玉
     const t = Math.min(1, orb.t) ** 2.2, x = px(orb.x), y = py(orb.y), r = cell * (0.15 + t * 1.15) * (1 + Math.sin(now * 38) * 0.05 * t), q = g.createRadialGradient(x, y, 0, x, y, r * 1.5); q.addColorStop(0, '#fff'); q.addColorStop(0.45, 'rgba(255,240,170,.9)'); q.addColorStop(1, 'rgba(255,190,90,0)'); g.globalAlpha = Math.min(1, t * 1.6); g.fillStyle = q; g.beginPath(); g.arc(x, y, r * 1.5, 0, 7); g.fill(); g.globalAlpha = 1; }
   for (const v of top) charge(v);
-  // もちゃ。右下から、体をかたむけてのぞきこむ
-  const right = Math.min(innerWidth, $('play').getBoundingClientRect().right); pet.talk = lips(); pet.step(dt); pet.draw(g, right - 72, innerHeight + 7, 62, -0.09);
+  // もちゃ。左下から、体をかたむけてのぞきこむ（右手で遊んでもかくれない）
+  const left = Math.max(0, $('play').getBoundingClientRect().left); pet.side = 1; pet.talk = lips(); pet.step(dt); const big = innerWidth < 355 ? 45 : 60; pet.draw(g, left + big, innerHeight + 7, big, 0.07);
   // 光・輪・ロケット・粒・飛ぶ目標
   g.lineCap = g.lineJoin = 'round'; glow = glow.filter((e) => (e.t += dt) < 0.75);
   for (const e of glow) if (e.t > 0) {
