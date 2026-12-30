@@ -1,10 +1,10 @@
 // 着せ替え。体の形に合わせて描く。座標は猫と同じ（底の中央が原点、頭のてっぺんが -1.9）
-const K = '#231815';
-const P = (g, f, s, w, fn) => { g.beginPath(); fn(g); if (f) { g.fillStyle = f; g.fill(); } if (s) { g.strokeStyle = s; g.lineWidth = w; g.stroke(); } };
+const K = '#41322d';
+const P = (g, f, s, w, fn) => { g.beginPath(); fn(g); if (f) { g.fillStyle = f; g.fill(); } if (s) { g.strokeStyle = s; g.lineWidth = s === K ? w * 0.68 : w; g.stroke(); } };
 const O = (g, f, x, y, a, b, r = 0, s = K, w = 0.06) => P(g, f, s, w, () => g.ellipse(x, y, a, b, r, 0, 7));
 const star = (g, f, x, y, r) => P(g, f, null, 0, () => { for (let i = 0; i < 10; i++) { const a = -1.571 + i * 0.6283, q = i % 2 ? r * 0.5 : r; g.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } g.closePath(); });
 // えりより下だけを塗る
-const cloth = (g, body, f, top, deco) => { g.save(); body(g); g.clip(); const C = () => { g.moveTo(-1.5, top - 0.2); g.quadraticCurveTo(0, top + 0.26, 1.5, top - 0.2); }; P(g, f, null, 0, () => { C(); g.lineTo(1.5, 0.2); g.lineTo(-1.5, 0.2); g.closePath(); }); g.save(); g.beginPath(); C(); g.lineTo(1.5, 0.2); g.lineTo(-1.5, 0.2); g.closePath(); g.clip(); deco?.(g); g.restore(); P(g, null, K, 0.07, C); g.restore(); body(g); g.strokeStyle = K; g.lineWidth = 0.075; g.save(); g.beginPath(); g.rect(-1.6, top - 0.12, 3.2, 0.62); g.clip(); body(g); g.stroke(); g.restore(); };
+const cloth = (g, body, f, top, deco) => { g.save(); body(g); g.clip(); const C = () => { g.moveTo(-1.5, top - 0.2); g.quadraticCurveTo(0, top + 0.26, 1.5, top - 0.2); }; P(g, f, null, 0, () => { C(); g.lineTo(1.5, 0.2); g.lineTo(-1.5, 0.2); g.closePath(); }); g.save(); g.beginPath(); C(); g.lineTo(1.5, 0.2); g.lineTo(-1.5, 0.2); g.closePath(); g.clip(); deco?.(g); g.restore(); P(g, null, K, 0.07, C); g.restore(); body(g); g.strokeStyle = K; g.lineWidth = 0.05; g.save(); g.beginPath(); g.rect(-1.6, top - 0.12, 3.2, 0.62); g.clip(); body(g); g.stroke(); g.restore(); };
 const bow = (g, x, y, s, f) => { for (const k of [-1, 1]) P(g, f, K, 0.06, () => { g.moveTo(x, y); g.bezierCurveTo(x + k * 0.1 * s, y - 0.3 * s, x + k * 0.46 * s, y - 0.34 * s, x + k * 0.44 * s, y); g.bezierCurveTo(x + k * 0.46 * s, y + 0.3 * s, x + k * 0.1 * s, y + 0.24 * s, x, y); }); O(g, f, x, y, 0.1 * s, 0.12 * s); };
 export const WEAR = {
   // あたま

@@ -103,15 +103,19 @@ const fx = $('fx'), g = fx.getContext('2d'), bed = $('bed'), board = $('board');
 let G = null, V = new Map(), busy = false, over = false, now = 0, cell = 40, ox = 0, oy = 0, dpr = 1, shown = {}, line = [], bits = [], runs = [], flies = [], rings = [], glow = [], mats = [], tool = null, shake = 0, flash = null, dim = 0, dimTo = 0, slow = 0, words = [], booms = [], idle = 0, cur = null, token = 0, nag = 0;
 const see = (p, x, y, o = {}) => { const v = { p, x, y, vy: 0, s: 1, sv: 0, amp: 0, lt: 9, wait: 0, ty: y, ...o }; V.set(p, v); return v; };
 const px = (x) => ox + (x + 0.5) * cell, py = (y) => oy + (y + 0.5) * cell;
+let innerWidth0 = innerWidth, innerHeight0 = innerHeight;
 const fit = () => {
   fitCast(); if (!G || $('play').hidden) return;
-  const b = board.getBoundingClientRect(); dpr = Math.min(2, devicePixelRatio || 1);
+  const b = board.getBoundingClientRect(), z = fx.getBoundingClientRect(); innerWidth0 = innerWidth; innerHeight0 = innerHeight; dpr = Math.min(2, devicePixelRatio || 1);
   fx.width = innerWidth * dpr; fx.height = innerHeight * dpr; fx.style.width = innerWidth + 'px'; fx.style.height = innerHeight + 'px';
   cell = Math.floor(Math.min((b.width - 14) / G.w, (b.height - 22) / G.h, 64));
-  ox = Math.round(b.left + (b.width - cell * G.w) / 2); oy = Math.round(b.top + (b.height - cell * G.h) / 2);
+  ox = Math.round(b.left - z.left + (b.width - cell * G.w) / 2); oy = Math.round(b.top - z.top + (b.height - cell * G.h) / 2);
   resize(cell * dpr); under();
 };
 addEventListener('resize', fit);
+// 文字の読みこみなどで配置が変わったら測り直す。文字入力の後に画面がずれたままになるのも戻す
+new ResizeObserver(() => fit()).observe(board); document.fonts?.ready.then(() => fit());
+const level0 = () => { if (!/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName || '')) { scrollTo(0, 0); fit(); } }; addEventListener('focusout', () => setTimeout(level0, 120)); visualViewport?.addEventListener('resize', () => setTimeout(level0, 60));
 const under = () => { // 盤の下じき。別の層に1度だけ描く
   const m = 16, W = G.w * cell + m * 2, H = G.h * cell + m * 2; bed.width = W * dpr; bed.height = H * dpr; Object.assign(bed.style, { width: W + 'px', height: H + 'px', left: ox - m + 'px', top: oy - m + 'px' });
   const c = bed.getContext('2d'); c.scale(dpr, dpr); c.translate(m, m);
@@ -156,10 +160,10 @@ const show = (ev) => {
         case 'charge': { const o = v || see(e.p, e.x, e.y); o.ch = 0; o.cl = e.len / 1000; o.go = undefined; dimTo = 1; play.charge(e.len / 1000); mood('wow', 0.8); break; }
         case 'use': V.delete(e.p); count('sp'); mood('cheer', 1.6); say({ dash: 'fly', yarn: 'boom', bell: 'beam' }[e.p.k], 2); break;
         case 'combo': count('sp'); shake = 0.5; mood('cheer', 2.6); say('combo', 4); dimTo = 1; flash = { t: 0, l: 0.35, c: '#fff' }; word('合体にゃー！', e.x, e.y - 1.2, 46, '#ffe066', 1.3); rings.push({ x: e.x, y: e.y, t: 0, l: 0.5, R: 3, c: '#ffe27a' }); break;
-        case 'run': for (const k of [-1, 1]) runs.push({ d: e.d, k, x: e.x, y: e.y, c: e.c, t: 0, st: e.s / 1000 }); glowBand(e); shake = Math.max(shake, 0.22); if (!words.some((w) => w.s === 'びゅーん！' && w.t < 0.5)) word('びゅーん！', e.x, e.y - 0.9, 34, '#a8e4ff'); play.run(); break;
-        case 'boom': booms.push({ x: e.x, y: e.y, R: e.R + 0.6, t: 0, l: 1.05 }); rings.push({ x: e.x, y: e.y, t: 0, l: 0.8, R: e.R + 2, c: '#fff' }); puff(e.x, e.y, '#ffb347', 14); puff(e.x, e.y, '#ffe066', 14); shake = 0.7; flash = { t: 0, l: 0.45, c: '#fff3c4' }; slow = 0.16; word('どっかーん！', e.x, e.y, e.R > 2 ? 60 : 46, '#ffb347', 1.2); play.boom(); break;
+        case 'run': for (const k of [-1, 1]) runs.push({ d: e.d, k, x: e.x, y: e.y, c: e.c, t: 0, st: e.s / 1000 }); glowBand(e); shake = Math.max(shake, 0.22); if (!words.some((w) => w.s === 'びゅーん！' && w.t < 0.5)) word('びゅーん！', e.x, e.y - 0.9, 34, '#a8e4ff', 1.4); play.run(); break;
+        case 'boom': booms.push({ x: e.x, y: e.y, R: e.R + 0.6, t: 0, l: 1.8 }); rings.push({ x: e.x, y: e.y, t: 0, l: 1.2, R: e.R + 2, c: '#fff' }); puff(e.x, e.y, '#ffb347', 14); puff(e.x, e.y, '#ffe066', 14); shake = 0.7; flash = { t: 0, l: 0.45, c: '#fff3c4' }; slow = 0.16; word('どっかーん！', e.x, e.y, e.R > 2 ? 60 : 46, '#ffb347', 1.7); play.boom(); break;
         case 'nova': rings.push({ x: e.x, y: e.y, t: 0, l: 1.6, R: 13, c: '#fff1c4', fill: 1 }); shake = 0.9; flash = { t: 0, l: 0.7, c: '#fff' }; word('ぜんぶ消えるにゃー！', G.w / 2 - 0.5, G.h / 2, 38, '#ffc2cb', 1.8); play.boom(); play.ring(); break;
-        case 'ring': see({ k: 'bell', c: e.c, tmp: 1 }, e.x, e.y, { life: 0.9 + e.cells.length * 0.058, ring: 1 }); e.cells.forEach(([x, y], n) => glow.push({ x: e.x, y: e.y, a: x, b: y, t: -0.1 - n * 0.058 * 3, c: RAINBOW[n % 6] })); play.ring(); flash = { t: 0, l: 0.4, c: '#fff' }; word('みーんな集まれ！', G.w / 2 - 0.5, e.y - 1.2, 34, '#d9c2ff', 1.5); break;
+        case 'ring': see({ k: 'bell', c: e.c, tmp: 1 }, e.x, e.y, { life: e.lead + 0.5 + e.cells.length * e.gap, ring: 1 }); e.cells.forEach(([x, y], n) => glow.push({ x: e.x, y: e.y, a: x, b: y, t: 1.05 - (e.lead + n * e.gap) * 3, c: RAINBOW[n % 6] })); play.ring(); flash = { t: 0, l: 0.4, c: '#fff' }; word('みーんな集まれ！', G.w / 2 - 0.5, e.y - 1.2, 34, '#d9c2ff', 1.5); break;
         case 'box': puff(e.x, e.y, '#d99b58', 8); play.box(); if (e.hp <= 0) { V.delete(e.p); say('box', 1); } else if (v) v.sv += 5; break;
         case 'mat': mats[e.y][e.x] = e.n; puff(e.x, e.y, '#fff6e4', 6); break;
         case 'catch': if (v) V.delete(e.p); play.ring(); mood('cheer', 1.6); say('fish', 4); break;
@@ -192,9 +196,10 @@ const turn = async (ev, extra = 20) => {
 const check = async (id = token) => {
   if (G.won()) return finish(id);
   if (G.moves <= 0) { over = true; await wait(500); if (id === token) failed(); return; }
-  if (!G.anyMove()) { say('mix', 5); await wait(500); if (id !== token) return; G.shuffle(); remix(); await wait(420); }
+  if (!G.trio()) { busy = true; const had = G.anyMove(); await wait(250); if (id !== token) return; if (G.shuffle() || !had) { say('mix', 5); word('シャッフル！', G.w / 2 - 0.5, G.h / 2 - 0.5, 44, '#a8e4ff', 1.3); await wait(350); if (id !== token) return; fresh(); remix(); await wait(720); } }
   if (id !== token) return; S.run = { n: G.lv.n, g: G.save() }; hints(); busy = false; hud();
 };
+const fresh = () => G.grid.forEach((r, y) => r.forEach((p, x) => { if (p && !V.has(p)) see(p, x, y); })) || V.forEach((v, p) => { if (!G.grid.some((r) => r.includes(p))) V.delete(p); }); // シャッフルで入れかわったもの
 const remix = () => { G.grid.forEach((r, y) => r.forEach((p, x) => { const v = p && V.get(p); if (v && (v.x !== x || v.y !== y)) Object.assign(v, { mx: v.x, my: v.y, x, y, ty: y, mt: 0 }); })); play.run(); };
 const finish = async (id) => {
   over = busy = true; const n = G.lv.n, left = G.moves, st = left / G.lv.moves >= 0.3 ? 3 : left / G.lv.moves >= 0.1 ? 2 : 1, first = !S.stars[n], pay = (first ? 80 : 20) + left * 3 + S.team.length * 3 + (S.townLv || 1) * 4;
@@ -216,7 +221,7 @@ const use = (k) => {
   if (busy || over) return; wake(); play.tap();
   if (tool === k) { tool = null; tip(''); return hud(); }
   if (!S.tools[k]) { if (S.coins < TOOLS[k][2]) return tip(`コインが足りません（${S.coins}枚）`, 1600); S.coins -= TOOLS[k][2]; S.tools[k]++; store(); tip(`${TOOLS[k][0]}を買いました（のこり${S.coins}枚）`, 1600); return hud(); }
-  if (k === 'mix') { S.tools.mix--; say('mix', 4); G.shuffle(); busy = true; hints(true); remix(); hud(); wait(420).then(() => check()).then(store); return; }
+  if (k === 'mix') { S.tools.mix--; say('mix', 4); G.shuffle(); busy = true; hints(true); fresh(); remix(); hud(); wait(720).then(() => check()).then(store); return; }
   tool = k; tip(k === 'punch' ? 'こわすマスをタップ' : '走らせる列をタップ'); hud();
 };
 const act = (x, y) => {
@@ -227,7 +232,19 @@ const act = (x, y) => {
   lesson = ''; pet.kick(0.5); if (p.k === 'cat' && n < 5 && (n === 4 || Math.random() < 0.25)) say('good', 1); try { navigator.vibrate?.(8); } catch { /* 非対応 */ }
   turn(ev);
 };
-board.addEventListener('pointerdown', (e) => { e.preventDefault(); wake(); cur = null; if (G) act(Math.floor((e.clientX - ox) / cell), Math.floor((e.clientY - oy) / cell)); });
+// 指の位置をマスにする。画面が動いても合うよう、描いている面の「今の位置」を毎回測る
+const cellAt = (e) => {
+  const r = fx.getBoundingClientRect(), fxX = ((e.clientX - r.left) * innerWidth0) / r.width, fxY = ((e.clientY - r.top) * innerHeight0) / r.height, u = (fxX - ox) / cell, w = (fxY - oy) / cell; let x = Math.floor(u), y = Math.floor(w); const can = (a, b) => { if (!G.ok(a, b)) return false; if (tool) return true; const p = G.at(a, b); return !!p && (p.k !== 'cat' ? G.group(a, b).length > 0 : G.group(a, b).length >= 3); };
+  if (!can(x, y)) { // 消せない所の、ふちぎりぎりなら、となりの消せる方を選ぶ
+    const f = u - x, h = w - y, near = [[f, -1, 0], [1 - f, 1, 0], [h, 0, -1], [1 - h, 0, 1]].filter(([d, i, j]) => d < 0.24 && can(x + i, y + j)).sort((a, b) => a[0] - b[0])[0]; if (near) { x += near[1]; y += near[2]; } }
+  return [x, y];
+};
+// 押している間は、消える場所が光る。ずらして選び直せて、離すと決まる
+let aim = null, finger = null;
+const aimTo = (e) => { const [x, y] = cellAt(e); aim = G.ok(x, y) ? { x, y, set: tool ? [[x, y]] : (G.group(x, y).length ? G.group(x, y) : [[x, y]]) } : null; };
+board.addEventListener('pointerdown', (e) => { e.preventDefault(); wake(); cur = null; if (!G || busy || over || finger !== null) return; finger = e.pointerId; try { board.setPointerCapture(finger); } catch { /* 済み */ } aimTo(e); });
+board.addEventListener('pointermove', (e) => { if (e.pointerId === finger && G && !busy) aimTo(e); });
+for (const k of ['pointerup', 'pointercancel']) board.addEventListener(k, (e) => { if (e.pointerId !== finger) return; finger = null; const a = aim; aim = null; if (k === 'pointerup' && a && G) act(a.x, a.y); });
 board.addEventListener('keydown', (e) => { const m = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (m) { e.preventDefault(); cur = cur ? [Math.max(0, Math.min(G.w - 1, cur[0] + m[0])), Math.max(0, Math.min(G.h - 1, cur[1] + m[1]))] : [G.w >> 1, G.h >> 1]; } else if ((e.key === 'Enter' || e.key === ' ') && cur) { e.preventDefault(); wake(); act(...cur); } });
 $('back').onclick = () => { if (over) return; token++; if (busy && S.run && !S.run.g) { while (G.settle().ev.length); S.run.g = G.save(); if (G.won() || G.moves <= 0) S.run = G.won() ? { n: G.lv.n, g: S.run.g } : null; } store(); home(); };
 document.addEventListener('pointerdown', wake, true);
@@ -263,17 +280,17 @@ const frame = (ms) => {
   if (hard && nag === 0) { nag = 1; say('idle', 1); mood('point', 2); } else if (nag === 1 && now - idle > 24) { nag = 2; say('sleep', 1); mood('sleep', 0); } if (pet.mood === 'sleep' && now - idle < 1 && !over) mood('sit', 0);
   for (const v of V.values()) {
     if (v.life !== undefined && (v.life -= dt) < 0) { V.delete(v.p); continue; }
-    if (v.go && (v.gt += dt / (v.slow ? 0.5 : 0.2)) >= 1) { V.delete(v.p); continue; }
+    if (v.go && (v.gt += dt / (v.slow ? 1.1 : 0.2)) >= 1) { V.delete(v.p); continue; }
     if (v.pop !== undefined && (v.pop += dt / 0.3) >= 1) { V.delete(v.p); continue; }
     if (v.s !== 1 || v.sv) { for (let i = 0; i < 2; i++) { v.sv += ((1 - v.s) * 420 - v.sv * 19) * h3; v.s += v.sv * h3; } if (Math.abs(1 - v.s) < 0.002 && Math.abs(v.sv) < 0.02) { v.s = 1; v.sv = 0; } }
     if (v.wait > 0) v.wait = Math.max(0, v.wait - dt);
     else if (v.y < v.ty) { const a = 62, u = Math.min(22, v.vy + a * dt); v.y += ((v.vy + u) / 2) * dt; v.vy = u; if (v.y >= v.ty) { v.y = v.ty; v.amp = Math.min(0.17, v.vy * 0.0105); v.lt = 0; v.vy = 0; } }
-    if (v.lt < 0.7) v.lt += dt; if (v.no > 0) v.no -= dt; if (v.mt !== undefined && (v.mt += dt / 0.42) >= 1) v.mt = undefined;
+    if (v.lt < 0.7) v.lt += dt; if (v.no > 0) v.no -= dt; if (v.mt !== undefined && (v.mt += dt / 0.7) >= 1) v.mt = undefined;
     list.push(v);
   }
   list.sort((a, b) => a.y - b.y || a.x - b.x);
   // ロケットの通り道が光る
-  bands = bands.filter((e) => (e.t += dt / 1.1) < 1); for (const e of bands) { g.globalAlpha = Math.sin(e.t * 3.14) * 0.75; const q = cell * (0.35 + 0.5 * Math.sin(Math.min(1, e.t * 2) * 1.57)); g.fillStyle = e.c; if (e.d === 'h') g.fillRect(ox, py(e.y) - q / 2, G.w * cell, q); else g.fillRect(px(e.x) - q / 2, oy, q, G.h * cell); } g.globalAlpha = 1;
+  bands = bands.filter((e) => (e.t += dt / 1.7) < 1); for (const e of bands) { g.globalAlpha = Math.sin(e.t * 3.14) * 0.75; const q = cell * (0.35 + 0.5 * Math.sin(Math.min(1, e.t * 2) * 1.57)); g.fillStyle = e.c; if (e.d === 'h') g.fillRect(ox, py(e.y) - q / 2, G.w * cell, q); else g.fillRect(px(e.x) - q / 2, oy, q, G.h * cell); } g.globalAlpha = 1;
   const top = [];
   g.save(); g.beginPath(); for (let x = 0; x < G.w; x++) { let y = 0; while (y < G.h && G.hole[y][x]) y++; g.rect(ox + x * cell - 1, oy + y * cell - 2, cell + 2, (G.h - y) * cell + 6); } g.clip();
   for (const v of list) {
@@ -291,14 +308,17 @@ const frame = (ms) => {
   }
   g.restore();
   mats.forEach((r, y) => r.forEach((n, x) => { if (n) put({ k: 'mat', n }, px(x), py(y)); }));
+  if (aim && !busy) { const has = new Set(aim.set.map(([x, y]) => y * 16 + x)), ok = tool || aim.set.length >= 3 || G.at(aim.x, aim.y)?.k !== 'cat'; g.save(); g.lineCap = 'round'; for (const [w, c] of [[8, INK], [4.5, ok ? '#fff' : '#d8c8ba']]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); for (const [x, y] of aim.set) { const X = ox + x * cell, Y = oy + y * cell; if (!has.has(y * 16 + x - 1)) { g.moveTo(X, Y); g.lineTo(X, Y + cell); } if (!has.has(y * 16 + x + 1)) { g.moveTo(X + cell, Y); g.lineTo(X + cell, Y + cell); } if (!has.has(y * 16 - 16 + x)) { g.moveTo(X, Y); g.lineTo(X + cell, Y); } if (!has.has(y * 16 + 16 + x)) { g.moveTo(X, Y + cell); g.lineTo(X + cell, Y + cell); } } g.stroke(); } g.restore(); }
   if (cur) { g.strokeStyle = INK; g.lineWidth = 4; g.beginPath(); g.roundRect(ox + cur[0] * cell, oy + cur[1] * cell, cell, cell, 12); g.stroke(); }
   // 発動のため。まわりを暗くして、主役だけを光らせる
   if (dim > 0.01) { g.globalAlpha = dim * 0.42; g.fillStyle = '#4a3a55'; for (let y = 0; y < G.h; y++) for (let x = 0; x < G.w; x++) if (!G.hole[y][x]) g.fillRect(ox + x * cell, oy + y * cell, cell + 0.5, cell + 0.5); g.globalAlpha = 1; }
   for (const v of top) {
     const t = v.ring ? 1 : Math.min(1, v.ch), k = v.p.k, x = px(v.x), y = py(v.y), j = calm ? 0 : t * cell * 0.07, jx = Math.sin(now * 71) * j, jy = Math.cos(now * 83) * j;
     g.save(); g.translate(x, y); g.rotate(now * 0.8); g.globalAlpha = 0.35 + 0.4 * t; g.fillStyle = k === 'bell' ? '#fff' : k === 'yarn' ? '#ffd27a' : '#fff6c4'; const r = cell * (0.7 + t * 0.7); for (let i = 0; i < 10; i++) { g.rotate(0.6283); g.beginPath(); g.moveTo(-r * 0.09, 0); g.lineTo(0, -r * (i % 2 ? 1 : 1.35)); g.lineTo(r * 0.09, 0); g.fill(); } g.restore();
-    if (k === 'dash') { const a = v.p.d === 'v' ? -Math.PI / 2 : 0; g.save(); g.translate(x + jx - (a ? 0 : t * cell * 0.22), y + jy + (a ? t * cell * 0.22 : 0)); g.rotate(a); const z = cell * (1 + ease(t) * 0.45); g.scale(z, z); rocket(g, v.p.c, t * (0.7 + 0.3 * Math.sin(now * 50)), a); g.restore(); if (!calm && Math.random() < 0.6) bits.push({ x: x - (a ? 0 : cell * 0.7), y: y + (a ? cell * 0.7 : 0), vx: (Math.random() - (a ? 0.5 : 1)) * cell * 3, vy: (Math.random() - (a ? 0 : 0.5)) * cell * 3, t: 0, l: 0.5, c: '#fff', r: cell * 0.12, k: 0, soft: 1 }); }
-    else if (k === 'yarn') { const z = 1 + ease(t) * 0.6 + Math.sin(t * t * 42) * 0.09 * t; put(v.p, x + jx, y + jy, z, z); g.globalAlpha = Math.max(0, Math.sin(t * t * 42)) * 0.55 * t; g.fillStyle = '#ff6a4d'; g.beginPath(); g.ellipse(x + jx, y + jy + cell * 0.08 * z, cell * 0.36 * z, cell * 0.35 * z, 0, 0, 7); g.fill(); g.globalAlpha = 1; if (!calm && Math.random() < 0.7) bits.push({ x: x + cell * 0.45 * z, y: y - cell * 0.42 * z, vx: (Math.random() - 0.3) * cell * 4, vy: -Math.random() * cell * 4, t: 0, l: 0.4, c: '#ffd65c', r: cell * 0.09, k: 1 }); }
+    if (!v.ring) { // 光が集まり、輪がしぼんでいく
+      g.save(); g.strokeStyle = '#fff'; for (let i = 0; i < 3; i++) { const u = (t * 2.6 + i / 3) % 1; g.globalAlpha = u * 0.8; g.lineWidth = cell * 0.07 * u; g.beginPath(); g.arc(x, y, cell * (0.55 + (1 - u) * 2), 0, 7); g.stroke(); } g.globalAlpha = 0.95; g.fillStyle = '#fff6c4'; for (let i = 0; i < 14; i++) { const u = (t * 2.2 + (i * 0.618) % 1) % 1, a = i * 2.4 + u * 1.2, r = cell * (0.45 + (1 - u) * 2.3); drawStar(g, x + Math.cos(a) * r, y + Math.sin(a) * r, cell * (0.05 + 0.09 * u)); } g.restore(); }
+    if (k === 'dash') { const a = v.p.d === 'v' ? -Math.PI / 2 : 0; g.save(); g.translate(x + jx - (a ? 0 : ease(t) * cell * 0.5), y + jy + (a ? ease(t) * cell * 0.5 : 0)); g.rotate(a); const z = cell * (1 + ease(t) * 0.45); g.scale(z, z); rocket(g, v.p.c, t * (0.7 + 0.3 * Math.sin(now * 50)), a); g.restore(); if (!calm && Math.random() < 0.6) bits.push({ x: x - (a ? 0 : cell * 0.7), y: y + (a ? cell * 0.7 : 0), vx: (Math.random() - (a ? 0.5 : 1)) * cell * 3, vy: (Math.random() - (a ? 0 : 0.5)) * cell * 3, t: 0, l: 0.5, c: '#fff', r: cell * 0.12, k: 0, soft: 1 }); }
+    else if (k === 'yarn') { const z = 1 + ease(t) * 0.85 + Math.sin(t * t * 42) * 0.09 * t; put(v.p, x + jx, y + jy, z, z); g.globalAlpha = Math.max(0, Math.sin(t * t * 42)) * 0.55 * t; g.fillStyle = '#ff6a4d'; g.beginPath(); g.ellipse(x + jx, y + jy + cell * 0.08 * z, cell * 0.36 * z, cell * 0.35 * z, 0, 0, 7); g.fill(); g.globalAlpha = 1; if (!calm && Math.random() < 0.7) bits.push({ x: x + cell * 0.45 * z, y: y - cell * 0.42 * z, vx: (Math.random() - 0.3) * cell * 4, vy: -Math.random() * cell * 4, t: 0, l: 0.4, c: '#ffd65c', r: cell * 0.09, k: 1 }); }
     else { const z = 1 + ease(t) * 0.55; g.save(); g.translate(x, y); g.rotate(now * (4 + t * 8)); put(v.p, 0, 0, z, z); g.restore(); }
   }
   // もちゃ。右下から、体をかたむけてのぞきこむ
@@ -319,7 +339,7 @@ const frame = (ms) => {
   for (const e of booms) { // もくもくの爆発。外の煙から順に、線つきの丸を重ねる
     const X = px(e.x), Y = py(e.y), t = 1 - (1 - e.t) ** 3, fade = e.t > 0.6 ? 1 - (e.t - 0.6) / 0.4 : 1;
     for (const [n, far, big, c, till] of [[13, 1, 0.42, '#f3e4d2', 1], [10, 0.68, 0.46, '#ffb347', 0.85], [7, 0.36, 0.44, '#ffe27a', 0.7]]) { if (e.t > till) continue; const f = Math.sqrt(Math.min(1, (till - e.t) * 4) * fade); g.globalAlpha = 1; for (const line of [1, 0]) { g.fillStyle = line ? INK : c; g.beginPath(); for (let i = 0; i < n; i++) { const a = i * (6.283 / n) + e.x + far * 3, r = Math.max(0, e.R * cell * big * (0.55 + 0.45 * Math.sin(i * 2.4 + 1) ** 2) * (0.45 + t * 0.6) * (1.15 - e.t * 0.5) * f) + line * 2.5 * f, D = e.R * cell * far * 0.72 * t; g.moveTo(X + Math.cos(a) * D + r, Y + Math.sin(a) * D); g.arc(X + Math.cos(a) * D, Y + Math.sin(a) * D - e.t * cell * 0.5 * far, r, 0, 7); } g.fill(); } }
-    if (e.t < 0.45) { g.globalAlpha = 1 - e.t / 0.45; g.fillStyle = '#fffdf2'; g.beginPath(); g.arc(X, Y, e.R * cell * 0.5 * (0.5 + t * 0.6), 0, 7); g.fill(); }
+    if (e.t < 0.3) { g.globalAlpha = 1 - e.t / 0.3; g.fillStyle = '#fffdf2'; g.beginPath(); g.arc(X, Y, e.R * cell * 0.5 * (0.5 + t * 0.6), 0, 7); g.fill(); }
   }
   g.globalAlpha = 1;
   bits = bits.filter((e) => (e.t += dt / e.l) < 1);
@@ -435,7 +455,7 @@ const goTown = async () => { roll();
   pet.set('idle'); for (const i of ['home', 'room', 'play', 'fx', 'bed']) $(i).hidden = true; $('town').hidden = false; G = null; music('home'); hush(); bar(''); $('coins3').textContent = money();
   try {
     if (!TW) { $('lvt').textContent = '町をよみこみ中…'; TW = await import('./town.js'); } S.town ??= TW.fresh(); if ($('town').hidden) return;
-    town ??= new TW.Town($('view'), S.town, { folk: chat, build: info, none: () => { if (!hold) idleTown(); }, aim: () => aimBar(), paint: (k, x, y) => {
+    town ??= new TW.Town($('view'), S.town, { folk: chat, build: info, none: () => { if (!hold) idleTown(); }, aim: () => aimBar(), coin: (x, y) => { const r = $('town').getBoundingClientRect(); let best = null, d = 30; gainsOn.forEach((b) => { const q = TW.BUILD[b.k], [w, l] = TW.sizeOf(b.k, b.r), p = town.screen(b.x + w / 2 - TW.N / 2, (q.h || 1.6) + 1.3, b.y + l / 2 - TW.N / 2), m = Math.hypot(r.left + p[0] - x, r.top + p[1] - y); if (m < d) { d = m; best = b; } }); return best; }, paint: (k, x, y) => {
       const id = `${x},${y}`; if (x < 0 || y < 0 || x >= TW.N || y >= TW.N) return; const m = S.town.map; if (k === 'erase') { if (!m[id]) return; delete m[id]; } else { const p = TW.PAINT[k].price; if (m[id] === k || town.occ.get(id)) return; if (S.coins < p) return bar(`コインがたりないよ（1マス${p}枚）。パズルでかせごう！`, ['おわる', idleTown, 'ok']), (town.brush = null); m[id] = k; S.coins -= p; } play.pop(k === 'erase' ? 0 : 2); town.floor(); townHud(); paintBar(k);
     } });
     town.fit(); setQ(); town.people(['mocha', ...S.pals], S.wear); idleTown(); $('lab').hidden = $('meter').hidden = !TEST; townHud(); store();
@@ -516,4 +536,4 @@ const boot = (hot) => {
   cloud(() => (TEST ? fill(read(KEY)) : S), (s) => { if (TEST) return write(KEY, fill(s)); if (G) return write(KEY, S = fill(s)), home(); S = fill(s); write(KEY, S); if (town) refresh(); home(); }, () => { onCloud = true; });
 };
 if (window.claude?.hot?.ready) window.claude.hot.ready(boot); else boot(window.claude?.hot?.data ?? {});
-if (/^(localhost|127\.)/.test(location.hostname)) window.T = { get G() { return G; }, get busy() { return busy; }, get over() { return over; }, S: () => S, start, act, say, V: () => V, get pet() { return pet; }, store, menu, saves, mode, lab, stress, pack, get TEST() { return TEST; }, get town() { return town; }, get TW() { return TW; }, at: (x, y) => [px(x), py(y)] };
+if (/^(localhost|127\.)/.test(location.hostname)) window.T = { cellAt, get aim() { return aim; }, geo: () => [ox, oy, cell], check, V: () => V, get G() { return G; }, get busy() { return busy; }, get over() { return over; }, S: () => S, start, act, say, V: () => V, get pet() { return pet; }, store, menu, saves, mode, lab, stress, pack, get TEST() { return TEST; }, get town() { return town; }, get TW() { return TW; }, at: (x, y) => [px(x), py(y)] };

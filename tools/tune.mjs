@@ -11,7 +11,7 @@ const near = (cells, a) => { let s = 0; for (const [x, y] of cells) for (const [
 export function play(lv, seed, cap = 90) {
   const g = new Game({ ...lv, moves: cap }, seed);
   while (!g.won() && g.moves > 0) {
-    for (let k = 0; k < 20 && !g.anyMove(); k++) if (!g.shuffle()) return cap;
+    for (let k = 0; k < 20 && !g.trio(); k++) if (!g.shuffle()) { if (g.anyMove()) break; return cap; }
     let best = null, top = -1e9;
     const a = aims(g), was = need(g) + deep(g);
     for (const q of g.groups()) {
