@@ -14,8 +14,8 @@
 | `levels.js` / `moves.js` | ステージの形と仕掛け / 手数 |
 | `game.js` | 画面と進行 |
 | `art.js` / `sound.js` | 絵（すべてコードで描画） / 音 |
-| `voice.js` / `snd/voice.mp3` | もちゃのせりふと口の動き / 声（録音を入れたとき） |
-| `tools/voice.py` | 録音のフォルダからせりふと声をまとめる |
+| `voice.js` / `snd/voice.mp3` | もちゃのせりふと口の動き / 声（まとめたとき） |
+| `tools/voice.py` | せりふの表と、書き出した声をまとめる |
 | `tools/tune.mjs` | 自動プレイで `moves.js` を作り直す（`node tools/tune.mjs`、数分） |
 
 進行は、遊んだ端末のブラウザに保存されます。

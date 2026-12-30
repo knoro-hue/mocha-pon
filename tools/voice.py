@@ -1,44 +1,48 @@
-# もちゃの声をまとめる。python3 tools/voice.py <録音の入ったフォルダ>（ffmpeg と numpy が必要）
-# 録音は、下の表の2番目と同じ名前（やったーー！.mp3 など。記号は無視）で置く。録音がないせりふは、吹き出しだけになる
-import json, os, re, subprocess, sys, unicodedata
+# もちゃの声をまとめる（ffmpeg と numpy が必要）
+# 1. python3 tools/voice.py --script せりふ.txt  … VOICEVOX の「テキスト読み込み」用の表を書き出す
+# 2. VOICEVOX で読み込み、「音声書き出し」（1つずつ）で保存する。先頭の番号 001_ 002_ … が下の表の順番になる
+# 3. python3 tools/voice.py <保存したフォルダ>  … snd/voice.mp3 と voice.js を作る。声がないせりふは吹き出しだけになる
+import json, os, re, subprocess, sys
 import numpy as np
-# 種類: [(吹き出しの文字, 録音の名前)]
+WHO = 'ずんだもん（あまあま）'
+# 種類: [(吹き出しの文字, 読み)]
 LINES = {
- 'title': [('やっほー！', 'やっほー')],
- 'start': [('始まるよ〜！', '始まるよ'), ('準備はいいかな？', '準備はいいかな')],
- 'good': [('その調子、その調子！', 'その調子その調子'), ('わお！', 'わお'), ('うわあ♪', 'うわあ')],
- 'dash': [('ロケットできた！', 'おっ'), ('ひらめいた！ロケット！', 'ひらめいた')],
- 'yarn': [('ばくだん、できたよ！', 'おおー')],
- 'bell': [('大当たり〜！にじ玉！', '大当たり')],
- 'fly': [('えい！', 'えい'), ('とー！', 'とー'), ('ゴー！', 'ゴー')],
- 'boom': [('ひゃーっ！', 'ひゃーっ')],
- 'beam': [('ぱんぱかぱーん！', 'ぱんぱかぱーん')],
- 'combo': [('すごい、すごい！', 'すごいすごい'), ('エクセレント！', 'エクセレント')],
- 'big': [('ばんざーい！', 'ばんざーい'), ('嬉しい！', '嬉しい')],
- 'box': [('よっ！', 'よっ')],
- 'fish': [('いっただっきまーす！', 'いっただっきまーす')],
- 'goal': [('やったね！', 'やったね')],
- 'five': [('あとちょっと〜！', 'あとちょっと')],
- 'one': [('ちょっとマズイかも…', 'ちょっとマズイかも')],
- 'no': [('あれっ？', 'あれっ'), ('ん〜？', 'ん')],
- 'idle': [('ヒントだよ', 'ヒントだよ')],
- 'sleep': [('ふわ〜あ…', 'ふわあ')],
- 'mix': [('ちょっと待って！', 'ちょっと待って')],
- 'punch': [('えい！', 'えい')],
- 'win': [('やったーー！', 'やったーー'), ('よくできました！', 'よくできました')],
- 'three': [('満点！', '満点'), ('大正解！', '大正解')],
- 'lose': [('そんなあー…', 'そんなあー'), ('残念…', '残念')],
- 'poke': [('にゃー', 'にゃー'), ('はいは〜い♪', 'はいはい'), ('えへへ…', 'えへへ')],
+ 'title': [('もちゃポンにゃ！', 'もちゃぽん、にゃ！')],
+ 'start': [('はじめるにゃ！', 'はじめるにゃ！'), ('いっしょにポンするにゃ！', 'いっしょに、ぽんするにゃ！'), ('がんばるにゃ！', 'がんばるにゃ！')],
+ 'good': [('いいにゃ！', 'いいにゃ！'), ('その調子にゃ！', 'そのちょうしにゃ！'), ('じょうずにゃ！', 'じょうずにゃ！')],
+ 'dash': [('ロケットできたにゃ！', 'ろけっと、できたにゃ！'), ('ロケットにゃ！', 'ろけっとにゃ！')],
+ 'yarn': [('ばくだんにゃ！', 'ばくだんにゃ！')],
+ 'bell': [('にじ玉にゃ！すごいにゃ！', 'にじだまにゃ！すごいにゃ！')],
+ 'fly': [('発射にゃー！', 'はっしゃにゃー！'), ('いくにゃー！', 'いくにゃー！')],
+ 'boom': [('どっかーんにゃ！', 'どっかーん、にゃ！')],
+ 'beam': [('みんな集まるにゃー！', 'みんな、あつまるにゃー！')],
+ 'combo': [('合体にゃー！', 'がったいにゃー！'), ('すごすぎるにゃ！', 'すごすぎるにゃ！')],
+ 'big': [('いっぱい消えたにゃ！', 'いっぱい、きえたにゃ！'), ('気持ちいいにゃー！', 'きもちいいにゃー！')],
+ 'box': [('こわれたにゃ！', 'こわれたにゃ！')],
+ 'fish': [('おさかなにゃー！', 'おさかなにゃー！')],
+ 'goal': [('ひとつできたにゃ！', 'ひとつ、できたにゃ！'), ('あとちょっとにゃ！', 'あと、ちょっとにゃ！')],
+ 'five': [('あと5手にゃ！', 'あと、ごてにゃ！')],
+ 'one': [('さいごの1手にゃ…！', 'さいごの、いってにゃ！')],
+ 'no': [('そこは消えないにゃ', 'そこは、きえないにゃ'), ('ちがうにゃ？', 'ちがうにゃ？')],
+ 'idle': [('ここ、どうにゃ？', 'ここ、どうにゃ？'), ('ゆっくりでいいにゃ', 'ゆっくりで、いいにゃ')],
+ 'sleep': [('ねむいにゃ…', 'ねむいにゃあ')],
+ 'mix': [('まぜまぜにゃー！', 'まぜまぜにゃー！')],
+ 'punch': [('えいにゃ！', 'えい、にゃ！')],
+ 'win': [('やったにゃー！', 'やったにゃー！'), ('クリアにゃ！', 'くりあにゃ！')],
+ 'three': [('星みっつにゃ！天才にゃ！', 'ほし、みっつにゃ！てんさいにゃ！')],
+ 'lose': [('くやしいにゃ…もう1回にゃ！', 'くやしいにゃ。もういっかいにゃ！')],
+ 'poke': [('なんにゃ？', 'なんにゃ？'), ('くすぐったいにゃ〜', 'くすぐったいにゃー'), ('にゃっ！', 'にゃっ！')],
 }
-norm = lambda s: re.sub(r'[^\w]', '', unicodedata.normalize('NFKC', s)).replace('ー', '').replace('_', '')
-SR, out, idx, t, miss = 32000, [], {}, 0.0, []
+if len(sys.argv) > 2 and sys.argv[1] == '--script':
+    open(sys.argv[2], 'w', encoding='utf-8', newline='\r\n').write(''.join(f'{WHO},{y}\n' for r in LINES.values() for _, y in r)); sys.exit()
+SR, out, idx, t, miss, no = 32000, [], {}, 0.0, [], 0
 src = sys.argv[1] if len(sys.argv) > 1 else None
-have = {norm(os.path.splitext(f)[0]): os.path.join(r, f) for r, _, fs in os.walk(src) for f in fs if re.search(r'\.(mp3|wav|ogg|m4a)$', f, re.I)} if src else {}
+have = {int(m[1]): os.path.join(r, f) for r, _, fs in os.walk(src) for f in fs if (m := re.match(r'(\d+)_.*\.(mp3|wav|ogg|m4a)$', f, re.I))} if src else {}
 for key, rows in LINES.items():
     idx[key] = []
-    for text, name in rows:
-        f = have.get(norm(name))
-        if not f: miss.append(name); idx[key].append([text, None, round(0.35 + len(text) * 0.09, 2), None]); continue
+    for text, _ in rows:
+        no += 1; f = have.get(no)
+        if not f: miss.append(text); idx[key].append([text, None, round(0.35 + len(text) * 0.09, 2), None]); continue
         raw = subprocess.run(['ffmpeg', '-loglevel', 'error', '-i', f, '-ac', '1', '-ar', str(SR), '-f', 's16le', '-'], capture_output=True, check=True).stdout
         x = np.frombuffer(raw, np.int16).astype(float) / 32768; on = np.where(np.abs(x) > 0.012)[0]; x = x[max(0, on[0] - 300): on[-1] + 1600]; x = x / np.abs(x).max() * 0.85
         n = SR // 20; env = [round(float(min(1, np.sqrt((x[i:i + n] ** 2).mean()) * 4)), 2) for i in range(0, len(x), n)]
@@ -46,4 +50,4 @@ for key, rows in LINES.items():
 root = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 if out: subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-f', 's16le', '-ar', str(SR), '-ac', '1', '-i', '-', '-b:a', '80k', os.path.join(root, 'snd/voice.mp3')], input=(np.concatenate(out) * 32000).astype(np.int16).tobytes(), check=True)
 open(os.path.join(root, 'voice.js'), 'w').write('// tools/voice.py が書き出す。種類: [[文字, 録音の始まり(秒)か null, 長さ, 口の開き(1/20秒ごと)か null]]\nexport const VOICE = ' + json.dumps(idx, ensure_ascii=False).replace(']], "', ']],\n "') + ';\n')
-print('録音なし:', '、'.join(dict.fromkeys(miss)) or 'なし')
+print('声なし:', '、'.join(dict.fromkeys(miss)) or 'なし')
