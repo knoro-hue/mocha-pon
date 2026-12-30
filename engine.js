@@ -1,0 +1,246 @@
+// もちゃポン！ ルール部分。画面には一切触れない（Node でもそのまま動く）
+// マスの中身 p: {k:'cat',c} 猫 / {k:'dash',d:'h'|'v',c} / {k:'yarn',c} / {k:'bell',c} / {k:'box',hp} / {k:'balloon',c} / {k:'fish'}
+// grid[y][x] は中身か null。hole[y][x] は盤の外。mat[y][x] は敷かれた布団の枚数
+export const rng = (seed) => {
+  let a = seed >>> 0;
+  const f = () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  f.state = () => a;
+  return f;
+};
+export const NEED = { dash: 5, yarn: 7, bell: 9 };
+export const giftFor = (n) => (n >= NEED.bell ? 'bell' : n >= NEED.yarn ? 'yarn' : n >= NEED.dash ? 'dash' : null);
+const isSp = (p) => !!p && (p.k === 'dash' || p.k === 'yarn' || p.k === 'bell');
+const falls = (p) => !!p && p.k !== 'box';
+const SIDE = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+const STEP = 42; // 猫が1マス走る時間（ms）
+
+export class Game {
+  // lv: {w,h,colors,map:[文字列],goals:{種類:数},moves,fish}
+  constructor(lv, seed) {
+    this.lv = lv; this.w = lv.w; this.h = lv.h; this.r = rng(seed); this.seed = seed;
+    this.colors = lv.colors; this.moves = lv.moves; this.goals = { ...lv.goals }; this.used = 0; this.popped = 0;
+    this.fishLeft = lv.fish || 0;
+    this.hole = []; this.mat = []; this.grid = [];
+    for (let y = 0; y < this.h; y++) {
+      this.hole.push([]); this.mat.push([]); this.grid.push([]);
+      for (let x = 0; x < this.w; x++) {
+        const ch = lv.map[y][x];
+        this.hole[y].push(ch === '#');
+        this.mat[y].push(ch === 'm' ? 1 : ch === 'M' ? 2 : 0);
+        this.grid[y].push(ch === '#' ? null : ch === 'b' ? { k: 'box', hp: 1 } : ch === 'B' ? { k: 'box', hp: 2 } : ch === 'o' ? { k: 'balloon' } : ch === 'f' ? { k: 'fish' } : this.cat());
+      }
+    }
+    this.fishLeft -= this.lv.map.join('').split('f').length - 1;
+    if (!this.anyMove()) this.shuffle();
+  }
+  cat() { return { k: 'cat', c: (Math.floor(this.r() * this.colors) + (this.lv.shift || 0)) % 5 }; }
+  ok(x, y) { return x >= 0 && y >= 0 && x < this.w && y < this.h && !this.hole[y][x]; }
+  at(x, y) { return this.ok(x, y) ? this.grid[y][x] : null; }
+  flood(x, y, same) {
+    const out = [], seen = new Set(), q = [[x, y]];
+    seen.add(y * 16 + x);
+    while (q.length) {
+      const [a, b] = q.shift(); out.push([a, b]);
+      for (const [i, j] of SIDE) { const u = a + i, v = b + j, k = v * 16 + u; if (!seen.has(k) && same(this.at(u, v))) { seen.add(k); q.push([u, v]); } }
+    }
+    return out;
+  }
+  group(x, y) {
+    const p = this.at(x, y);
+    if (!p) return [];
+    if (p.k === 'cat') return this.flood(x, y, (q) => q && q.k === 'cat' && q.c === p.c);
+    if (isSp(p)) return this.flood(x, y, isSp);
+    return [];
+  }
+  groups() {
+    const seen = new Set(), out = [];
+    for (let y = 0; y < this.h; y++) for (let x = 0; x < this.w; x++) {
+      const p = this.at(x, y);
+      if (seen.has(y * 16 + x) || !p || (p.k !== 'cat' && !isSp(p))) continue;
+      const g = this.group(x, y);
+      g.forEach(([a, b]) => seen.add(b * 16 + a));
+      if (isSp(p) || g.length > 1) out.push({ cells: g, sp: isSp(p), c: p.c });
+    }
+    return out;
+  }
+  anyMove() { return this.groups().length > 0; }
+  won() { return Object.values(this.goals).every((v) => v <= 0); }
+  lost() { return this.moves <= 0 && !this.won(); }
+  got(ev, t, x, y, key, p) { ev.push({ t, e: 'goal', x, y, key, hit: (this.goals[key] ?? 0) > 0, p }); if (this.goals[key] > 0) this.goals[key]--; }
+  // 1マスを壊す。blast は必殺の効果で、箱も布団も直接こわす
+  hit(ev, x, y, t, q) {
+    if (!this.ok(x, y)) return;
+    const p = this.grid[y][x];
+    if (p && isSp(p)) { if (!q.fired.has(p)) { q.fired.add(p); q.list.push({ p, x, y, t: t + 60 }); } return; }
+    if (this.mat[y][x] && !q.mats.has(y * 16 + x)) { q.mats.add(y * 16 + x); this.unmat(ev, x, y, t); }
+    if (!p || p.k === 'fish') return;
+    if (p.k === 'box') { if (!q.boxes.has(p)) { q.boxes.add(p); this.box(ev, x, y, t); } return; }
+    this.grid[y][x] = null;
+    ev.push({ t, e: 'pop', x, y, p });
+    if (p.k === 'cat') { this.popped++; this.got(ev, t, x, y, 'c' + p.c, p); } else this.got(ev, t, x, y, 'balloon', p);
+  }
+  box(ev, x, y, t) {
+    const p = this.grid[y][x];
+    p.hp--; ev.push({ t, e: 'box', x, y, p, hp: p.hp });
+    if (p.hp <= 0) { this.grid[y][x] = null; this.got(ev, t, x, y, 'box', p); }
+  }
+  unmat(ev, x, y, t) { this.mat[y][x]--; ev.push({ t, e: 'mat', x, y, n: this.mat[y][x] }); if (!this.mat[y][x]) this.got(ev, t, x, y, 'mat', { k: 'mat' }); }
+  fresh() { return { fired: new Set(), list: [], mats: new Set(), boxes: new Set() }; }
+  row(ev, x, y, t, q, c) {
+    ev.push({ t, e: 'run', d: 'h', x, y, c });
+    for (let i = 0; i < this.w; i++) this.hit(ev, i, y, t + Math.abs(i - x) * STEP, q);
+  }
+  col(ev, x, y, t, q, c) {
+    ev.push({ t, e: 'run', d: 'v', x, y, c });
+    for (let i = 0; i < this.h; i++) this.hit(ev, x, i, t + Math.abs(i - y) * STEP, q);
+  }
+  boom(ev, x, y, t, q, R) {
+    ev.push({ t, e: 'boom', x, y, R });
+    for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) if (Math.abs(i) + Math.abs(j) < R * 2) this.hit(ev, x + i, y + j, t + Math.hypot(i, j) * 28, q);
+  }
+  ring(ev, x, y, t, q, c, into) {
+    // 鈴：同じ毛色の猫をぜんぶ呼ぶ
+    const cells = [];
+    for (let j = 0; j < this.h; j++) for (let i = 0; i < this.w; i++) { const p = this.at(i, j); if (p && p.k === 'cat' && p.c === c) cells.push([i, j]); }
+    ev.push({ t, e: 'ring', x, y, c, cells });
+    cells.forEach(([i, j], n) => {
+      const at = t + 260 + n * 34;
+      if (into) {
+        const old = this.grid[j][i], p = into === 'dash' ? { k: 'dash', d: this.r() < 0.5 ? 'h' : 'v', c } : { k: 'yarn', c };
+        this.popped++; this.got(ev, at, i, j, 'c' + c, old);
+        this.grid[j][i] = p; q.fired.add(p); ev.push({ t: at, e: 'turn', x: i, y: j, p, old });
+        q.list.push({ p, x: i, y: j, t: t + 420 + cells.length * 34 + n * 60 });
+      } else this.hit(ev, i, j, at, q);
+    });
+  }
+  fire(ev, q) {
+    while (q.list.length) {
+      q.list.sort((a, b) => a.t - b.t);
+      const { p, x, y, t } = q.list.shift();
+      if (this.grid[y][x] === p) this.grid[y][x] = null;
+      ev.push({ t, e: 'use', x, y, p });
+      if (this.mat[y][x] && !q.mats.has(y * 16 + x)) { q.mats.add(y * 16 + x); this.unmat(ev, x, y, t); }
+      if (p.k === 'dash') (p.d === 'h' ? this.row(ev, x, y, t, q, p.c) : this.col(ev, x, y, t, q, p.c));
+      else if (p.k === 'yarn') this.boom(ev, x, y, t, q, 2);
+      else this.ring(ev, x, y, t, q, p.c);
+    }
+  }
+  // 押した所を消す。できごとの一覧を返す。何も起きなければ null
+  tap(x, y) {
+    const p = this.at(x, y);
+    if (!p || this.moves <= 0) return null;
+    const g = this.group(x, y), ev = [], q = this.fresh();
+    if (p.k === 'cat') {
+      if (g.length < 2) return null;
+      const gift = giftFor(g.length), near = new Set();
+      for (const [a, b] of g) {
+        const o = this.grid[b][a];
+        this.grid[b][a] = null;
+        const t = gift ? 0 : (Math.abs(a - x) + Math.abs(b - y)) * 22;
+        ev.push({ t, e: 'pop', x: a, y: b, p: o, to: gift ? [x, y] : null });
+        this.popped++; this.got(ev, t, a, b, 'c' + o.c, o);
+        if (this.mat[b][a]) this.unmat(ev, a, b, t);
+        for (const [i, j] of SIDE) { const n = this.at(a + i, b + j); if (n && (n.k === 'box' || n.k === 'balloon')) near.add((b + j) * 16 + a + i); }
+      }
+      for (const k of near) { const a = k % 16, b = k >> 4; if (this.grid[b][a].k === 'box') this.box(ev, a, b, 50); else { const o = this.grid[b][a]; this.grid[b][a] = null; ev.push({ t: 50, e: 'pop', x: a, y: b, p: o }); this.got(ev, 50, a, b, 'balloon', o); } }
+      if (gift) {
+        const s = gift === 'dash' ? { k: 'dash', d: this.r() < 0.5 ? 'h' : 'v', c: p.c } : { k: gift, c: p.c };
+        this.grid[y][x] = s; ev.push({ t: 170, e: 'make', x, y, p: s });
+      }
+    } else if (isSp(p)) {
+      if (g.length > 1) {
+        const all = g.map(([a, b]) => this.grid[b][a]), n = (k) => all.filter((o) => o.k === k).length;
+        for (const [a, b] of g) { const o = this.grid[b][a]; q.fired.add(o); this.grid[b][a] = null; ev.push({ t: 0, e: 'merge', x: a, y: b, p: o, to: [x, y] }); if (this.mat[b][a]) { q.mats.add(b * 16 + a); this.unmat(ev, a, b, 0); } }
+        const T = 260, bell = all.find((o) => o.k === 'bell');
+        ev.push({ t: T, e: 'combo', x, y });
+        if (n('bell') > 1) { ev.push({ t: T, e: 'nova', x, y }); for (let j = 0; j < this.h; j++) for (let i = 0; i < this.w; i++) this.hit(ev, i, j, T + 80 + Math.hypot(i - x, j - y) * 60, q); }
+        else if (bell) this.ring(ev, x, y, T, q, bell.c, n('yarn') ? 'yarn' : 'dash');
+        else if (n('yarn') > 1) this.boom(ev, x, y, T, q, 4);
+        else if (n('yarn')) for (let i = -1; i <= 1; i++) { if (this.ok(x, y + i)) this.row(ev, x, y + i, T, q, p.c); if (this.ok(x + i, y)) this.col(ev, x + i, y, T, q, p.c); }
+        else { this.row(ev, x, y, T, q, all[0].c); this.col(ev, x, y, T, q, all[1].c); }
+      } else { q.fired.add(p); q.list.push({ p, x, y, t: 0 }); }
+      this.fire(ev, q);
+    } else return null;
+    this.moves--; this.used++;
+    return ev.sort((a, b) => a.t - b.t);
+  }
+  // 道具。手数は減らない
+  tool(kind, x, y) {
+    const ev = [], q = this.fresh();
+    if (kind === 'mix') { this.shuffle(); return ev; }
+    if (!this.ok(x, y)) return null;
+    if (kind === 'punch') { const p = this.at(x, y); if (!p || p.k === 'fish') return null; this.hit(ev, x, y, 160, q); }
+    else this.row(ev, x, y, 0, q, 0);
+    this.fire(ev, q);
+    return ev.sort((a, b) => a.t - b.t);
+  }
+  // 残った手数を必殺に変えて打ち上げる
+  finale() {
+    const ev = [], q = this.fresh(), cats = [];
+    for (let y = 0; y < this.h; y++) for (let x = 0; x < this.w; x++) { const p = this.at(x, y); if (isSp(p)) { q.fired.add(p); q.list.push({ p, x, y, t: 300 + q.list.length * 90 }); } else if (p && p.k === 'cat') cats.push([x, y]); }
+    const n = Math.min(this.moves, 12);
+    for (let i = 0; i < n && cats.length; i++) {
+      const [x, y] = cats.splice(Math.floor(this.r() * cats.length), 1)[0], old = this.grid[y][x], p = { k: 'dash', d: this.r() < 0.5 ? 'h' : 'v', c: old.c };
+      this.grid[y][x] = p; q.fired.add(p); ev.push({ t: i * 70, e: 'turn', x, y, p, old });
+      q.list.push({ p, x, y, t: 500 + n * 70 + i * 110 });
+    }
+    this.fire(ev, q);
+    return ev.sort((a, b) => a.t - b.t);
+  }
+  // 落下と補充。{fall:[{p,x,from,to}], ev}。魚が底に着くと、もう一度落ちる
+  settle() {
+    const fall = [], ev = [];
+    for (let x = 0; x < this.w; x++) {
+      let to = this.h - 1;
+      for (let y = this.h - 1; y >= 0; y--) {
+        if (this.hole[y][x]) continue;
+        const p = this.grid[y][x];
+        if (p && !falls(p)) { to = y - 1; continue; }
+        if (!p) continue;
+        while (to > y && (this.hole[to][x] || this.grid[to][x])) to--;
+        if (to > y) { this.grid[to][x] = p; this.grid[y][x] = null; fall.push({ p, x, from: y, to }); }
+      }
+      let top = 0;
+      const gaps = [];
+      for (let y = 0; y < this.h; y++) { if (this.hole[y][x]) continue; if (this.grid[y][x]) break; gaps.push(y); }
+      while (top < this.h && this.hole[top][x]) top++;
+      gaps.reverse().forEach((y, i) => {
+        let p = this.cat();
+        if (this.fishLeft > 0 && this.fishOn() < 2 && this.r() < 0.12) { p = { k: 'fish' }; this.fishLeft--; }
+        this.grid[y][x] = p; fall.push({ p, x, from: top - 1 - i, to: y, born: true });
+      });
+    }
+    for (let x = 0; x < this.w; x++) {
+      let y = this.h - 1;
+      while (y >= 0 && this.hole[y][x]) y--;
+      const p = y >= 0 && this.grid[y][x];
+      if (p && p.k === 'fish') { this.grid[y][x] = null; ev.push({ t: 0, e: 'catch', x, y, p }); this.got(ev, 0, x, y, 'fish', p); }
+    }
+    return { fall, ev };
+  }
+  fishOn() { let n = 0; for (const r of this.grid) for (const p of r) if (p && p.k === 'fish') n++; return n; }
+  shuffle() {
+    const at = [];
+    for (let y = 0; y < this.h; y++) for (let x = 0; x < this.w; x++) if (this.at(x, y)?.k === 'cat') at.push([x, y]);
+    for (let n = 0; n < 60; n++) {
+      const v = at.map(([x, y]) => this.grid[y][x]);
+      for (let i = v.length - 1; i > 0; i--) { const j = Math.floor(this.r() * (i + 1)); [v[i], v[j]] = [v[j], v[i]]; }
+      at.forEach(([x, y], i) => (this.grid[y][x] = v[i]));
+      if (this.anyMove()) return true;
+    }
+    // どう混ぜてもそろわないときは、となり合う2匹を同じ毛色にする
+    for (const [x, y] of at) for (const [i, j] of SIDE) if (this.at(x + i, y + j)?.k === 'cat') { this.grid[y + j][x + i].c = this.grid[y][x].c; return true; }
+    return false;
+  }
+  save() { return { seed: this.seed, a: this.r.state(), grid: this.grid, mat: this.mat, goals: this.goals, moves: this.moves, used: this.used, fishLeft: this.fishLeft, popped: this.popped }; }
+  static load(lv, s) {
+    const g = new Game(lv, s.seed);
+    Object.assign(g, { r: rng(s.a), grid: s.grid, mat: s.mat, goals: s.goals, moves: s.moves, used: s.used, fishLeft: s.fishLeft, popped: s.popped });
+    return g;
+  }
+}
