@@ -81,7 +81,8 @@ const login = (after = close) => {
 };
 const stampIcon = () => { const c = document.createElement('canvas'); c.width = c.height = 96; const q = c.getContext('2d'); q.translate(48, 50); q.rotate(-0.25); drawPaw(q, 0, 0, 74, '#ff6f86'); return c; };
 // 起動した時と、日付が変わって戻ってきた時に出す
-const greet = () => { if (TEST || S.gift === today() || !veil.hidden || !$('play').hidden || !$('room').hidden) return; if (!$('home').hidden || !$('town').hidden) login(() => { close(); home(); }); };
+let later = ''; // ×で閉じた日は、もう自動では出さない（お題をタップすれば受け取れる）
+const greet = () => { if (TEST || later === today() || (!$('town').hidden && $('tbar').hidden) || S.gift === today() || !veil.hidden || !$('play').hidden || !$('room').hidden) return; if (!$('home').hidden || !$('town').hidden) login(() => { later = today(); close(); if ($('town').hidden) home(); else townHud(); }); };
 const daily = () => {
   roll(); const got = S.gift === today();
   open(`<h2>おくりもの</h2><div class="q"><span ${mark({ k: 'coin' })}></span><div>ログインボーナス<br><small>${got ? 'また明日にゃ！' : '今日の分があります'}</small></div><button id="g" ${got ? '' : 'class="hot"'}>${got ? '見る' : 'もらう'}</button></div><h3>今日のお題</h3>` + QUEST.map((q) => { const v = Math.min(q.need, S.quest[q.k]), t = S.quest.took.includes(q.k); return `<div class="q"><span ${mark({ k: q.tool })}></span><div>${q.name}<br><small>ごほうび：${TOOLS[q.tool][0]} 1個</small><div class="meter"><i style="width:${(v / q.need) * 100}%"></i></div></div><button data-q="${q.k}" ${t || v < q.need ? 'disabled' : ''}>${t ? '受取済' : v < q.need ? `${v}/${q.need}` : 'もらう'}</button></div>`; }).join('') + '<p>お題は毎日0時に入れかわります。</p>', () => { close(); home(); });
