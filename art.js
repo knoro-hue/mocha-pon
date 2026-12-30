@@ -1,3 +1,4 @@
+import { WEAR } from './wear.js';
 // 絵。すべてここで線と面から描く（画像ファイルなし）
 export const INK = '#5f463b';
 export const COLOR = [
@@ -21,6 +22,11 @@ const COAT = { // base 地の色 / patch 毛色 / dark 濃いぶち / shade 毛�
   blue: { base: '#c3d1de', patch: '#a9bccd', dark: '#8299b0', shade: '#dbe5ee', tail: '#9db2c7', solid: 1 },
   kuro: { base: '#756b7e', patch: '#5f566a', dark: '#4b4356', shade: '#867c8f', tail: '#5f566a', solid: 1 },
   shiro: { base: '#fffdf9', patch: '#f8ecdc', dark: '#f0dcc4', shade: '#f0e4d6', tail: '#fbf2e6' },
+  kiji: { base: '#fff6e6', patch: '#a89172', dark: '#6b5745', shade: '#ead9c0', tail: '#8d765c' },
+  siam: { base: '#fff8ea', patch: '#f3e2c8', dark: '#8a6a58', shade: '#eadac4', tail: '#7a5c4d', ear: '#8a6a58' },
+  sabi: { base: '#7a6256', patch: '#d2935e', dark: '#453731', shade: '#8f766a', tail: '#5c4840', solid: 1 },
+  momo: { base: '#fff3f5', patch: '#ffc2cf', dark: '#f59bb0', shade: '#ffdfe6', tail: '#ffb3c3' },
+  mint: { base: '#f3fcf7', patch: '#b2e2cd', dark: '#83c8ac', shade: '#d9f1e6', tail: '#a0d9c0' },
 };
 const rnd = (n) => { let a = n * 48271 + 11; return () => (a = (a * 48271) % 2147483647) / 2147483647; };
 // なめらかな輪郭の上の点と、外向きの向き
@@ -31,6 +37,7 @@ const furFill = (g, T) => { g.beginPath(); T.forEach(([a, b, c], i) => { if (!i)
 // 筆の線。房ごとに太さと長さが変わり、ところどころ切れる
 const furLine = (g, T, w, col = BRUSH) => { g.strokeStyle = col; g.lineCap = g.lineJoin = 'round'; for (const [a, b, c, r] of T) { g.lineWidth = w * (0.75 + r * 0.6); g.beginPath(); g.moveTo(...a); g.quadraticCurveTo((a[0] + b[0]) / 2 + (b[0] - c[0]) * 0.12, (a[1] + b[1]) / 2 + (b[1] - c[1]) * 0.12, ...b); if (r > 0.22) g.lineTo(b[0] + (c[0] - b[0]) * (0.45 + r * 0.55), b[1] + (c[1] - b[1]) * (0.45 + r * 0.55)); g.stroke(); } };
 const BODY = [[-0.7, 0.02], [-1.08, -0.12], [-1.25, -0.5], [-1.22, -0.95], [-1.1, -1.38], [-0.82, -1.7], [-0.4, -1.86], [0.03, -1.9], [0.46, -1.85], [0.86, -1.68], [1.12, -1.36], [1.24, -0.95], [1.27, -0.5], [1.1, -0.12], [0.7, 0.02], [0, 0.03]];
+const HULL = curve(BODY, 60), hull = (g) => { g.beginPath(); HULL.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](p[0] * 1.045, p[1] > -0.02 ? 0.03 : p[1] * 1.03)); g.closePath(); };
 const U = 190, OX = 1.75, OY = 2.35, layer = new Map();
 const cached = (key, fn) => { let c = layer.get(key); if (!c) { c = document.createElement('canvas'); c.width = 3.5 * U; c.height = 2.7 * U; const g = c.getContext('2d'); g.scale(U, U); g.translate(OX, OY); fn(g); layer.set(key, c); } return c; };
 const paste = (g, c) => g.drawImage(c, -OX, -OY, 3.5, 2.7);
@@ -54,7 +61,7 @@ const bodyArt = (coat) => cached('b' + coat, (g) => {
 const tailArt = (coat) => cached('t' + coat, (g) => { const C = COAT[coat], T = tufts(curve([[0.8, 0], [0.86, -0.38], [1.12, -0.66], [1.4, -0.66], [1.55, -0.42], [1.5, -0.14], [1.25, 0.0]], 13), 0.09, 31); furFill(g, T); g.fillStyle = C.tail; g.fill(); g.save(); g.clip(); g.strokeStyle = C.dark; g.lineWidth = 0.09; g.globalAlpha = 0.7; g.lineCap = 'round'; for (const x of [1.14, 1.34]) { g.beginPath(); g.moveTo(x, -0.62); g.quadraticCurveTo(x + 0.1, -0.35, x + 0.04, -0.1); g.stroke(); } g.restore(); furLine(g, T, 0.066); });
 const earArt = (coat) => cached('e' + coat, (g) => { // 原点=付け根。右耳
   const C = COAT[coat], P = () => { g.beginPath(); g.moveTo(-0.36, 0.1); g.quadraticCurveTo(-0.12, -0.32, 0.14, -0.47); g.quadraticCurveTo(0.25, -0.53, 0.29, -0.4); g.quadraticCurveTo(0.37, -0.1, 0.33, 0.3); };
-  P(); g.closePath(); g.fillStyle = C.patch; g.fill(); g.save(); g.clip(); g.fillStyle = C.dark; g.globalAlpha = 0.45; g.beginPath(); g.ellipse(0.2, -0.46, 0.22, 0.2, 0, 0, 7); g.fill(); g.restore();
+  P(); g.closePath(); g.fillStyle = C.ear || C.patch; g.fill(); g.save(); g.clip(); g.fillStyle = C.dark; g.globalAlpha = 0.45; g.beginPath(); g.ellipse(0.2, -0.46, 0.22, 0.2, 0, 0, 7); g.fill(); g.restore();
   g.fillStyle = '#ffc9cc'; g.beginPath(); g.moveTo(-0.1, 0.02); g.quadraticCurveTo(0.03, -0.22, 0.17, -0.31); g.quadraticCurveTo(0.24, -0.1, 0.2, 0.16); g.closePath(); g.fill();
   g.strokeStyle = BRUSH; g.lineCap = g.lineJoin = 'round'; g.lineWidth = 0.08; P(); g.stroke(); g.lineWidth = 0.045; for (const [x, y, X, Y] of [[-0.12, 0.08, 0.01, -0.05], [-0.02, 0.13, 0.1, 0.02], [0.1, 0.18, 0.17, 0.08]]) { g.beginPath(); g.moveTo(x, y); g.lineTo(X, Y); g.stroke(); }
 });
@@ -86,9 +93,10 @@ const paw = (g, k, up, C) => {
 // 全身。底の中央が原点。高さは約2.2、横は約2.9
 export const drawCat = (g, coat, o = {}) => {
   const C = COAT[coat], sq = o.squash || 0, t = o.ear || 0; g.save(); g.scale(1 + sq * 0.7, 1 - sq); g.rotate((o.tilt || 0) * 0.8);
+  const W = o.wear || {}; WEAR[W.body]?.back?.(g);
   g.save(); g.translate(0.95, 0); g.rotate((o.tail || 0) * 0.1); g.translate(-0.95, 0); paste(g, tailArt(coat)); g.restore();
   for (const k of [-1, 1]) { g.save(); g.scale(k, 1); g.translate(0.75 + (o.lx || 0) * k * 0.03, -1.6 + (o.nod || 0)); g.rotate(0.16 + t * (k > 0 ? 0.8 : 1)); g.scale(1.22, 1.22); paste(g, earArt(coat)); g.restore(); }
-  paste(g, bodyArt(coat)); g.save(); g.translate(0, (o.nod || 0) * 1.5); face(g, coat, o); g.restore(); paw(g, -1, Math.max(0, o.armL || 0), C); paw(g, 1, Math.max(0, o.armR || 0), C); g.restore();
+  paste(g, bodyArt(coat)); g.lineCap = g.lineJoin = 'round'; WEAR[W.body]?.draw(g, 0, hull); g.save(); g.translate(0, (o.nod || 0) * 1.5); face(g, coat, o); g.lineCap = g.lineJoin = 'round'; WEAR[W.face]?.draw(g, (o.lx || 0) * 0.1); g.restore(); paw(g, -1, Math.max(0, o.armL || 0), C); paw(g, 1, Math.max(0, o.armR || 0), C); if (W.head) { g.save(); g.lineCap = g.lineJoin = 'round'; g.translate((o.lx || 0) * 0.04, (o.nod || 0) * 1.2); WEAR[W.head]?.draw(g); g.restore(); } g.restore();
 };
 
 // ---- ばねで動く、生きた猫 ----
@@ -116,7 +124,7 @@ export class Pet {
   }
   draw(g, x, y, size, lean = 0, flip = 1) {
     const s = this.s, m = this.mood; g.save(); g.translate(x, y); g.rotate(lean); g.scale(size * flip, size); g.translate(0, -Math.max(0, s.hop));
-    drawCat(g, this.coat, { ...s, open: Math.max(0.05, s.open), sad: m === 'sad' || m === 'worry', tail: Math.sin(this.t * (m === 'cheer' ? 7 : 1.9)), eye: m === 'cheer' ? 'joy' : m === 'sleep' ? 'sleep' : m === 'wow' || m === 'point' ? 'wink' : m === 'worry' ? 'star' : 'dot' });
+    drawCat(g, this.coat, { ...s, wear: this.wear, open: Math.max(0.05, s.open), sad: m === 'sad' || m === 'worry', tail: Math.sin(this.t * (m === 'cheer' ? 7 : 1.9)), eye: m === 'cheer' ? 'joy' : m === 'sleep' ? 'sleep' : m === 'wow' || m === 'point' ? 'wink' : m === 'worry' ? 'star' : 'dot' });
     g.lineCap = 'round'; const n = this.t - (this.from || 0);
     if (m === 'cheer' || m === 'wow' || m === 'point') { const u = 0.85 + 0.15 * Math.sin(n * 12); for (const [a, l] of [[-2.5, 0.3], [-2.2, 0.36], [-1.92, 0.24]]) line(g, '#e9b73c', 0.1, () => { g.moveTo(Math.cos(a) * 1.75, -0.75 + Math.sin(a) * 1.55); g.lineTo(Math.cos(a) * (1.75 + l * u), -0.75 + Math.sin(a) * (1.55 + l * u)); }); }
     if (m === 'sleep') { g.fillStyle = BRUSH; for (let i = 0; i < 2; i++) { const u = (this.t * 0.4 + i * 0.5) % 1; g.globalAlpha = Math.sin(u * Math.PI); g.font = `${0.3 + u * 0.2}px "Mochiy Pop One",sans-serif`; g.fillText('z', -1.0 - u * 0.5, -1.8 - u * 0.5); } }
@@ -203,7 +211,7 @@ export const sprite = (p) => {
   return c;
 };
 export const icon = (p) => { const c = document.createElement('canvas'); c.width = c.height = 132; draw(c.getContext('2d'), p, 66, p.k === 'mat' ? 34 : 68, p.k === 'mat' ? 126 : 126); return c; };
-export const portrait = (coat, mood, w = 480, h = 330) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const p = new Pet(coat, 1); p.set(mood); for (let i = 0; i < 70; i++) p.step(1 / 60); p.s.open = 1; p.draw(c.getContext('2d'), w * 0.49, h * 0.95, h / 2.85); return c; };
+export const portrait = (coat, mood, wear, w = 480, h = 400) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const p = new Pet(coat, 1); p.wear = wear; p.set(mood); for (let i = 0; i < 70; i++) p.step(1 / 60); p.s.open = 1; p.draw(c.getContext('2d'), w * 0.49, h * 0.95, h / 3.15); return c; };
 // 背景：やわらかい空と丘
 export const sky = () => {
   const cloud = (x, y, k, o) => `<g fill="#fff" opacity="${o}" transform="translate(${x} ${y}) scale(${k})"><ellipse rx="86" ry="27"/><circle cx="-30" cy="-18" r="29"/><circle cx="14" cy="-28" r="38"/><circle cx="52" cy="-11" r="25"/></g>`;

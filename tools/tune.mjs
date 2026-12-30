@@ -33,14 +33,14 @@ export function play(lv, seed, cap = 90) {
   }
   return g.won() ? g.used : cap;
 }
-const RUNS = 60, out = [];
+const RUNS = 50, out = [];
 for (let n = 1; n <= COUNT; n++) {
   let base = level(n), line;
-  for (let c = n <= 3 ? base.colors : 5 - (n < 10); c >= Math.min(3 + (n > 5), base.colors); c--) {
+  for (let c = n <= 3 ? base.colors : 4 + (n > 24); c >= 3; c--) {
     const lv = level(n, c), a = Array.from({ length: RUNS }, (_, i) => play(lv, n * 1000 + i)).sort((p, q) => p - q), at = (f) => a[Math.min(RUNS - 1, Math.floor(RUNS * f))];
     const m = Math.max(12, n <= 5 ? at(0.95) + 4 : lv.hard ? at(0.6) + 1 : n <= 20 ? at(0.9) + 3 : at(0.8) + 2);
     line = [m, c, `med ${at(0.5)} max ${a[RUNS - 1]} win ${Math.round((a.filter((v) => v <= m && v < 90).length / RUNS) * 100)}%`, JSON.stringify(lv.goals)];
-    if (m <= 42) break;
+    if (m <= 38) break;
   }
   out.push(line.slice(0, 2)); console.log(n, ...line);
 }

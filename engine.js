@@ -12,12 +12,14 @@ export const rng = (seed) => {
   f.state = () => a;
   return f;
 };
+export const MIN = 3; // 何個つながれば消えるか
 export const NEED = { dash: 5, yarn: 7, bell: 9 };
 export const giftFor = (n) => (n >= NEED.bell ? 'bell' : n >= NEED.yarn ? 'yarn' : n >= NEED.dash ? 'dash' : null);
 const isSp = (p) => !!p && (p.k === 'dash' || p.k === 'yarn' || p.k === 'bell');
 const falls = (p) => !!p && p.k !== 'box';
 const SIDE = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-const STEP = 42; // 猫が1マス走る時間（ms）
+// 演出の時間（ms）。STEP=ロケットが1マス進む時間、CHARGE=発動までのため
+const STEP = 78, CHARGE = { dash: 420, yarn: 680, bell: 520 };
 
 export class Game {
   // lv: {w,h,colors,map:[文字列],goals:{種類:数},moves,fish}
@@ -64,7 +66,7 @@ export class Game {
       if (seen.has(y * 16 + x) || !p || (p.k !== 'cat' && !isSp(p))) continue;
       const g = this.group(x, y);
       g.forEach(([a, b]) => seen.add(b * 16 + a));
-      if (isSp(p) || g.length > 1) out.push({ cells: g, sp: isSp(p), c: p.c });
+      if (isSp(p) || g.length >= MIN) out.push({ cells: g, sp: isSp(p), c: p.c });
     }
     return out;
   }
@@ -76,7 +78,7 @@ export class Game {
   hit(ev, x, y, t, q) {
     if (!this.ok(x, y)) return;
     const p = this.grid[y][x];
-    if (p && isSp(p)) { if (!q.fired.has(p)) { q.fired.add(p); q.list.push({ p, x, y, t: t + 60 }); } return; }
+    if (p && isSp(p)) { if (!q.fired.has(p)) { q.fired.add(p); q.list.push({ p, x, y, t: t + 90 * q.quick }); } return; }
     if (this.mat[y][x] && !q.mats.has(y * 16 + x)) { q.mats.add(y * 16 + x); this.unmat(ev, x, y, t); }
     if (!p || p.k === 'fish') return;
     if (p.k === 'box') { if (!q.boxes.has(p)) { q.boxes.add(p); this.box(ev, x, y, t); } return; }
@@ -90,18 +92,18 @@ export class Game {
     if (p.hp <= 0) { this.grid[y][x] = null; this.got(ev, t, x, y, 'box', p); }
   }
   unmat(ev, x, y, t) { this.mat[y][x]--; ev.push({ t, e: 'mat', x, y, n: this.mat[y][x] }); if (!this.mat[y][x]) this.got(ev, t, x, y, 'mat', { k: 'mat' }); }
-  fresh() { return { fired: new Set(), list: [], mats: new Set(), boxes: new Set() }; }
+  fresh(quick = 1) { return { quick, n: 0, fired: new Set(), list: [], mats: new Set(), boxes: new Set() }; }
   row(ev, x, y, t, q, c) {
-    ev.push({ t, e: 'run', d: 'h', x, y, c });
-    for (let i = 0; i < this.w; i++) this.hit(ev, i, y, t + Math.abs(i - x) * STEP, q);
+    const s = STEP * q.quick; ev.push({ t, e: 'run', d: 'h', x, y, c, s });
+    for (let i = 0; i < this.w; i++) this.hit(ev, i, y, t + Math.abs(i - x) * s, q);
   }
   col(ev, x, y, t, q, c) {
-    ev.push({ t, e: 'run', d: 'v', x, y, c });
-    for (let i = 0; i < this.h; i++) this.hit(ev, x, i, t + Math.abs(i - y) * STEP, q);
+    const s = STEP * q.quick; ev.push({ t, e: 'run', d: 'v', x, y, c, s });
+    for (let i = 0; i < this.h; i++) this.hit(ev, x, i, t + Math.abs(i - y) * s, q);
   }
   boom(ev, x, y, t, q, R) {
     ev.push({ t, e: 'boom', x, y, R });
-    for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) if (Math.abs(i) + Math.abs(j) < R * 2) this.hit(ev, x + i, y + j, t + Math.hypot(i, j) * 28, q);
+    for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) if (Math.abs(i) + Math.abs(j) < R * 2) this.hit(ev, x + i, y + j, t + 40 + Math.hypot(i, j) * 62 * q.quick, q);
   }
   ring(ev, x, y, t, q, c, into) {
     // 鈴：同じ毛色の猫をぜんぶ呼ぶ
@@ -109,19 +111,20 @@ export class Game {
     for (let j = 0; j < this.h; j++) for (let i = 0; i < this.w; i++) { const p = this.at(i, j); if (p && p.k === 'cat' && p.c === c) cells.push([i, j]); }
     ev.push({ t, e: 'ring', x, y, c, cells });
     cells.forEach(([i, j], n) => {
-      const at = t + 260 + n * 34;
+      const at = t + 420 + n * 58;
       if (into) {
         const old = this.grid[j][i], p = into === 'dash' ? { k: 'dash', d: this.r() < 0.5 ? 'h' : 'v', c } : { k: 'yarn', c };
         this.popped++; this.got(ev, at, i, j, 'c' + c, old);
         this.grid[j][i] = p; q.fired.add(p); ev.push({ t: at, e: 'turn', x: i, y: j, p, old });
-        q.list.push({ p, x: i, y: j, t: t + 420 + cells.length * 34 + n * 60 });
+        q.list.push({ p, x: i, y: j, t: t + 620 + cells.length * 58 + n * 90 });
       } else this.hit(ev, i, j, at, q);
     });
   }
   fire(ev, q) {
     while (q.list.length) {
       q.list.sort((a, b) => a.t - b.t);
-      const { p, x, y, t } = q.list.shift();
+      const { p, x, y, t: t0 } = q.list.shift(), len = CHARGE[p.k] * q.quick * (q.n++ ? 0.5 : 1), t = t0 + len; // ため。連鎖の2発目からは短く
+      ev.push({ t: t0, e: 'charge', x, y, p, len });
       if (this.grid[y][x] === p) this.grid[y][x] = null;
       ev.push({ t, e: 'use', x, y, p });
       if (this.mat[y][x] && !q.mats.has(y * 16 + x)) { q.mats.add(y * 16 + x); this.unmat(ev, x, y, t); }
@@ -136,7 +139,7 @@ export class Game {
     if (!p || this.moves <= 0) return null;
     const g = this.group(x, y), ev = [], q = this.fresh();
     if (p.k === 'cat') {
-      if (g.length < 2) return null;
+      if (g.length < MIN) return null;
       const gift = giftFor(g.length), near = new Set();
       for (const [a, b] of g) {
         const o = this.grid[b][a];
@@ -156,9 +159,9 @@ export class Game {
       if (g.length > 1) {
         const all = g.map(([a, b]) => this.grid[b][a]), n = (k) => all.filter((o) => o.k === k).length;
         for (const [a, b] of g) { const o = this.grid[b][a]; q.fired.add(o); this.grid[b][a] = null; ev.push({ t: 0, e: 'merge', x: a, y: b, p: o, to: [x, y] }); if (this.mat[b][a]) { q.mats.add(b * 16 + a); this.unmat(ev, a, b, 0); } }
-        const T = 260, bell = all.find((o) => o.k === 'bell');
+        const T = 620, bell = all.find((o) => o.k === 'bell');
         ev.push({ t: T, e: 'combo', x, y });
-        if (n('bell') > 1) { ev.push({ t: T, e: 'nova', x, y }); for (let j = 0; j < this.h; j++) for (let i = 0; i < this.w; i++) this.hit(ev, i, j, T + 80 + Math.hypot(i - x, j - y) * 60, q); }
+        if (n('bell') > 1) { ev.push({ t: T, e: 'nova', x, y }); for (let j = 0; j < this.h; j++) for (let i = 0; i < this.w; i++) this.hit(ev, i, j, T + 120 + Math.hypot(i - x, j - y) * 95, q); }
         else if (bell) this.ring(ev, x, y, T, q, bell.c, n('yarn') ? 'yarn' : 'dash');
         else if (n('yarn') > 1) this.boom(ev, x, y, T, q, 4);
         else if (n('yarn')) for (let i = -1; i <= 1; i++) { if (this.ok(x, y + i)) this.row(ev, x, y + i, T, q, p.c); if (this.ok(x + i, y)) this.col(ev, x + i, y, T, q, p.c); }
@@ -181,13 +184,13 @@ export class Game {
   }
   // 残った手数を必殺に変えて打ち上げる
   finale() {
-    const ev = [], q = this.fresh(), cats = [];
+    const ev = [], q = this.fresh(0.55), cats = [];
     for (let y = 0; y < this.h; y++) for (let x = 0; x < this.w; x++) { const p = this.at(x, y); if (isSp(p)) { q.fired.add(p); q.list.push({ p, x, y, t: 300 + q.list.length * 90 }); } else if (p && p.k === 'cat') cats.push([x, y]); }
     const n = Math.min(this.moves, 12);
     for (let i = 0; i < n && cats.length; i++) {
       const [x, y] = cats.splice(Math.floor(this.r() * cats.length), 1)[0], old = this.grid[y][x], p = { k: 'dash', d: this.r() < 0.5 ? 'h' : 'v', c: old.c };
-      this.grid[y][x] = p; q.fired.add(p); ev.push({ t: i * 70, e: 'turn', x, y, p, old });
-      q.list.push({ p, x, y, t: 500 + n * 70 + i * 110 });
+      this.grid[y][x] = p; q.fired.add(p); ev.push({ t: i * 90, e: 'turn', x, y, p, old });
+      q.list.push({ p, x, y, t: 500 + n * 90 + i * 170 });
     }
     this.fire(ev, q);
     return ev.sort((a, b) => a.t - b.t);
@@ -233,8 +236,9 @@ export class Game {
       at.forEach(([x, y], i) => (this.grid[y][x] = v[i]));
       if (this.anyMove()) return true;
     }
-    // どう混ぜてもそろわないときは、となり合う2匹を同じ毛色にする
-    for (const [x, y] of at) for (const [i, j] of SIDE) if (this.at(x + i, y + j)?.k === 'cat') { this.grid[y + j][x + i].c = this.grid[y][x].c; return true; }
+    // どう混ぜてもそろわないときは、つながった3つを同じ色にする。3つ続く所もなければロケットを1つ置く
+    for (const [x, y] of at) { const g = this.flood(x, y, (q) => q && q.k === 'cat'); if (g.length >= MIN) { for (const [a, b] of g.slice(0, MIN)) this.grid[b][a].c = this.grid[y][x].c; return true; } }
+    if (at.length) { const [x, y] = at[0]; this.grid[y][x] = { k: 'dash', d: 'h', c: this.grid[y][x].c }; return true; }
     return false;
   }
   save() { return { seed: this.seed, a: this.r.state(), grid: this.grid, mat: this.mat, goals: this.goals, moves: this.moves, used: this.used, fishLeft: this.fishLeft, popped: this.popped }; }
