@@ -255,9 +255,10 @@ const DRAW = {
     g.fillStyle = '#4b5368'; g.strokeStyle = INK; g.lineWidth = 0.045; for (const k of [-1, 1]) { g.beginPath(); g.moveTo(k * 0.31 - 0.03, -0.1); g.lineTo(k * 0.29 - 0.03, -0.37); g.lineTo(k * 0.08 - 0.03, -0.25); g.fill(); g.stroke(); }
     oval(g, -0.03, 0.08, 0.37, 0.35, '#4b5368'); g.beginPath(); g.ellipse(-0.03, 0.08, 0.37, 0.35, 0, 0, 7); g.stroke(); oval(g, -0.19, -0.08, 0.08, 0.05, 'rgba(255,255,255,.65)', -0.6); drawPaw(g, -0.03, 0.09, 0.32, c.bg);
   },
-  bell(g) {
-    g.save(); g.beginPath(); g.arc(0, 0, 0.42, 0, 7); g.clip(); RAINBOW.forEach((c, i) => { g.fillStyle = c; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, 0.6, (i * Math.PI) / 3 - 0.4, ((i + 1) * Math.PI) / 3 - 0.38); g.fill(); }); g.restore();
-    oval(g, 0, 0, 0.27, 0.27, 'rgba(255,255,255,.55)'); g.fillStyle = '#fff'; star(g, 0, 0, 0.25); g.strokeStyle = INK; g.lineWidth = 0.045; g.beginPath(); g.arc(0, 0, 0.42, 0, 7); g.stroke(); oval(g, -0.2, -0.24, 0.09, 0.055, 'rgba(255,255,255,.9)', -0.7);
+  bell(g, p) { // ふちの色＝1つだけで使ったときに消える色
+    const rim = COLOR[p.c]; g.save(); g.beginPath(); g.arc(0, 0, 0.42, 0, 7); g.clip(); RAINBOW.forEach((c, i) => { g.fillStyle = c; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, 0.6, (i * Math.PI) / 3 - 0.4, ((i + 1) * Math.PI) / 3 - 0.38); g.fill(); }); g.restore();
+    oval(g, 0, 0, 0.24, 0.24, 'rgba(255,255,255,.55)'); g.fillStyle = '#fff'; star(g, 0, 0, 0.22); if (rim) for (const [w, c] of [[0.2, INK], [0.125, rim.bg]]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.arc(0, 0, 0.375, 0, 7); g.stroke(); }
+    g.strokeStyle = INK; g.lineWidth = 0.045; g.beginPath(); g.arc(0, 0, 0.455, 0, 7); g.stroke(); oval(g, -0.19, -0.22, 0.08, 0.05, 'rgba(255,255,255,.9)', -0.7);
   },
   box(g, p) {
     g.strokeStyle = INK; g.lineWidth = 0.04; g.lineJoin = 'round'; g.fillStyle = '#e8b980'; rr(g, -0.44, -0.4, 0.88, 0.82, 0.09); g.fill(); g.fillStyle = '#f5d3a2'; rr(g, -0.44, -0.4, 0.88, 0.25, 0.09); g.fill(); g.fillStyle = '#fff0cf'; g.fillRect(-0.09, -0.38, 0.18, 0.34);
@@ -284,7 +285,7 @@ export const draw = (g, p, x, y, s) => { g.save(); g.translate(x, y); g.scale(s,
 let cache = new Map(), size = 0;
 export const resize = (px) => { if (px !== size) { size = px; cache = new Map(); } };
 export const sprite = (p) => {
-  const k = p.k + (p.k === 'bell' ? '' : p.c ?? '') + (p.d ?? '') + (p.hp ?? p.n ?? '') + (p.h ?? '') + (p.f ?? '');
+  const k = p.k + (p.c ?? '') + (p.d ?? '') + (p.hp ?? p.n ?? '') + (p.h ?? '') + (p.f ?? '');
   let c = cache.get(k);
   if (!c) { c = document.createElement('canvas'); c.width = c.height = Math.ceil(size * 1.24); draw(c.getContext('2d'), p, c.width / 2, c.height / 2, size); cache.set(k, c); }
   return c;

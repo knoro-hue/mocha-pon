@@ -166,7 +166,7 @@ export class Game {
         const T = JOIN, bell = all.find((o) => o.k === 'bell');
         ev.push({ t: T, e: 'combo', x, y });
         if (n('bell') > 1) { ev.push({ t: T, e: 'nova', x, y }); for (let j = 0; j < this.h; j++) for (let i = 0; i < this.w; i++) this.hit(ev, i, j, T + 120 + Math.hypot(i - x, j - y) ** RUSH * 420, q); }
-        else if (bell) this.ring(ev, x, y, T, q, bell.c, n('yarn') ? 'yarn' : 'dash');
+        else if (bell) { const into = n('yarn') ? 'yarn' : 'dash', mates = all.filter((o) => o.k === into), mate = mates.includes(p) ? p : mates[0]; this.ring(ev, x, y, T, q, mate.c, into); } // 色は、合体した爆弾・ロケットに合わせる（押した方、なければいちばん近い方）
         else if (n('yarn') > 1) this.boom(ev, x, y, T, q, 4);
         else if (n('yarn')) for (let i = -1; i <= 1; i++) { if (this.ok(x, y + i)) this.row(ev, x, y + i, T, q, p.c); if (this.ok(x + i, y)) this.col(ev, x + i, y, T, q, p.c); }
         else { this.row(ev, x, y, T, q, all[0].c); this.col(ev, x, y, T, q, all[1].c); }

@@ -11,7 +11,7 @@ import { Room, PALS, WALL, FLOOR, GOODS, thumb } from './room.js';
 const $ = (id) => document.getElementById(id), calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const TOOLS = { punch: ['パンチ', '1マスこわす', 120], lane: ['ロケット', '横1列を消す', 180], mix: ['ふみふみ', '肉球でふんで並びをまぜる', 100] };
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
-const EMPTY = () => ({ stars: {}, coins: 200, tools: { punch: 2, lane: 2, mix: 2 }, sound: 2, gift: '', day: '', quest: {}, run: null,
+const EMPTY = () => ({ stars: {}, coins: 200, tools: { punch: 2, lane: 2, mix: 2 }, sound: 2, gift: '', login: 0, day: '', quest: {}, run: null,
   own: [], wear: {}, pals: ['tora'], team: ['tora'], walls: ['cream'], floors: ['wood'], goods: ['window', 'ball'], town: null, box: {}, room: { wall: 'cream', floor: 'wood', items: { window: [0.24, 0.42], ball: [0.66, 0.92] } } });
 let S = EMPTY(), TEST = false, onCloud = false;
 const INF = 9999999, money = () => (TEST ? '∞' : S.coins);
@@ -19,12 +19,12 @@ const INF = 9999999, money = () => (TEST ? '∞' : S.coins);
 const fill = (s) => { const e = EMPTY(); return s ? { ...e, ...s, tools: { ...e.tools, ...s.tools }, room: { ...e.room, ...s.room }, run: s.run?.g ? s.run : null } : e; };
 const store = () => { S.at = Date.now(); if (TEST) S.coins = INF; const ok = write(TEST ? TESTKEY : KEY, S); if (!TEST) push(S); return ok; };
 const QUEST = [
-  { k: 'cat', name: 'ブロックを200個消す', need: 200, tool: 'punch' },
-  { k: 'sp', name: '必殺を12回つかう', need: 12, tool: 'lane' },
-  { k: 'win', name: 'ステージを3回クリア', need: 3, tool: 'mix' },
+  { k: 'cat', name: 'ブロックを200個消す', short: 'ブロック', need: 200, tool: 'punch' },
+  { k: 'sp', name: '必殺を12回つかう', short: '必殺', need: 12, tool: 'lane' },
+  { k: 'win', name: 'ステージを3回クリア', short: 'クリア', need: 3, tool: 'mix' },
 ];
 const roll = () => { if (S.day !== today()) { S.day = today(); S.quest = { cat: 0, sp: 0, win: 0, took: [] }; } };
-const count = (k, n = 1) => { roll(); S.quest[k] += n; };
+const count = (k, n = 1) => { roll(); const q = QUEST.find((e) => e.k === k), was = S.quest[k]; S.quest[k] += n; if (was < q.need && S.quest[k] >= q.need) toast(`お題クリア！「${q.name}」`); };
 const next = () => { for (let n = 1; n <= COUNT; n++) if (!S.stars[n]) return n; return COUNT; };
 
 // ---- 小窓 ----
@@ -67,17 +67,40 @@ $('stages').onclick = () => {
   card.querySelectorAll('[data-n]').forEach((b) => (b.onclick = () => brief(+b.dataset.n)));
   card.querySelector('.now')?.scrollIntoView({ block: 'center' });
 };
+// ログインボーナス。7日で1周。休んでも、続きの日から押せる
+const BONUS = [{ coin: 100 }, { coin: 120 }, { coin: 100, tool: 'punch' }, { coin: 150 }, { coin: 100, tool: 'lane' }, { coin: 200 }, { coin: 500, tool: 'all' }];
+const claimable = (q) => S.quest[q.k] >= q.need && !S.quest.took.includes(q.k);
+const login = (after = close) => {
+  roll(); const got = S.gift === today(), n = (S.login || 0) % 7, at = got ? (n + 6) % 7 : n, prize = (b) => `<b ${mark({ k: 'coin' })}>${b.coin}</b>${b.tool ? `<b ${mark({ k: b.tool === 'all' ? 'mix' : b.tool })}>${b.tool === 'all' ? '道具3種' : TOOLS[b.tool][0]}</b>` : ''}`;
+  open(`<h2>ログインボーナス</h2><p>${got ? '今日の分は受け取りました。また明日にゃ！' : `<b>${at + 1}日目</b>のごほうびがあるにゃ！`}</p><div class="cal">` + BONUS.map((b, i) => { const done = i < at || (got && i === at); return `<div class="day${done ? ' done' : ''}${i === at ? ' now' : ''}${i === 6 ? ' wide7' : ''}"><small>${i === at ? '今日' : `${i + 1}日目`}</small>${prize(b)}${done ? '<i class="stamp"></i>' : ''}</div>`; }).join('') + `</div><button class="big pop" id="g">${got ? 'とじる' : '受け取る'}</button><p class="fine">毎日0時に次のごほうびになります。休んでも続きから進みます。</p>`, after);
+  card.querySelectorAll('.stamp').forEach((e) => e.append(stampIcon()));
+  $('g').onclick = got ? after : () => {
+    if (S.gift === today()) return after(); const b = BONUS[at]; S.gift = today(); S.login = (S.login || 0) + 1; S.coins += b.coin; for (const k of b.tool === 'all' ? Object.keys(TOOLS) : b.tool ? [b.tool] : []) S.tools[k]++; store(); for (const c of ['coins', 'coins2', 'coins3']) $(c).textContent = money();
+    const d = card.querySelector('.now'), s = document.createElement('i'); s.className = 'stamp hit'; s.append(stampIcon()); d.classList.add('done'); d.append(s); play.ring(); setTimeout(() => play.buy(), 180); $('g').disabled = true; $('g').textContent = `コイン +${b.coin}${b.tool ? '・道具もゲット！' : ''}`; const me = $('g'); setTimeout(() => { if ($('g') === me) after(); }, 1500);
+  };
+};
+const stampIcon = () => { const c = document.createElement('canvas'); c.width = c.height = 96; const q = c.getContext('2d'); q.translate(48, 50); q.rotate(-0.25); drawPaw(q, 0, 0, 74, '#ff6f86'); return c; };
+// 起動した時と、日付が変わって戻ってきた時に出す
+const greet = () => { if (TEST || S.gift === today() || !veil.hidden || !$('play').hidden || !$('room').hidden) return; if (!$('home').hidden || !$('town').hidden) login(() => { close(); home(); }); };
 const daily = () => {
   roll(); const got = S.gift === today();
-  open(`<h2>おくりもの</h2><div class="q"><span ${mark({ k: 'coin' })}></span><div>毎日のコイン 100枚</div><button id="g" ${got ? 'disabled' : ''}>${got ? '受取済' : 'もらう'}</button></div>` + QUEST.map((q) => { const v = Math.min(q.need, S.quest[q.k]), t = S.quest.took.includes(q.k); return `<div class="q"><span ${mark({ k: q.tool })}></span><div>${q.name}<div class="meter"><i style="width:${(v / q.need) * 100}%"></i></div></div><button data-q="${q.k}" ${t || v < q.need ? 'disabled' : ''}>${t ? '受取済' : v < q.need ? `${v}/${q.need}` : 'もらう'}</button></div>`; }).join('') + '<p>お題は毎日0時に入れかわります。</p>', () => { close(); home(); });
-  $('g').onclick = () => { S.gift = today(); S.coins += 100; play.ring(); store(); daily(); };
-  card.querySelectorAll('[data-q]').forEach((b) => (b.onclick = () => { const q = QUEST.find((e) => e.k === b.dataset.q); S.quest.took.push(q.k); S.tools[q.tool]++; play.ring(); store(); daily(); }));
+  open(`<h2>おくりもの</h2><div class="q"><span ${mark({ k: 'coin' })}></span><div>ログインボーナス<br><small>${got ? 'また明日にゃ！' : '今日の分があります'}</small></div><button id="g" ${got ? '' : 'class="hot"'}>${got ? '見る' : 'もらう'}</button></div><h3>今日のお題</h3>` + QUEST.map((q) => { const v = Math.min(q.need, S.quest[q.k]), t = S.quest.took.includes(q.k); return `<div class="q"><span ${mark({ k: q.tool })}></span><div>${q.name}<br><small>ごほうび：${TOOLS[q.tool][0]} 1個</small><div class="meter"><i style="width:${(v / q.need) * 100}%"></i></div></div><button data-q="${q.k}" ${t || v < q.need ? 'disabled' : ''}>${t ? '受取済' : v < q.need ? `${v}/${q.need}` : 'もらう'}</button></div>`; }).join('') + '<p>お題は毎日0時に入れかわります。</p>', () => { close(); home(); });
+  $('g').onclick = () => login(daily);
+  card.querySelectorAll('[data-q]').forEach((b) => (b.onclick = () => { const q = QUEST.find((e) => e.k === b.dataset.q); if (!claimable(q)) return; S.quest.took.push(q.k); S.tools[q.tool]++; play.ring(); store(); daily(); }));
 };
-$('daily').onclick = daily;
+// 町の左上のお題
+let questSig = '';
+const questBoard = () => {
+  const box = $('quest'), hide = TEST || $('tbar').hidden; if (box.hidden !== hide) box.hidden = hide; if (hide) return;
+  const sig = S.day + JSON.stringify(S.quest); if (sig === questSig) return; questSig = sig; roll(); const left = QUEST.filter((q) => !S.quest.took.includes(q.k)), ready = left.some(claimable);
+  box.classList.toggle('ready', ready); box.innerHTML = `<b>${ready ? 'ごほうびを受け取る' : left.length ? '今日のお題' : '今日のお題 ぜんぶ達成！'}</b>` + left.map((q) => { const v = Math.min(q.need, S.quest[q.k]), ok = claimable(q); return `<span class="${ok ? 'ok' : ''}"><em ${mark({ k: q.tool })}></em><span>${q.short}<i><u style="width:${(v / q.need) * 100}%"></u></i></span><strong>${ok ? 'OK' : `${v}/${q.need}`}</strong></span>`; }).join(''); box.querySelectorAll('[data-i]').forEach((e) => e.append(icon(JSON.parse(e.dataset.i))));
+};
+let toastT = 0; const toast = (t) => { const e = $('toast'); e.textContent = t; e.hidden = false; e.style.animation = 'none'; void e.offsetWidth; e.style.animation = ''; clearTimeout(toastT); toastT = setTimeout(() => (e.hidden = true), 2800); };
+$('daily').onclick = daily; $('quest').onclick = () => { play.tap(); daily(); };
 $('about').onclick = () => open(`<h2>遊び方</h2><div class="how"><p>同じ色が3個以上つながった所をタップ。目標を集めたらクリアです。</p><ul>
-<li ${mark({ k: 'dash', d: 'h', c: 0 })}><span><b>ロケット</b>：5個以上で登場。1列を消して飛ぶ</span></li><li ${mark({ k: 'yarn', c: 2 })}><span><b>爆弾</b>：7個以上。まわりをまとめて消す</span></li><li ${mark({ k: 'bell', c: 3 })}><span><b>にじ玉</b>：9個以上。同じ色をぜんぶ消す</span></li></ul><p>ブロックの絵がロケットなどに変わったら、押すとそれができる合図です。</p><p>必殺どうしがとなり合うと、合体してもっと派手になります。</p>
+<li ${mark({ k: 'dash', d: 'h', c: 0 })}><span><b>ロケット</b>：5個以上で登場。1列を消して飛ぶ</span></li><li ${mark({ k: 'yarn', c: 2 })}><span><b>爆弾</b>：7個以上。まわりをまとめて消す</span></li><li ${mark({ k: 'bell', c: 3 })}><span><b>にじ玉</b>：9個以上。ふちの色のブロックをぜんぶ消す。爆弾やロケットと合体すると、その色のブロックが全部、爆弾やロケットに変わる</span></li></ul><p>ブロックの絵がロケットなどに変わったら、押すとそれができる合図です。</p><p>必殺どうしがとなり合うと、合体してもっと派手になります。</p>
 <ul><li ${mark({ k: 'box', hp: 1 })}><span>となりで消すとこわれる。リボンつきは2回</span></li><li ${mark({ k: 'mat', n: 1 })}><span>その場所のブロックを消すとはがれる。桃色は2枚</span></li><li ${mark({ k: 'fish' })}><span>いちばん下まで落とす</span></li></ul>
-<h3>セーブ</h3><p>メニューの「セーブ・引き継ぎ」で、別のブラウザや端末へ続きを移せます。</p><h3>まちづくり</h3><p>最初の画面が町です。パズルで稼いだコインで、お店や家、木や道を置けます。右上の矢印で町を回せます。置くほど「にぎわい」が増えて、まちレベルが上がり、作れる物が増えます。お店は1日1回、売上をくれます。まちレベルと部屋の友達が多いほど、パズルのコインも増えます。</p><p>「おへや」では服・友達・家具を買えます。友達は、町におうちを建てると呼べる数が増えます。</p><h3>出典</h3><p>猫「もちゃ」の元の姿：<a href="https://knoro-hue.github.io/shukkin-musou/" target="_blank" rel="noopener">出勤無双</a>。3D表示：three.js（MIT License）。BGM：omfgdude「Chill lofi inspired」（ループ編集 qubodup）、MintoDog「Joyfully」（CC0）。</p></div>`, close);
+<h3>セーブ</h3><p>メニューの「セーブ・引き継ぎ」で、別のブラウザや端末へ続きを移せます。</p><h3>まちづくり</h3><p>最初の画面が町です。パズルで稼いだコインで、お店や家、木や道を置けます。右上の矢印で町を回せます。置くほど「にぎわい」が増えて、まちレベルが上がり、作れる物が増えます。お店は1日1回、売上をくれます。まちレベルと部屋の友達が多いほど、パズルのコインも増えます。</p><p>「おへや」では服・友達・家具を買えます。友達は、町におうちを建てると呼べる数が増えます。</p><h3>出典</h3><p>猫「もちゃ」の元の姿：<a href="https://knoro-hue.github.io/shukkin-musou/" target="_blank" rel="noopener">出勤無双</a>。3D表示：three.js（MIT License）。BGM：omfgdude「Chill lofi inspired」（ループ編集 qubodup）、MintoDog「Joyfully」（CC0）。</p><p>もちゃの声：VOICEVOX:ずんだもん</p></div>`, close);
 const brief = (n) => {
   const lv = level(n), go = () => { close(); start(n); };
   open(`<h2>ステージ ${n}</h2>${lv.hard ? '<p>むずかしい</p>' : ''}${starSvg(S.stars[n] || 0)}<div class="want">${Object.entries(lv.goals).map(([k, v]) => `<span ${mark(goalPiece(k))}>${v}</span>`).join('')}</div><p>${lv.moves}手以内に集めよう</p>${S.run ? '<p>途中のステージは消えます。</p>' : ''}<button class="big pop" id="ok">スタート</button>`, close);
@@ -549,11 +572,11 @@ const goTown = async () => { roll();
       const id = `${x},${y}`; if (x < 0 || y < 0 || x >= TW.N || y >= TW.N) return; const m = S.town.map; if (k === 'erase') { if (!m[id]) return; delete m[id]; } else { const p = TW.PAINT[k].price; if (m[id] === k || town.occ.get(id)) return; if (S.coins < p) return bar(`コインがたりないよ（1マス${p}枚）。パズルでかせごう！`, ['おわる', idleTown, 'ok']), (town.brush = null); m[id] = k; S.coins -= p; } play.pop(k === 'erase' ? 0 : 2); town.floor(); townHud(); paintBar(k);
     } });
     town.fit(); setQ(); town.people(['mocha', ...S.pals], S.wear); idleTown(); $('lab').hidden = $('meter').hidden = !TEST; townHud(); store();
-    if (!S.sawTown) { S.sawTown = 1; store(); setTimeout(() => speak('mocha', 'ここがぼくたちの町にゃ！パズルで稼いで、お店を建てるにゃ', 6000), 500); }
+    if (!S.sawTown) { S.sawTown = 1; store(); const hello = () => (veil.hidden ? speak('mocha', 'ここがぼくたちの町にゃ！パズルで稼いで、お店を建てるにゃ', 6000) : setTimeout(hello, 500)); setTimeout(hello, 1300); }
   } catch (e) { console.warn(e); town = null; $('town').hidden = true; open('<h2>町をひらけませんでした</h2><p>この端末では3D表示が使えないようです。パズルとおへやは、そのまま遊べます。</p><button class="big pop" id="ok">もどる</button>'); no3d = true; $('ok').onclick = () => { close(); home(); }; }
 };
 const townFrame = (dt) => {
-  if (!town) return; gauge(); town.frame(dt); const pop = $('gains').children;
+  questBoard(); if (!town) return; gauge(); town.frame(dt); const pop = $('gains').children;
   gainsOn.forEach((b, i) => { const d = TW.BUILD[b.k], [w, l] = TW.sizeOf(b.k, b.r), [x, y] = town.screen(b.x + w / 2 - TW.N / 2, (d.h || 1.6) + 1.3, b.y + l / 2 - TW.N / 2); if (pop[i]) pop[i].style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; });
   if (talk) { const p = town.head(talk.id); if (!p || performance.now() > talk.end) { talk = null; $('says').hidden = true; } else { const s = $('says'), w = s.offsetWidth, h = s.offsetHeight; s.style.transform = `translate(${Math.max(6, Math.min(town.w - w - 6, p[0] - w / 2)).toFixed(1)}px,${Math.max(74, p[1] - h).toFixed(1)}px)`; } }
 };
@@ -622,8 +645,8 @@ addEventListener('hashchange', fromLink);
 const boot = (hot) => {
   S = fill(read(KEY) || hot?.S); navigator.storage?.persist?.().catch(() => {}); // ブラウザに、勝手に消さないよう頼む
   setSound(S.sound); speaker(); $('coinface').append(icon({ k: 'coin' })); $('coinface2').append(icon({ k: 'coin' })); $('coinface3').append(icon({ k: 'coin' }));
-  window.claude?.hot?.snapshot?.(() => ({ S: TEST ? read(KEY) : S })); requestAnimationFrame(frame); home(); fromLink();
-  cloud(() => (TEST ? fill(read(KEY)) : S), (s) => { if (TEST) return write(KEY, fill(s)); if (G) return write(KEY, S = fill(s)), home(); S = fill(s); write(KEY, S); if (town) refresh(); home(); }, () => { onCloud = true; });
+  window.claude?.hot?.snapshot?.(() => ({ S: TEST ? read(KEY) : S })); requestAnimationFrame(frame); home(); fromLink(); setTimeout(greet, 900); document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(greet, 400); });
+  cloud(() => (TEST ? fill(read(KEY)) : S), (s) => { if (TEST) return write(KEY, fill(s)); if (G) return write(KEY, S = fill(s)), home(); S = fill(s); write(KEY, S); if (town) refresh(); if (S.gift === today() && $('g')) close(); home(); setTimeout(greet, 300); }, () => { onCloud = true; });
 };
 if (window.claude?.hot?.ready) window.claude.hot.ready(boot); else boot(window.claude?.hot?.data ?? {});
 if (/^(localhost|127\.)/.test(location.hostname)) window.T = { get tilt() { return tilt; }, set tilt(v) { tilt = v; }, top: (X, Y) => proj(X, Y, thick()), cellAt, get aim() { return aim; }, geo: () => [ox, oy, cell], check, V: () => V, get G() { return G; }, get busy() { return busy; }, get over() { return over; }, S: () => S, start, act, say, V: () => V, get pet() { return pet; }, store, menu, saves, mode, lab, stress, pack, get TEST() { return TEST; }, get town() { return town; }, get TW() { return TW; }, at: (x, y) => [px(x), py(y)] };
