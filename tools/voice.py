@@ -1,39 +1,26 @@
 # もちゃの声をまとめる（ffmpeg と numpy が必要）
-# 1. python3 tools/voice.py --script せりふ.txt  … VOICEVOX の「テキスト読み込み」用の表を書き出す
-# 2. VOICEVOX で読み込み、「音声書き出し」（1つずつ）で保存する。先頭の番号 001_ 002_ … が下の表の順番になる
-# 3. python3 tools/voice.py <保存したフォルダ>  … snd/voice.mp3 と voice.js を作る。声がないせりふは吹き出しだけになる
-import json, os, re, subprocess, sys
+# 使い方: python3 tools/voice.py <音声ファイルのフォルダ>  … snd/voice.mp3 と voice.js を作る
+# 声: フリーボイス素材屋すぱらんど。「少女元気め」、dohade だけ「少年あざとい」 https://soalunashosya.jimdofree.com/ （素材だけの再配布は禁止。元のファイルはこのリポジトリに置かない）
+import json, os, subprocess, sys
 import numpy as np
-WHO = 'ずんだもん（あまあま）'
-# 種類: [(吹き出しの文字, 読み)]
-LINES = { # 声を出すのは、必殺ができた時・合体した時・クリアした時だけ。順番は tools/say.py と同じ
- 'dash': [('ロケットできたにゃー！', 'ろけっと、できたにゃー！'), ('ロケットにゃー！', 'ろけっとにゃー！')],
- 'yarn': [('ばくだんにゃー！', 'ばくだんにゃー！')],
- 'bell': [('にじ玉にゃ！すごいにゃー！', 'にじだまにゃ！すごいにゃー！')],
- 'win': [('やったにゃー！', 'やったにゃー！'), ('クリアにゃー！', 'くりあにゃー！')],
- 'three': [('星みっつにゃ！天才にゃー！', 'ほし、みっつにゃ！てんさいにゃー！')],
- 'nova': [('ぜんぶ消えるにゃー！', 'ぜんぶきえるにゃー！')],
- 'bellDash': [('虹ロケットにゃー！', 'にじろけっとにゃー！')],
- 'bellYarn': [('虹ばくだんにゃー！', 'にじばくだんにゃー！')],
- 'yarnDash': [('ばくだんロケットにゃー！', 'ばくだんろけっとにゃー！')],
- 'yarn2': [('でっかいばくだんにゃー！', 'でっかいばくだんにゃー！')],
- 'dash2': [('ダブルロケットにゃー！', 'だぶるろけっとにゃー！')],
+# 場面: [(吹き出しの文字, ファイル名)]
+LINES = {
+ 'dash': [('おっけー！', 'ok')], 'yarn': [('いくよ！', 'ikuyo')], 'bell': [('いきましょう！', 'ikimasyo')],
+ 'dash2': [('とりゃ！', 'torya')], 'yarnDash': [('えいや！', 'eiya')], 'yarn2': [('たあ！', 'ta')],
+ 'bellDash': [('ド派手にいくよ！', 'dohade')], 'bellYarn': [('ド派手にいくよ！', 'dohade')], 'nova': [('ド派手にいくよ！', 'dohade')],
+ 'win': [('やりました！', 'yarimashita')], 'three': [('やりました！', 'yarimashita')],
 }
-if len(sys.argv) > 2 and sys.argv[1] == '--script':
-    open(sys.argv[2], 'w', encoding='utf-8', newline='\r\n').write(''.join(f'{WHO},{y}\n' for r in LINES.values() for _, y in r)); sys.exit()
-SR, out, idx, t, miss, no = 32000, [], {}, 0.0, [], 0
-src = sys.argv[1] if len(sys.argv) > 1 else None
-have = {int(m[1]): os.path.join(r, f) for r, _, fs in os.walk(src) for f in fs if (m := re.match(r'(\d+)_.*\.(mp3|wav|ogg|m4a)$', f, re.I))} if src else {}
+SR, out, at, t, idx = 44100, [], {}, 0.0, {}
 for key, rows in LINES.items():
     idx[key] = []
-    for text, _ in rows:
-        no += 1; f = have.get(no)
-        if not f: miss.append(text); idx[key].append([text, None, round(0.35 + len(text) * 0.09, 2), None]); continue
-        raw = subprocess.run(['ffmpeg', '-loglevel', 'error', '-i', f, '-ac', '1', '-ar', str(SR), '-f', 's16le', '-'], capture_output=True, check=True).stdout
-        x = np.frombuffer(raw, np.int16).astype(float) / 32768; on = np.where(np.abs(x) > 0.004)[0]; x = x[max(0, on[0] - 1600): on[-1] + 2600]; r = np.sqrt((x ** 2).mean()); x = np.tanh(x / r * 0.32) * 0.9  # 頭に0.05秒の余白。音量をそろえて、はっきり聞こえるようにする
-        n = SR // 20; env = [round(float(min(1, np.sqrt((x[i:i + n] ** 2).mean()) * 4)), 2) for i in range(0, len(x), n)]
-        idx[key].append([text, round(t, 3), round(len(x) / SR, 3), env]); x = np.concatenate([x, np.zeros(int(SR * 0.2))]); out.append(x); t += len(x) / SR
+    for text, name in rows:
+        if name not in at:
+            f = next(os.path.join(sys.argv[1], n) for n in os.listdir(sys.argv[1]) if n in (f'g_{name}.mp3', f'shozyo2-{name}.mp3'))
+            x = np.frombuffer(subprocess.run(['ffmpeg', '-loglevel', 'error', '-i', f, '-ac', '1', '-ar', str(SR), '-f', 's16le', '-'], capture_output=True, check=True).stdout, np.int16) / 32768
+            on = np.where(np.abs(x) > 0.006)[0]; x = x[max(0, on[0] - 1300): on[-1] + 3000]; loud = np.sqrt((x[np.abs(x) > 0.02] ** 2).mean()); x = x * min(0.95 / np.abs(x).max(), 0.24 / loud)
+            n = SR // 20; env = [round(float(min(1, np.sqrt((x[i:i + n] ** 2).mean()) * 4)), 2) for i in range(0, len(x), n)]
+            at[name] = [round(t, 3), round(len(x) / SR, 3), env]; x = np.concatenate([x, np.zeros(int(SR * 0.25))]); out.append(x); t += len(x) / SR
+        idx[key].append([text, *at[name]])
 root = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
-if out: subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-f', 's16le', '-ar', str(SR), '-ac', '1', '-i', '-', '-b:a', '80k', os.path.join(root, 'snd/voice.mp3')], input=(np.concatenate(out) * 32000).astype(np.int16).tobytes(), check=True)
-open(os.path.join(root, 'voice.js'), 'w').write('// tools/voice.py が書き出す。種類: [[文字, 録音の始まり(秒)か null, 長さ, 口の開き(1/20秒ごと)か null]]\nexport const VOICE = ' + json.dumps(idx, ensure_ascii=False).replace(']], "', ']],\n "') + ';\n')
-print('声なし:', '、'.join(dict.fromkeys(miss)) or 'なし')
+subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-f', 's16le', '-ar', str(SR), '-ac', '1', '-i', '-', '-b:a', '112k', os.path.join(root, 'snd/voice.mp3')], input=(np.concatenate(out) * 32000).astype(np.int16).tobytes(), check=True)
+open(os.path.join(root, 'voice.js'), 'w').write('// tools/voice.py が書き出す。場面: [[文字, 録音の始まり(秒), 長さ, 口の開き(1/20秒ごと)]]\nexport const VOICE = ' + json.dumps(idx, ensure_ascii=False).replace(']], "', ']],\n "') + ';\n')

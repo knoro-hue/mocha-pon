@@ -33,4 +33,4 @@
 - 画質：自動／きれい／ふつう／かるい。自動は、カクつきが続くと1段ずつ下げる
 
 ## 声
-もちゃの声は VOICEVOX:ずんだもん（スタイル：あまあま）。`tools/say.py` で読み上げ、`tools/voice.py` で `snd/voice.mp3` と `voice.js` にまとめる。
+もちゃの声は、フリーボイス素材屋すぱらんど。/すぱるな瀟洒（https://soalunashosya.jimdofree.com/）の「少女元気め」（虹の合体だけ「少年あざとい」）。素材だけの再配布は禁止されているため、`snd/voice.mp3` をゲームの外で使ったり配ったりしないでください。`tools/voice.py` で `snd/voice.mp3` と `voice.js` にまとめる。
