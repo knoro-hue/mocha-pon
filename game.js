@@ -572,7 +572,7 @@ const goTown = async () => { roll();
     town ??= new TW.Town($('view'), S.town, { folk: chat, build: info, none: () => { if (!hold) idleTown(); }, aim: () => aimBar(), coin: (x, y) => { const r = $('town').getBoundingClientRect(); let best = null, d = 30; gainsOn.forEach((b) => { const q = TW.BUILD[b.k], [w, l] = TW.sizeOf(b.k, b.r), p = town.screen(b.x + w / 2 - TW.N / 2, (q.h || 1.6) + 1.3, b.y + l / 2 - TW.N / 2), m = Math.hypot(r.left + p[0] - x, r.top + p[1] - y); if (m < d) { d = m; best = b; } }); return best; }, paint: (k, x, y) => {
       const id = `${x},${y}`; if (x < 0 || y < 0 || x >= TW.N || y >= TW.N) return; const m = S.town.map; if (k === 'erase') { if (!m[id]) return; delete m[id]; } else { const p = TW.PAINT[k].price; if (m[id] === k || town.occ.get(id)) return; if (S.coins < p) return bar(`コインがたりないよ（1マス${p}枚）。パズルでかせごう！`, ['おわる', idleTown, 'ok']), (town.brush = null); m[id] = k; S.coins -= p; } play.pop(k === 'erase' ? 0 : 2); town.floor(); townHud(); paintBar(k);
     } });
-    town.fit(); setQ(); town.people(['mocha', ...S.pals], S.wear); idleTown(); $('lab').hidden = $('meter').hidden = !TEST; townHud(); store();
+    town.fit(); setQ(); town.people(['mocha', ...S.pals], S.wear); idleTown(); $('lab').hidden = $('meter').hidden = !TEST; townHud(); store(); setTimeout(greet, 900);
     if (!S.sawTown) { S.sawTown = 1; store(); const hello = () => (veil.hidden ? speak('mocha', 'ここがぼくたちの町にゃ！パズルで稼いで、お店を建てるにゃ', 6000) : setTimeout(hello, 500)); setTimeout(hello, 1300); }
   } catch (e) { console.warn(e); town = null; $('town').hidden = true; open('<h2>町をひらけませんでした</h2><p>この端末では3D表示が使えないようです。パズルとおへやは、そのまま遊べます。</p><button class="big pop" id="ok">もどる</button>'); no3d = true; $('ok').onclick = () => { close(); home(); }; }
 };
