@@ -3,19 +3,19 @@
 //  お客さん：左の列→右の列の順に輪へ入って回り、のりばの前で、同じ色の車に乗る。満員で出発
 import { rng } from './engine.js';
 import { SEEDS } from './jobs.js';
-export const GRID = { w: 18, h: 16, cell: 0.5 }; // 駐車場のマス
-export const LOT = { hx: GRID.w * GRID.cell / 2, hz: GRID.h * GRID.cell / 2 };
-export const MAX_SLOTS = 7, VIP = 7;                        // スロット0..6＋特別スロット(7)
-export const SIZES = { S: { len: 3, wid: 2, cap: 6 }, M: { len: 4, wid: 2, cap: 8 }, L: { len: 5, wid: 2, cap: 12 } };
+export const GRID = { w: 28, h: 28, cell: 0.44 }; // 駐車場のマス。画面では TURN だけ右へ傾けて見せる
+export const LOT = { hx: GRID.w * GRID.cell / 2, hz: GRID.h * GRID.cell / 2, X: 5.05, Z: 4.75 }; // X,Z は車を置く範囲
+export const TURN = 0.42;
+export const spin = (x, z) => [x * Math.cos(TURN) - z * Math.sin(TURN), x * Math.sin(TURN) + z * Math.cos(TURN)], unspin = (x, z) => [x * Math.cos(TURN) + z * Math.sin(TURN), -x * Math.sin(TURN) + z * Math.cos(TURN)];
+export const MAX_SLOTS = 7, VIP = 7; // スロット0..6＋特別スロット(7)
+export const SIZES = { S: { len: 3, wid: 2, cap: 10 }, M: { len: 4, wid: 2, cap: 16 }, L: { len: 5, wid: 2, cap: 24 } };
 export const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]];      // 右・下(手前)・左・上(奥)
-export const NCOLORS = 6;
-
-export const LOOP = { cx: 0, cz: -10.35, hx: 2.75, r: 1.5, lanes: 2, laneW: 0.52, sp: 0.5, speed: 6.2 };
+export const NCOLORS = 9;
+export const LOOP = { cx: 0, cz: -11.9, hx: 1.75, r: 1.4, lanes: 4, laneW: 0.37, sp: 0.42, speed: 7.6 };
 LOOP.P = 4 * LOOP.hx + 2 * Math.PI * LOOP.r;
 LOOP.N = Math.floor(LOOP.P / LOOP.sp);
 LOOP.gateU = 3 * LOOP.hx + Math.PI * LOOP.r;
-LOOP.entryL = LOOP.hx - 2.3;
-LOOP.entryR = LOOP.hx + 2.3;
+LOOP.entry = [4 * LOOP.hx + 1.55 * Math.PI * LOOP.r, 2 * LOOP.hx + 0.45 * Math.PI * LOOP.r]; // 左の列・右の列が入る所
 export function loopPoint(u) {
   const { cx, cz, hx, r, P } = LOOP;
   u = ((u % P) + P) % P;
@@ -83,9 +83,8 @@ export class Game {
       return { id: i, gx: v.gx, gz: v.gz, dir: v.dir, size: v.size, color: v.color, cap: v.cap || S.cap, len: S.len * GRID.cell - 0.08, wid: S.wid * GRID.cell - 0.08, ...worldOf(v), hidden: !!v.hidden, state: 'board', left: false, slot: -1, count: 0, incoming: 0 };
     });
     this.occ = buildOcc(this.vehicles);
-    this.queue = stage.passengers.slice();
-    this.split = Math.ceil(this.queue.length / 2);  // 前半＝左上の列、後半＝右上の列
-    this.feed = 0;
+    this.side = stage.passengers.map((q) => q.slice()); // [左の列, 右の列]
+    this.fed = [0, 0]; this.total = this.side[0].length + this.side[1].length;
     this.qi = 0;                                    // 乗車が決まった人数
     this.slots = Array(8).fill(-1);
     this.open = stage.slots;
@@ -94,16 +93,12 @@ export class Game {
     const K = LOOP.lanes, N = LOOP.N;
     this.ring = new Int8Array(K * N).fill(-1);
     this.offset = 0;
-    const entryCell = (Math.round(LOOP.entryL / LOOP.sp) % N + N) % N;
-    const fill = Math.min(this.split, this.hold);
-    for (let i = 0; i < fill; i++) {
-      const k = ((entryCell - 1 - Math.floor(i / K)) % N + N) % N;
-      this.ring[(i % K) * N + k] = this.queue[this.feed++];
-    }
+    // はじめから輪をいっぱいにしておく。左の列は外の2列、右の列は内の2列
+    const g0 = Math.floor(LOOP.gateU / LOOP.sp) - 1;
+    for (let i = 0; i < this.hold; i++) { const s = (i >> 1) % 2, lane = s * 2 + (i % 2), k = (((g0 - (i >> 2)) % N) + N) % N; if (this.left(s)) this.ring[lane * N + k] = this.side[s][this.fed[s]++]; }
   }
-  get total() { return this.queue.length; }
-  get remaining() { return this.queue.length - this.qi; }
-  get feeding() { return this.feed < this.split ? 'L' : this.feed < this.queue.length ? 'R' : null; }
+  left(s) { return this.side[s].length - this.fed[s]; } // まだ列にいる人数
+  get remaining() { return this.total - this.qi; }
 
   // ---- 駐車場 ----
   canExit(id) { const v = this.vehicles[id]; return v.state === 'board' && scanPath(v, this.occ, id).clear; }
@@ -157,17 +152,15 @@ export class Game {
     this.offset = (this.offset + step) % N;
     const crossed = (k, g) => ((((g - (k + o0)) % N) + N) % N) < step;
     const g = LOOP.gateU / LOOP.sp;
-    const side = this.feeding, e = (side === 'R' ? LOOP.entryR : LOOP.entryL) / LOOP.sp;
     for (let k = 0; k < N; k++) {
       if (crossed(k, g)) for (let lane = 0; lane < K; lane++) {
         const c = this.ring[lane * N + k]; if (c < 0) continue;
         const v = this.seatFor(c);
         if (v) { v.incoming++; this.qi++; this.ring[lane * N + k] = -1; ev.push({ type: 'board', id: v.id, color: c, lane, u: LOOP.gateU }); }
       }
-      if (side && here < this.hold && crossed(k, e)) for (let lane = 0; lane < K; lane++) {
-        if (this.ring[lane * N + k] >= 0 || this.feeding !== side || here >= this.hold) continue;
-        here++;
-        this.ring[lane * N + k] = this.queue[this.feed++]; ev.push({ type: 'feed', side });
+      for (let s = 0; s < 2; s++) if (this.left(s) && crossed(k, LOOP.entry[s] / LOOP.sp)) for (let lane = 0; lane < K; lane++) {
+        if (here >= this.hold || !this.left(s) || this.ring[lane * N + k] >= 0 || ((lane >> 1) !== s && this.left(1 - s))) continue;
+        here++; this.ring[lane * N + k] = this.side[s][this.fed[s]++]; ev.push({ type: 'feed', side: s });
       }
     }
     return ev;
@@ -195,29 +188,24 @@ export class Game {
   // 失敗＝スロットが満杯で、ループの猫も、これから合流できる猫も、どの待機中の車にも乗れない
   //（＝これ以上どんな操作をしても進めない状態）
   status() {
-    if (this.qi >= this.queue.length && this.vehicles.every(v => v.state === 'gone')) return 'clear';
+    if (this.qi >= this.total && this.vehicles.every(v => v.state === 'gone')) return 'clear';
     if (this.busy() || this.freeSlot() >= 0) return 'playing';
     const want = new Set();
     for (let s = 0; s < 8; s++) { const id = this.slots[s]; if (id >= 0) { const v = this.vehicles[id]; if (v.count + v.incoming < v.cap) want.add(v.color); } }
     for (const c of this.ring) if (c >= 0 && want.has(c)) return 'playing';
     const space = this.hold - this.ringCount();
-    for (let i = this.feed; i < Math.min(this.queue.length, this.feed + space); i++) if (want.has(this.queue[i])) return 'playing';
+    for (const s of [0, 1]) for (let i = 0; i < Math.min(this.left(s), space); i++) if (want.has(this.side[s][this.fed[s] + i])) return 'playing';
     return 'over';
   }
-  progress() { return this.queue.length ? this.qi / this.queue.length : 0; }
+  progress() { return this.total ? this.qi / this.total : 0; }
 }
 
 // ---------- 駐車場の形 ----------
 export const SHAPES = [
-  (u, v) => true,
-  (u, v) => u * u + v * v < 1.05,
-  (u, v) => { const X = u * 1.15, Y = -v * 1.2 + 0.25; const a = X * X + Y * Y - 1; return a * a * a - X * X * Y * Y * Y <= 0; },
-  (u, v) => Math.abs(u) + Math.abs(v) < 1.25,
-  (u, v) => !(Math.abs(u) < 0.23 && Math.abs(v) < 0.26),
-  (u, v) => Math.abs(u) > 0.12 || Math.abs(v) < 0.3,
-  (u, v) => Math.abs(u) < 0.62 || Math.abs(v) < 0.62,
+  () => true, (u, v) => u ** 4 + v ** 4 < 1.05, (u, v) => u * u + v * v < 1.12, (u, v) => Math.abs(u) + Math.abs(v) < 1.45,
+  (u, v) => u * u + v * v > 0.055, (u, v) => Math.abs(u) > 0.1 || Math.abs(v) < 0.4, (u, v) => Math.abs(v) > 0.09 || Math.abs(u) < 0.45, (u, v) => v > -0.55 || Math.abs(Math.abs(u) - 0.62) < 0.36,
 ];
-function inShape(shape, x, z) { return SHAPES[shape](((x + 0.5) / GRID.w) * 2 - 1, ((z + 0.5) / GRID.h) * 2 - 1); }
+function inShape(shape, x, z) { const [a, b] = spin((x + 0.5) * GRID.cell - LOT.hx, (z + 0.5) * GRID.cell - LOT.hz), u = a / LOT.X, v = b / LOT.Z; return Math.abs(u) <= 1 && Math.abs(v) <= 1 && SHAPES[shape](u, v); }
 
 // ---------- 出庫順（取り除くほど有利になるので貪欲法で完全に判定できる） ----------
 export function exitOrder(vs, rnd) {
@@ -235,13 +223,12 @@ export function exitOrder(vs, rnd) {
 
 // ---------- 乗客の並び：クリアできる出庫順から作る ----------
 export function buildPassengers(vs, order, window, rnd) {
-  const q = [], active = [];
+  const q = [[], []], active = [];
   let k = 0;
   while (k < order.length || active.length) {
-    while (active.length < window && k < order.length) { const v = vs[order[k++]]; active.push({ v, left: v.cap || SIZES[v.size].cap }); }
-    const a = active[Math.floor(rnd() * active.length)];
-    const n = Math.min(a.left, 4 + Math.floor(rnd() * 7));
-    for (let j = 0; j < n; j++) q.push(a.v.color);
+    while (active.length < window && k < order.length) { const v = vs[order[k++]]; active.push({ v, left: SIZES[v.size].cap }); }
+    const a = active[Math.floor(rnd() * active.length)], n = a.left <= 12 ? a.left : 8, s = q[0].length <= q[1].length ? 0 : 1; // 同じ色がまとまって来る。左右の列に分ける
+    for (let j = 0; j < n; j++) q[s].push(a.v.color);
     a.left -= n;
     if (!a.left) active.splice(active.indexOf(a), 1);
   }
@@ -252,41 +239,32 @@ export function buildPassengers(vs, order, window, rnd) {
 // 10面で1組。0=息抜き 1=ふつう 2=いそがしい 3=大いそがし
 export const jobRank = (n) => (n < 6 ? 0 : [1, 1, 1, 2, 0, 1, 1, 2, 1, 3][(n - 1) % 10]);
 export function params(n) {
-  const k = jobRank(n), t = Math.min(1, n / 80);
-  return { rank: k, count: n < 6 ? 5 + n * 2 : Math.round(17 + t * 12 + k * 2), colors: n < 3 ? 2 : n < 6 ? 3 : Math.min(NCOLORS, 4 + (n > 15) + (k > 1 && n > 25)), slots: n < 8 ? 5 : k > 1 ? 3 + (n % 2) : 4, hold: [60, 40, 32, 26][k] - Math.round(t * 6) + (n < 12 ? 8 : 0), window: k === 0 ? 1 : k === 3 ? 3 : 2, pL: n < 4 ? 0 : 0.18, pM: 0.36, shape: n < 4 ? 0 : n % SHAPES.length, hidden: n < 12 ? 0 : k === 0 ? 0.1 : 0.12 + k * 0.08 };
+  const k = jobRank(n), t = Math.min(1, n / 60);
+  return { rank: k, count: n < 6 ? 25 + n : Math.round(31 + t * 13 + k * 2), colors: n < 12 ? 7 : n < 30 ? 8 : 9, slots: n < 8 ? 5 : k > 1 ? 4 - (k === 3 && n > 40 ? 1 : 0) : n % 3 ? 5 : 4, hold: [140, 124, 104, 74][k], window: [2, 3, 3, 4][k], pL: n < 3 ? 0.1 : 0.2, pM: 0.36, shape: n < 4 ? n - 1 : n % SHAPES.length, hidden: n < 8 ? 0 : 0.08 + k * 0.06 };
 }
 
 // ---------- 生成 ----------
 export function place(n, seed) {
-  const rnd = rng(n * 7919 + 101 + seed * 104729), P = params(n), vs = [];
-  let occ = new Int16Array(GRID.w * GRID.h).fill(-1);
-  const tryAdd = (strict) => {
-    const r = rnd(), size = r < P.pL ? 'L' : r < P.pL + P.pM ? 'M' : 'S';
-    let gx, gz, dir;
-    if (vs.length && rnd() < 0.8) { // となりに並べて密集させる
-      const o = vs[Math.floor(rnd() * vs.length)], fo = footprint(o);
-      dir = rnd() < 0.65 ? o.dir : Math.floor(rnd() * 4);
-      const f = footprint({ size, dir });
-      const side = Math.floor(rnd() * 4);
-      if (side === 0) { gx = o.gx + fo.w; gz = o.gz + Math.floor(rnd() * 3) - 1; }
-      else if (side === 1) { gx = o.gx - f.w; gz = o.gz + Math.floor(rnd() * 3) - 1; }
-      else if (side === 2) { gz = o.gz + fo.h; gx = o.gx + Math.floor(rnd() * 3) - 1; }
-      else { gz = o.gz - f.h; gx = o.gx + Math.floor(rnd() * 3) - 1; }
-    } else { dir = Math.floor(rnd() * 4); gx = Math.floor(GRID.w * (0.5 + (rnd() + rnd() - 1) * 0.5)) - 1; gz = Math.floor(GRID.h * (0.5 + (rnd() + rnd() - 1) * 0.5)) - 1; }
-    const v = { gx, gz, dir, size };
-    for (const [x, z] of cellsOf(v)) if (!inLot(x, z) || occ[z * GRID.w + x] >= 0 || !inShape(P.shape, x, z)) return;
-    if (strict) { if (!scanPath(v, occ, -2).clear) return; vs.push(v); }
-    else { vs.push(v); if (!exitOrder(vs, null)) { vs.pop(); return; } }
-    for (const [x, z] of cellsOf(v)) occ[z * GRID.w + x] = vs.length - 1;
-  };
-  for (let t = 0; t < 3000 && vs.length < P.count; t++) tryAdd(true);
-  for (let t = 0; t < 1500 && vs.length < P.count; t++) tryAdd(false);
-  // 色・特殊車両
-  const palette = [...Array(NCOLORS).keys()].sort(() => rnd() - 0.5).slice(0, P.colors);
-  vs.forEach((v, i) => { v.color = palette[i < palette.length ? i : Math.floor(rnd() * palette.length)]; });
-  const o0 = buildOcc(vs); vs.forEach((v, i) => { if (rnd() < P.hidden && !scanPath(v, o0, i).clear) v.hidden = true; }); // ？の車は、道があくまで色が分からない
+  const rnd = rng(n * 7919 + 101 + seed * 104729), P = params(n), vs = [], occ = new Int16Array(GRID.w * GRID.h).fill(-1);
+  // 中央から外へ、「今なら出られる」車をすき間なく足していく。だから必ず逆の順で全部出られる
+  for (let t = 0; t < 700 && vs.length < P.count; t++) {
+    let best = null, near = 1e9; // 候補をいくつか試し、いちばん中央に近い所へ。すき間なく詰まる
+    for (let c = 0; c < 26; c++) {
+      const q = rnd(), size = q < P.pL ? 'L' : q < P.pL + P.pM ? 'M' : 'S'; let gx, gz, dir;
+      if (vs.length) {
+        const o = vs[Math.floor(rnd() * vs.length)], fo = footprint(o); dir = rnd() < 0.5 ? o.dir : Math.floor(rnd() * 4); const f = footprint({ size, dir }), side = Math.floor(rnd() * 4), a = Math.floor(rnd() * 3) - 1;
+        if (side === 0) { gx = o.gx + fo.w; gz = o.gz + a; } else if (side === 1) { gx = o.gx - f.w; gz = o.gz + a; } else if (side === 2) { gz = o.gz + fo.h; gx = o.gx + a; } else { gz = o.gz - f.h; gx = o.gx + a; }
+      } else { dir = Math.floor(rnd() * 4); gx = (GRID.w >> 1) - 5 + Math.floor(rnd() * 8); gz = (GRID.h >> 1) - 5 + Math.floor(rnd() * 8); }
+      const v = { gx, gz, dir, size }, cs = cellsOf(v); if (cs.some(([x, z]) => !inLot(x, z) || occ[z * GRID.w + x] >= 0 || !inShape(P.shape, x, z)) || !scanPath(v, occ, -2).clear) continue;
+      const w = worldOf(v), d = Math.hypot(w.x, w.z) + rnd() * 0.8; if (d < near) [near, best] = [d, v];
+    }
+    if (!best) continue; vs.push(best); for (const [x, z] of cellsOf(best)) occ[z * GRID.w + x] = vs.length - 1;
+  }
+  const hue = [...Array(NCOLORS).keys()]; for (let i = hue.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [hue[i], hue[j]] = [hue[j], hue[i]]; }
+  vs.forEach((v, i) => { v.color = hue[i < P.colors ? i : Math.floor(rnd() * P.colors)]; });
+  vs.forEach((v, i) => { if (rnd() < P.hidden && !scanPath(v, occ, i).clear) v.hidden = true; }); // ？の車は、道があくまで色が分からない
   const order = exitOrder(vs, rnd);
-  return { id: n, rank: P.rank, slots: P.slots, hold: P.hold + Math.floor(seed / 100) * 4, shape: P.shape, vehicles: vs, passengers: buildPassengers(vs, order, P.window, rnd), solution: order };
+  return { id: n, rank: P.rank, slots: P.slots, hold: P.hold, vehicles: vs, passengers: buildPassengers(vs, order, P.window, rnd), solution: order };
 }
 
 // ---------- 検証：実際にルールどおり遊ばせて最後までクリアできるか ----------

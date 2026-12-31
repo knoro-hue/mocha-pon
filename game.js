@@ -679,13 +679,13 @@ const townFrame = (dt) => {
   if (talk) { const p = town.head(talk.id); if (!p || performance.now() > talk.end) { talk = null; $('says').hidden = true; } else { const s = $('says'), w = s.offsetWidth, h = s.offsetHeight; s.style.transform = `translate(${Math.max(6, Math.min(town.w - w - 6, p[0] - w / 2)).toFixed(1)}px,${Math.max(74, p[1] - h).toFixed(1)}px)`; } }
 };
 // ---- アルバイト ----
-let jobView = null, jtT = 0, earned = 0;
+let jobView = null, jobArt = null, jtT = 0, earned = 0;
 const JITEM = { slot: ['場所+1', '待つ場所を1つふやす', 120], lift: ['つり上げ', 'ふさがれた車も1台出す', 200], mix: ['色まぜ', '残っている車の色を入れかえる', 100] };
 const jtip = (t, ms = 1800) => { $('jtip').textContent = t; $('jtip').classList.toggle('off', !t); clearTimeout(jtT); if (ms) jtT = setTimeout(() => $('jtip').classList.add('off'), ms); };
 const JRANK = ['のんびり', '', 'いそがしい', '大いそがし！'];
 const jobHud = () => {
-  const v = jobView, k = v.stage.rank; $('jname').innerHTML = `アルバイト ${v.n}`; $('coins4').textContent = money(); $('jleft').textContent = `${JRANK[k] ? JRANK[k] + '　' : ''}お客さん ${v.g.remaining}匹`;
-  $('jitems').innerHTML = ''; for (const i in JITEM) { const b = document.createElement('button'), n = S.job.items[i], t = document.createElement('i'); b.textContent = JITEM[i][0]; b.className = v.tool === i ? 'on' : ''; b.setAttribute('aria-label', `${JITEM[i][1]}。${n ? `のこり${n}` : `${JITEM[i][2]}コイン`}`); t.textContent = n || `${JITEM[i][2]}枚`; if (!n) t.className = 'buy'; b.append(t); b.onclick = () => jobItem(i); $('jitems').append(b); }
+  const v = jobView, k = v.stage.rank; $('jname').innerHTML = `アルバイト ${v.n}`; $('coins4').textContent = money(); $('jleft').textContent = `${JRANK[k] ? JRANK[k] + '　' : ''}お客さん ${v.g.remaining}匹`; $('jleft').className = k > 1 ? 'hot' : '';
+  $('jitems').innerHTML = ''; for (const i in JITEM) { const b = document.createElement('button'), n = S.job.items[i], t = document.createElement('i'); { const q = document.createElement('span'); q.textContent = JITEM[i][0]; b.append(jobArt(i), q); } b.className = v.tool === i ? 'on' : ''; b.setAttribute('aria-label', `${JITEM[i][1]}。${n ? `のこり${n}` : `${JITEM[i][2]}コイン`}`); t.textContent = n || `${JITEM[i][2]}枚`; if (!n) t.className = 'buy'; b.append(t); b.onclick = () => jobItem(i); $('jitems').append(b); }
 };
 const jobItem = (i) => {
   play.tap(); const v = jobView; if (v.done) return; if (!S.job.items[i]) { if (S.coins < JITEM[i][2]) return jtip(`コインが足りません（${S.coins}枚）`); S.coins -= JITEM[i][2]; S.job.items[i]++; store(); jtip(`${JITEM[i][0]}を買いました`); return jobHud(); }
@@ -693,7 +693,7 @@ const jobItem = (i) => {
 };
 const jobHelp = (go) => open(`<h2>アルバイトする</h2><div class="how"><p>おむかえ係のお仕事です。お客さんを、同じ色の車に乗せて送り出します。</p><ul><li><span>車をタップすると、<b>矢印の向き</b>に出ます。前がふさがっていると出られません</span></li><li><span>出た車は、上の<b>待つ場所</b>に入り、まわってきた同じ色のお客さんが乗ります</span></li><li><span>満員になると風船で飛んでいき、<b>コイン</b>がもらえます</span></li><li><span>待つ場所が全部うまって、だれも乗れなくなると終わり。輪にいるお客さんの色を見て出そう</span></li><li><span>「？」の車は、道があくと色が分かります</span></li></ul></div><button class="big pop" id="ok">はじめる</button>`, go);
 const goJob = async (n = S.job.n) => {
-  play.tap(); wake(); if (!jobView) { try { const { Job } = await import('./job.js'); jobView = new Job($('jview'), jobOn); } catch (e) { console.error(e); return open('<h2>ひらけませんでした</h2><p>この端末では3D表示が使えないようです。</p><button class="big pop" id="ok">もどる</button>', close), ($('ok').onclick = close); } }
+  play.tap(); wake(); if (!jobView) { try { const { Job, jobIcon } = await import('./job.js'); jobArt = jobIcon; jobView = new Job($('jview'), jobOn); } catch (e) { console.error(e); return open('<h2>ひらけませんでした</h2><p>この端末では3D表示が使えないようです。</p><button class="big pop" id="ok">もどる</button>', close), ($('ok').onclick = close); } }
   G = null; idleTown(); for (const i of ['home', 'room', 'play', 'fx', 'bed', 'town']) $(i).hidden = true; $('job').hidden = false; hush(); song('play'); earned = 0; jobView.start(n); jtip(n === 1 ? '矢印の向きに、車を出そう' : '', n === 1 ? 5000 : 0);
   if (!S.job.seen) { S.job.seen = 1; store(); jobView.lock = true; const go = () => { jobView.lock = false; close(); }; jobHelp(go); $('ok').onclick = go; }
 };
