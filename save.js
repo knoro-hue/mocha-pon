@@ -23,7 +23,8 @@ export const cloud = async (local, adopt, note) => {
   if (!window.claude?.use) return; try {
     const [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]); if (!db || !user) return; const id = await user.id(); if (!id) return;
     const d = db.doc(`data/users/${id}/save`), snap = await d.get(); if (snap.metadata?.fromCache) return; const r = snap.exists ? snap.data() : null;
-    if (r?.code && (r.at || 0) > (local().at || 0)) adopt(await unpack(r.code)); doc = d; note(true); push(local());
+    const me = local(), blank = !Object.keys(me.stars || {}).length && !me.reset; // まだ遊んでいない端末では、日時に関係なくアカウントの続きを使う（自分で「さいしょから」を選んだ時は除く）
+    if (r?.code && ((r.at || 0) > (me.at || 0) || blank)) adopt(await unpack(r.code)); doc = d; note(true); push(local());
   } catch (e) { console.warn(e); }
 };
 const send = async () => { if (!doc || sending || !waiting) return; sending = true; const s = waiting; waiting = null; try { await doc.set({ at: s.at || Date.now(), code: await pack(s) }); } catch (e) { console.warn(e); waiting ??= s; } sending = false; };

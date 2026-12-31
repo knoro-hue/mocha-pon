@@ -20,7 +20,8 @@ let S = EMPTY(), TEST = false, onCloud = false;
 const INF = 9999999, money = () => (TEST ? '∞' : S.coins);
 // 古い版や一部だけのデータでも、足りない所を補って読む
 const fill = (s) => { const e = EMPTY(); return s ? { ...e, ...s, tools: { ...e.tools, ...s.tools }, bgm: { ...e.bgm, ...s.bgm }, room: { ...e.room, ...s.room }, run: s.run?.g ? s.run : null } : e; };
-const store = () => { S.at = Date.now(); if (TEST) S.coins = INF; const ok = write(TEST ? TESTKEY : KEY, S); if (!TEST) push(S); return ok; };
+let atStart = true, saved = false; // スタート画面を開いているか、この端末にセーブがあったか
+const store = () => { if (atStart && !saved) return false; /* 始める前の空のデータで、続きを上書きしない */ S.at = Date.now(); if (TEST) S.coins = INF; const ok = write(TEST ? TESTKEY : KEY, S); if (!TEST) push(S); return ok; };
 const QUEST = [
   { k: 'cat', name: 'ブロックを200個消す', short: 'ブロック', need: 200, tool: 'punch' },
   { k: 'sp', name: '必殺を12回つかう', short: '必殺', need: 12, tool: 'lane' },
@@ -86,7 +87,7 @@ const login = (after = close) => {
 const stampIcon = () => { const c = document.createElement('canvas'); c.width = c.height = 96; const q = c.getContext('2d'); q.translate(48, 50); q.rotate(-0.25); drawPaw(q, 0, 0, 74, '#ff6f86'); return c; };
 // 起動した時と、日付が変わって戻ってきた時に出す
 let later = ''; // ×で閉じた日は、もう自動では出さない（お題をタップすれば受け取れる）
-const greet = () => { if (TEST || later === today() || (!$('town').hidden && $('tbar').hidden) || S.gift === today() || !veil.hidden || telling || !$('play').hidden || !$('room').hidden) return; if (!$('home').hidden || !$('town').hidden) login(() => { later = today(); close(); if ($('town').hidden) home(); else townHud(); }); };
+const greet = () => { if (atStart || TEST || later === today() || (!$('town').hidden && $('tbar').hidden) || S.gift === today() || !veil.hidden || telling || !$('play').hidden || !$('room').hidden) return; if (!$('home').hidden || !$('town').hidden) login(() => { later = today(); close(); if ($('town').hidden) home(); else townHud(); }); };
 const daily = () => {
   roll(); const got = S.gift === today();
   open(`<h2>おくりもの</h2><div class="q"><span ${mark({ k: 'coin' })}></span><div>ログインボーナス<br><small>${got ? 'また明日にゃ！' : '今日の分があります'}</small></div><button id="g" ${got ? '' : 'class="hot"'}>${got ? '見る' : 'もらう'}</button></div><h3>今日のお題</h3>` + QUEST.map((q) => { const v = Math.min(q.need, S.quest[q.k]), t = S.quest.took.includes(q.k); return `<div class="q"><span ${mark({ k: q.tool })}></span><div>${q.name}<br><small>ごほうび：${TOOLS[q.tool][0]} 1個</small><div class="meter"><i style="width:${(v / q.need) * 100}%"></i></div></div><button data-q="${q.k}" ${t || v < q.need ? 'disabled' : ''}>${t ? '受取済' : v < q.need ? `${v}/${q.need}` : 'もらう'}</button></div>`; }).join('') + '<p>お題は毎日0時に入れかわります。</p>', () => { close(); home(); });
@@ -638,7 +639,7 @@ const info = (b) => {
   bar(`${STORY.ranked(p.k, b.rank)}${b.rank > 1 ? ` ★${b.rank}` : ''}：${who_.length ? `${who_.slice(0, 3).join('、')}${who_.length > 3 ? `ほか${who_.length - 3}匹` : ''}がいるよ` : '今はだれもいないよ'}${d.sale ? `。売上 1日${saleOf(b)}枚` : ''}`, ['中をのぞく', () => { play.tap(); idleTown(); town.peek(b, d.tall > 3 ? 11 : d.size[0] < 4 ? 5 : 7.4, 0.8); }, 'ok'], ['とじる', idleTown]);
 };
 const gainAt = (b) => { const d = TW.BUILD[b.k], [w, l] = d.size; return town.screen(b.x + w / 2 - TW.N / 2, d.tall ? 3 : 2.9, b.y + l / 2 - TW.N / 2); };
-const waitTell = () => { if ($('town').hidden || telling) return; if (!veil.hidden || (!TEST && S.gift !== today() && later !== today())) return setTimeout(waitTell, 500); tell(); };
+const waitTell = () => { if ($('town').hidden || telling) return; if (atStart || !veil.hidden || (!TEST && S.gift !== today() && later !== today())) return setTimeout(waitTell, 500); tell(); };
 const goTown = async () => { roll();
   pet.set('idle'); for (const i of ['home', 'room', 'play', 'fx', 'bed']) $(i).hidden = true; $('town').hidden = false; G = null; song('town'); hush(); bar(''); $('coins3').textContent = money();
   try {
@@ -664,8 +665,8 @@ const songs = (at) => {
 };
 const menu = () => {
   idleTown(); play.tap(); roll(); const gift = S.gift !== today() || QUEST.some((q) => S.quest[q.k] >= q.need && !S.quest.took.includes(q.k));
-  open(`<h2 class="logo">もちゃ<i>ポン！</i></h2><div class="menu"><button id="m1">ステージをえらぶ</button><button id="m2" class="${gift ? 'dot' : ''}">おくりもの</button><button id="m3">時間：${SKY[skyI][0]}</button><button id="m4">${['音なし', '効果音だけ', '音あり'][S.sound]}</button><button id="m6">BGMをえらぶ</button><button id="m5">遊び方と出典</button><button id="m7">画質：${qName()}</button><button id="m8">セーブ・引き継ぎ</button><button id="m9">${TEST ? "本番にもどる" : "テストモード"}</button></div>`, close);
-  $('m1').onclick = () => $('stages').onclick(); $('m2').onclick = () => daily(); $('m3').onclick = () => { skyI = (skyI + 1) % 4; if (town) { town.clock = SKY[skyI][1]; town.st1 = 0; } menu(); }; $('m4').onclick = () => { $('sound').onclick(); menu(); }; $('m5').onclick = () => $('about').onclick(); $('m6').onclick = () => songs('town'); $('m7').onclick = () => { qSet = (qSet + 1) % 4; write('mocha-pon-q', qSet); setQ(); menu(); }; $('m8').onclick = saves; $('m9').onclick = () => (TEST ? mode(false) : open('<h2>テストモード</h2><p>コインは無限で、建物は全部使えます。本番のデータとは別に保存されるので、何をしても本番の町は変わりません。</p><p>次に開いたときは、本番から始まります。</p><button class="big pop" id="ok">はじめる</button>', close), !TEST && $('ok') ? ($('ok').onclick = () => mode(true)) : 0);
+  open(`<h2 class="logo">もちゃ<i>ポン！</i></h2><div class="menu"><button id="m1">ステージをえらぶ</button><button id="m2" class="${gift ? 'dot' : ''}">おくりもの</button><button id="m3">時間：${SKY[skyI][0]}</button><button id="m4">${['音なし', '効果音だけ', '音あり'][S.sound]}</button><button id="m6">BGMをえらぶ</button><button id="m5">遊び方と出典</button><button id="m7">画質：${qName()}</button><button id="m8">セーブ・引き継ぎ</button><button id="m9">${TEST ? "本番にもどる" : "テストモード"}</button>${TEST ? '' : '<button id="m10">スタート画面へ</button>'}</div>`, close);
+  $('m1').onclick = () => $('stages').onclick(); $('m2').onclick = () => daily(); $('m3').onclick = () => { skyI = (skyI + 1) % 4; if (town) { town.clock = SKY[skyI][1]; town.st1 = 0; } menu(); }; $('m4').onclick = () => { $('sound').onclick(); menu(); }; $('m5').onclick = () => $('about').onclick(); $('m6').onclick = () => songs('town'); $('m7').onclick = () => { qSet = (qSet + 1) % 4; write('mocha-pon-q', qSet); setQ(); menu(); }; $('m8').onclick = saves; if ($('m10')) $('m10').onclick = () => { close(); store(); starter(); }; $('m9').onclick = () => (TEST ? mode(false) : open('<h2>テストモード</h2><p>コインは無限で、建物は全部使えます。本番のデータとは別に保存されるので、何をしても本番の町は変わりません。</p><p>次に開いたときは、本番から始まります。</p><button class="big pop" id="ok">はじめる</button>', close), !TEST && $('ok') ? ($('ok').onclick = () => mode(true)) : 0);
 };
 
 // ---- 画質と負荷 ----
@@ -709,7 +710,7 @@ $('lab').onclick = () => { play.tap(); idleTown(); lab(); };
 // ---- セーブと引き継ぎ ----
 const copy = async (b, t) => { try { await navigator.clipboard.writeText(t); b.textContent = 'コピーしました'; play.buy(); } catch { let a = $('raw'); if (!a) { a = document.createElement('textarea'); a.id = 'raw'; a.readOnly = true; b.after(a); } a.value = t; a.focus(); a.select(); b.textContent = '下の文字を長押しでコピー'; } };
 const summary = (s) => { const n = Object.keys(s.stars || {}).length, d = s.at ? new Date(s.at) : null; return `ステージ${n}クリア・コイン${s.coins}枚・${s.town?.v === 3 ? `町は${STORY.inChapter(s.town.step).title}` : `建物など${s.town?.b?.length ?? 0}個`}・友達${s.pals?.length ?? 0}匹${d ? `（${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}）` : ''}`; };
-const took = (s) => { const n = fill(s); if (TEST) TEST = false; if (Object.keys(S.stars).length || S.town) write(OLD, fill(read(KEY) || S)); S = n; store(); setSound(S.sound); speaker(); close(); pick = null; if (town) refresh(); home(); };
+const took = (s) => { const n = fill(s); if (TEST) TEST = false; if (Object.keys(S.stars).length || S.town) write(OLD, fill(read(KEY) || S)); S = n; saved = true; store(); setSound(S.sound); speaker(); close(); if (atStart) starter(); pick = null; if (town) refresh(); home(); };
 const ask = (s) => { const now = fill(read(KEY)), p = (t, v) => { const e = document.createElement('p'), b = document.createElement('b'); b.textContent = t; e.append(b, document.createElement('br'), summary(v)); return e; }; open('<h2>このデータで<br>続ける？</h2><div id="two"></div><p class="fine">今のデータは入れかわりますが、「1つ前にもどす」で戻せます。</p><button class="big pop" id="ok">続ける</button><button class="sub" id="no">やめる</button>', close); $('two').append(p('読みこむデータ', s), p('今のデータ', now)); $('ok').onclick = () => took(s); $('no').onclick = close; };
 const saves = async () => {
   if (TEST) return open('<h2>セーブ・引き継ぎ</h2><p>テストモード中は使えません。本番にもどってから開いてください。</p><button class="big pop" id="ok">わかった</button>', close), ($('ok').onclick = close);
@@ -724,11 +725,36 @@ const saves = async () => {
 const fromLink = async () => { const m = /[#&]s=(MP1\.[\w.-]+)/.exec(location.hash); if (!m) return; history.replaceState(null, '', location.pathname + location.search); try { const s = await unpack(m[1]); ask(s); } catch (e) { open('<h2>読みこめませんでした</h2><p id="why"></p><button class="big pop" id="ok">とじる</button>', close); $('why').textContent = e.message; $('ok').onclick = close; } };
 addEventListener('hashchange', fromLink);
 
+// ---- スタート画面 ----
+const played = (s) => Object.keys(s.stars || {}).length > 0 || (s.town?.step || 0) > 0 || !!s.town?.b;
+const starter = (wait) => {
+  atStart = true; const has = played(S), box = $('start'), n = Object.keys(S.stars).length, where = S.town?.v === 3 ? STORY.inChapter(S.town.step).title : ''; box.hidden = false; document.body.classList.add('starting');
+  $('hero').replaceChildren(portrait('mocha', 'cheer', S.wear.mocha, 520, 460));
+  $('cont').disabled = !!wait; $('cont').innerHTML = wait ? 'セーブを確認中…' : has ? `つづきから<small>${where ? `${where}<br>` : ''}${n}ステージクリア・コイン${S.coins}枚</small>` : 'はじめる'; $('anew').hidden = !has || !!wait;
+  $('cont').onclick = () => { wake(); play.tap(); begin(); }; $('anew').onclick = () => { wake(); play.tap(); sure(1); };
+};
+const begin = () => { atStart = false; saved = true; store(); $('start').hidden = true; document.body.classList.remove('starting'); setTimeout(greet, 500); setTimeout(waitTell, 900); };
+// 「さいしょから」の確認。3回たずね、最後は3秒の長押し。まちがって続けて押しても進まないよう、ボタンの場所を変え、少しの間は押せない
+const sure = (step) => {
+  const n = Object.keys(S.stars).length, built = S.town?.v === 3 ? STORY.START + Math.min(S.town.step, STORY.MAIN) : 0, no = '<button class="big pop" id="no">やめる</button>';
+  open(step === 1 ? `<p class="chap">確認 1/3</p><h2>さいしょから<br>はじめる？</h2><p>今の町と記録は、ぜんぶ消えます。</p><ul class="lose"><li>町：${S.town?.v === 3 ? `${STORY.inChapter(S.town.step).title}（建物${built}か所）` : 'まだ'}</li><li>ステージ：${n}クリア</li><li>コイン：${S.coins}枚</li><li>仲間：${S.pals.length}匹、服と家具：${S.own.length + S.goods.length}個</li></ul>${no}<button class="sub" id="yes">消して、さいしょから</button>`
+    : step === 2 ? `<p class="chap">確認 2/3</p><div class="hero" data-pet="mocha sad"></div><h2>本当に？</h2><p>もちゃたちと作った町が、<br>原っぱにもどっちゃうにゃ…。</p><button class="sub" id="yes">それでも、さいしょから</button>${no}`
+      : `<p class="chap">確認 3/3</p><h2>本当に、本当に<br>さいしょから？</h2><p>これが最後の確認です。<br>消すときは、下のボタンを<b>3秒</b>押しつづけてね。</p>${no}<button class="hold" id="yes"><i></i><span>長押しで消す</span></button>`, close);
+  $('no').onclick = () => { play.tap(); close(); }; const y = $('yes'); y.disabled = true; setTimeout(() => (y.disabled = false), 1200);
+  if (step < 3) { y.onclick = () => { play.tap(); sure(step + 1); }; return; }
+  let t = 0; const off = () => { clearTimeout(t); t = 0; y.classList.remove('go'); }, on = (e) => { if (y.disabled || t || (e.type === 'keydown' && !['Enter', ' '].includes(e.key))) return; e.preventDefault(); y.classList.add('go'); t = setTimeout(() => { off(); wipe(); }, 3000); };
+  y.onpointerdown = on; y.onkeydown = on; for (const k of ['pointerup', 'pointerleave', 'pointercancel', 'keyup', 'blur']) y.addEventListener(k, off); y.oncontextmenu = (e) => e.preventDefault();
+};
+const wipe = () => {
+  if (played(S)) write(OLD, S); const { sound, bgm } = S; S = { ...EMPTY(), sound, bgm, reset: Date.now() }; later = ''; saved = true; store(); pick = null; who = 'mocha'; talk = null; if (town) { refresh(); town.goal = null; town.at.set(...HOME()); town.dist = 38; } close(); starter();
+  open('<h2>さいしょから<br>はじめます</h2><p>まちがえた時は、メニューの「セーブ・引き継ぎ」にある「1つ前にもどす」で、消す前の町にもどせます。</p><button class="big pop" id="ok">はじめる</button>'); $('ok').onclick = () => { close(); begin(); home(); };
+};
 const boot = (hot) => {
-  S = fill(read(KEY) || hot?.S); navigator.storage?.persist?.().catch(() => {}); // ブラウザに、勝手に消さないよう頼む
+  saved = !!read(KEY); S = fill(read(KEY) || hot?.S); navigator.storage?.persist?.().catch(() => {}); // ブラウザに、勝手に消さないよう頼む
   setSound(S.sound); speaker(); $('coinface').append(icon({ k: 'coin' })); $('coinface2').append(icon({ k: 'coin' })); $('coinface3').append(icon({ k: 'coin' }));
-  window.claude?.hot?.snapshot?.(() => ({ S: TEST ? read(KEY) : S })); requestAnimationFrame(frame); home(); fromLink(); setTimeout(greet, 900); document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(greet, 400); });
-  cloud(() => (TEST ? fill(read(KEY)) : S), (s) => { if (TEST) return write(KEY, fill(s)); if (G) return write(KEY, S = fill(s)), home(); S = fill(s); write(KEY, S); if (town) refresh(); if (S.gift === today() && $('g')) close(); home(); setTimeout(greet, 300); }, () => { onCloud = true; });
+  window.claude?.hot?.snapshot?.(() => ({ S: TEST ? read(KEY) : S })); requestAnimationFrame(frame); const ask1 = !!window.claude?.use && !played(S); starter(ask1); home(); fromLink(); setTimeout(greet, 900); document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(greet, 400); });
+  const seen = () => { if (atStart) starter(); }; if (ask1) setTimeout(seen, 8000);
+  cloud(() => (TEST ? fill(read(KEY)) : S), (s) => { if (TEST) return write(KEY, fill(s)); if (G) return write(KEY, S = fill(s)), home(); S = fill(s); saved = true; write(KEY, S); if (town) refresh(); if (S.gift === today() && $('g')) close(); home(); setTimeout(greet, 300); }, () => { onCloud = true; }).finally(seen);
 };
 if (window.claude?.hot?.ready) window.claude.hot.ready(boot); else boot(window.claude?.hot?.data ?? {});
-if (/^(localhost|127\.)/.test(location.hostname)) window.T = { get tilt() { return tilt; }, set tilt(v) { tilt = v; }, top: (X, Y) => proj(X, Y, thick()), cellAt, get aim() { return aim; }, geo: () => [ox, oy, cell], check, V: () => V, get G() { return G; }, get busy() { return busy; }, get over() { return over; }, S: () => S, start, act, say, V: () => V, get pet() { return pet; }, get den() { return den; }, store, menu, songs, playing, saves, tell, raise, nextCard, get telling() { return telling; }, mode, lab, stress, pack, get TEST() { return TEST; }, get town() { return town; }, get TW() { return TW; }, at: (x, y) => [px(x), py(y)] };
+if (/^(localhost|127\.)/.test(location.hostname)) window.T = { get tilt() { return tilt; }, set tilt(v) { tilt = v; }, top: (X, Y) => proj(X, Y, thick()), cellAt, get aim() { return aim; }, geo: () => [ox, oy, cell], check, V: () => V, get G() { return G; }, get busy() { return busy; }, get over() { return over; }, S: () => S, start, act, say, V: () => V, get pet() { return pet; }, get den() { return den; }, store, menu, songs, playing, saves, starter, sure, get atStart() { return atStart; }, tell, raise, nextCard, get telling() { return telling; }, mode, lab, stress, pack, get TEST() { return TEST; }, get town() { return town; }, get TW() { return TW; }, at: (x, y) => [px(x), py(y)] };
