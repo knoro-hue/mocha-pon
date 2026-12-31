@@ -436,14 +436,15 @@ const homeFrame = (dt) => {
   pet.talk = lips(); pet.step(dt); pet.draw(cg, castW / 2, castH - u * 0.5, u);
   for (const [i, q] of pals.entries()) { const [k, front] = spot(i); if (front) q.p.draw(cg, castW / 2 + k * u * 1.4, castH - u * 0.08, u * 0.5, 0, k); }
 };
-let prev = 0;
+let prev = 0, restAt = 0;
 const frame = (ms) => {
   requestAnimationFrame(frame);
   if (G && !$('play').hidden) {
-    if (lite() && !busy && !over && !aim && !bits.length && !words.length && !flies.length && ms - prev < 28) return; // 何も起きていない間は、半分の回数で描いて電池と熱をおさえる
+    if (!busy && !over && !aim && !bits.length && !words.length && !flies.length && !stomps.length && !booms.length && !debris.length && !tool && ms - prev < 28) return; // 何も起きていない間は、半分の回数で描いて電池と熱をおさえる
     if (busy && !qSet && ms - prev < 400) { lag += ms - prev > 27 ? 1 : -0.7; if (lag < 0) lag = 0; else if (lag > 45 && fxAuto < 2) { lag = 0; fxAuto++; write('mocha-pon-fx', fxAuto); fit(); } }
   }
   let dt = Math.min(0.05, Math.max(0, (ms - prev) / 1000) || 0); prev = ms;
+  if (ms > restAt) { restAt = ms + 4000; if ($('town').hidden) town?.rest?.(); if ($('room').hidden) den?.rest?.(); }
   if (!$('home').hidden) return homeFrame(dt);
   if (!$('room').hidden) return den?.frame(dt);
   if (!$('town').hidden) return townFrame(dt);

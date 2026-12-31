@@ -45,7 +45,7 @@ const heart = (g) => { g.fillStyle = '#ff7f96'; g.beginPath(); g.moveTo(32, 54);
 
 export class Den extends Stage {
   constructor(canvas) {
-    super(); setup(); this.cv = canvas; const r = (this.r = new T.WebGLRenderer({ canvas, antialias: false })); r.info.autoReset = false; r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap; this.q = 2;
+    super(); setup(); this.cv = canvas; const r = (this.r = new T.WebGLRenderer({ canvas, antialias: false })); r.info.autoReset = false; r.debug.checkShaderErrors = false; r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap; r.shadowMap.autoUpdate = false; this.q = 2;
     this.scene = new T.Scene(); this.scene.background = new T.Color('#fdeedd'); this.cam = new T.PerspectiveCamera(22, 1, 4, 140); this.time = 0; this.yaw = this.yawTo = 0.12; this.zoom = this.zoomTo = 0.94; this.look = new T.Vector3(0, 1.5, 0); this.sd = 16;
     this.hemi = new T.HemisphereLight(0xffffff, 0xf0dcc8, 1.5); const s = (this.sun = new T.DirectionalLight(0xfff0dc, 2.2)); s.position.set(-4, 9, 8); s.castShadow = true; s.shadow.mapSize.set(1024, 1024); Object.assign(s.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6, near: 1, far: 25 }); s.shadow.bias = -0.0008; s.shadow.normalBias = 0.03; this.scene.add(this.hemi, s, s.target);
     this.items = new Map(); this.c = { id: null, x: 0.4, y: 0, z: 1, a: 0, look: 0, sit: 0, loaf: 0, t: 0 }; this.b = { x: 0, z: 0, y: 0, vx: 0, vz: 0, vy: 0 }; this.hi = 0; this.joy = 0; this.shell = new T.Group(); this.scene.add(this.shell);
@@ -126,7 +126,7 @@ export class Den extends Stage {
     m.tail.rotation.set(sit * 0.5 - loaf * 0.9, 0, Math.sin(t * (happy ? 14 : p.tail)) * 0.35); m.ears.forEach((e, n) => { e.rotation.x = t % 5 < 0.2 && n ? Math.sin(t * 40) * 0.12 : 0; }); const q = m.maps[happy || p.eye === 2 ? 2 : p.eye === 1 || t % 3.7 < 0.13 ? 1 : 0]; if (m.mat.map !== q) m.mat.map = q;
     // 視点。寄るほど、もちゃを追う
     const f = 1 - Math.exp(-dt * 6); this.yaw += (this.yawTo - this.yaw) * f; this.zoom += (this.zoomTo - this.zoom) * f; const near = clamp((1.0 - this.zoom) * 2, 0, 1), as = this.cam.aspect, dist = Math.max((W + 0.7) / (0.389 * as) + D / 2, (H + 2.1) / 0.389 + 0.5) * this.zoom, A = 0.3; this.look.lerp((this.to ??= new T.Vector3()).set(c.x * near, 1.62 + (c.y + 0.75 - 1.62) * near, c.z * near * 0.7), 1 - Math.exp(-dt * 3)); this.sd = dist; this.cam.position.set(this.look.x + Math.sin(this.yaw) * Math.cos(A) * dist, this.look.y + Math.sin(A) * dist, this.look.z + Math.cos(this.yaw) * Math.cos(A) * dist); this.cam.lookAt(this.look);
-    this.drift(dt, t); this.draw();
+    this.r.shadowMap.needsUpdate = (this.odd = !this.odd); /* 影は2コマに1回 */ this.drift(dt, t); this.draw();
   }
 }
 // 家具ごとの遊び。d=部屋 o=家具の場所
