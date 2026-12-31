@@ -446,7 +446,7 @@ const frame = (ms) => {
   let dt = Math.min(0.05, Math.max(0, (ms - prev) / 1000) || 0); prev = ms;
   if (ms > restAt) { restAt = ms + 4000; if ($('town').hidden) town?.rest?.(); if ($('room').hidden) den?.rest?.(); }
   if (!$('home').hidden) return homeFrame(dt);
-  if (!$('room').hidden) return den?.frame(dt);
+  if (!$('room').hidden) return inRoom() ? den?.frame(dt) : tryFrame(dt);
   if (!$('town').hidden) return townFrame(dt);
   if (!$('job').hidden) return jobView?.frame(dt);
   if (!G || $('play').hidden) return;
@@ -576,55 +576,63 @@ let den = null, denWait = null;
 const denUp = () => (denWait ??= (async () => {
   try { if (no3d) throw 0; const { Den } = await import('./room3.js'); den = new Den($('denview')); }
   catch (e) { if (e) console.warn(e); const a = $('denview'), b = a.cloneNode(); a.replaceWith(b); den = new Room(b); }
-  den.onMove = () => { store(); }; den.onCat = () => { play.pop(4); }; den.onPlay = (k) => { play.tap(); if (!pick) $('info').textContent = k === 'owner' ? 'かいぬしに、なでてもらいに行くよ' : { sofa: 'ソファで、ひとやすみ', hbed: 'かいぬしのベッドで、おひるね', meal: 'ごはんを食べに行くよ' }[k] || `${GOODS[k].name}で遊ぶみたい！`; };
+  den.onMove = () => { store(); }; den.onCat = () => { play.pop(4); }; den.onPlay = (k) => { play.tap(); if (pick) return; const s = k === 'owner' ? 'かいぬしに、なでてもらいに行くよ' : { sofa: 'ソファで、ひとやすみ', hbed: 'かいぬしのベッドで、おひるね', meal: 'ごはんを食べに行くよ' }[k] || `${GOODS[k].name}で遊ぶみたい！`; if (pane) $('info').textContent = s; else toast(s); };
 })());
-let tab = 'wear', who = 'mocha', pick = null, trial = null;
-const TAB = { wear: 'ふく', pals: 'ともだち', goods: 'かぐ', wall: 'もよう' };
-// まだ持っていない物は、買う前に部屋で試せる
+// 部屋の画面。pane='' は部屋だけ、wear/pals は別の画面、goods/wall は部屋を見ながら置く
+let pane = '', tab = 'wear', who = 'mocha', pick = null, trial = null, tryPet = null, tryId = '';
+const TAB = { wear: 'ふく', pals: 'ともだち', goods: 'かぐ', wall: 'もよう' }, inRoom = () => pane !== 'wear' && pane !== 'pals';
+const arts = {}, art = (k, f) => (arts[k] ??= f()); // 一覧の絵は1度だけ描いて使い回す
+const setPane = (p) => { pane = p; if (p) tab = p; pick = null; $('room').dataset.pane = p || 'main'; $('dent').textContent = p ? TAB[p] : 'もちゃのおへや'; if (den?.look) { den.focus = null; den.zoomTo = 1; } lookName(); shop(); $('goods').scrollTop = $('goods').scrollLeft = 0; den?.fit(); fitTry(); };
+const lookName = () => { $('look').lastElementChild.textContent = den?.look && den.zoomTo < 0.75 ? 'ぜんぶ' : 'もちゃ'; };
+// 試着姿。大きな絵で、その場で動く
+const fitTry = () => { const c = $('tryon'), r = c.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); if (r.width) { c.width = r.width * d; c.height = r.height * d; } };
+const tryFrame = (dt) => {
+  const c = $('tryon'), g = c.getContext('2d'), id = tab === 'pals' && pick ? pick : who; if (!c.width) return fitTry(); if (tryId !== id) { tryId = id; tryPet = new Pet(id, 1); tryPet.set('cheer', 1); }
+  tryPet.wear = pick && tab === 'wear' ? { ...S.wear[id], [WEAR[pick].slot]: pick } : S.wear[id]; tryPet.step(dt); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height); g.lineCap = g.lineJoin = 'round'; tryPet.draw(g, c.width / 2, c.height * 0.9, Math.min(c.height / 3.15, c.width / 3.2));
+};
+// まだ持っていない家具・もようは、買う前に部屋で試せる
 const view = () => {
-  if (widen(S.room)) store(); if (!den) return; const wear = { ...S.wear }; let st = S.room; trial = null;
-  if (pick && tab === 'wear') wear[who] = { ...wear[who], [WEAR[pick].slot]: pick };
-  if (pick && tab === 'goods') st = trial = { ...S.room, items: { ...S.room.items, [pick]: [...GOODS[pick].at] } };
+  if (widen(S.room)) store(); if (!den) return; let st = S.room; trial = null;
+  if (pick && tab === 'goods' && !S.room.items[pick]) st = trial = { ...S.room, items: { ...S.room.items, [pick]: [...GOODS[pick].at] } };
   if (pick && tab === 'wall') { const [k, id] = pick.split(':'); st = { ...S.room, [k]: id }; }
-  den.sync([tab === 'wear' ? who : tab === 'pals' && pick ? pick : 'mocha'], wear, st); // ふだんは、もちゃひとり。着せ替えと、むかえる前だけ、その子が出てくる
+  den.sync(['mocha'], S.wear, st); if (den.look && pane === 'goods') { den.focus = pick; den.zoomTo = pick ? 0.62 : 1; } // 選んだ家具の所へ寄る
 };
 const priceOf = () => (tab === 'wear' ? WEAR[pick] : tab === 'pals' ? PALS[pick] : tab === 'goods' ? GOODS[pick] : (pick.startsWith('wall') ? WALL : FLOOR)[pick.split(':')[1]]);
 const shop = () => {
   $('coins2').textContent = money();
-  $('tabs').innerHTML = Object.entries(TAB).map(([k, n]) => `<button role="tab" data-t="${k}" aria-selected="${k === tab}">${n}</button>`).join('');
-  $('tabs').querySelectorAll('button').forEach((b) => (b.onclick = () => { tab = b.dataset.t; pick = null; shop(); $('goods').scrollTop = 0; }));
+  if (!pane) return view(); // 部屋だけの時は、一覧を作らない
   $('who').hidden = tab !== 'wear'; if (!S.pals.includes(who)) who = 'mocha';
   $('who').innerHTML = ['mocha', ...S.pals].map((k) => `<button data-w="${k}" aria-pressed="${k === who}">${k === 'mocha' ? 'もちゃ' : PALS[k].name}</button>`).join('');
   $('who').querySelectorAll('button').forEach((b) => (b.onclick = () => { who = b.dataset.w; shop(); }));
-  const box = $('goods'), top = box.scrollTop, add = (id, name, art, own, on, d, act) => { const b = document.createElement('button'); b.className = (on ? 'on' : '') + (pick === id ? ' sel' : '') + (!own && tab === 'pals' ? ' far' : ''); b.append(art, name); const m = document.createElement('small'); m.textContent = own ? (on ? 'つかい中' : tab === 'pals' ? '町にいる' : 'もってる') : tab === 'pals' ? `第${STORY.joinAt[id].ch + 1}章` : `${d.price}枚`; b.append(m); b.onclick = () => { play.tap(); if (own) { pick = null; act(); store(); } else pick = pick === id ? null : id; shop(); }; box.append(b); };
+  const box = $('goods'), top = box.scrollTop, side = box.scrollLeft, add = (id, name, art, own, on, d, act) => { const b = document.createElement('button'); b.className = (on ? 'on' : '') + (pick === id ? ' sel' : '') + (!own && tab === 'pals' ? ' far' : ''); b.append(art, name); const m = document.createElement('small'); m.textContent = own ? (on ? (tab === 'goods' ? '置いてある' : 'つかい中') : tab === 'pals' ? '町にいる' : 'もってる') : tab === 'pals' ? `第${STORY.joinAt[id].ch + 1}章` : `${d.price}枚`; b.append(m); b.onclick = () => { play.tap(); if (own) { pick = null; act(); store(); } else pick = pick === id ? null : id; shop(); }; box.append(b); };
   box.innerHTML = '';
-  if (tab === 'wear') for (const id in WEAR) { const w = WEAR[id], on = S.wear[who]?.[w.slot] === id; add(id, w.name, portrait('mocha', 'idle', { [w.slot]: id }, 260, 250), S.own.includes(id), on, w, () => { S.wear[who] = { ...S.wear[who], [w.slot]: on ? null : id }; }); }
-  if (tab === 'pals') for (const id in PALS) add(id, `${PALS[id].name}\n${PALS[id].dog ? 'ワンコ' : coatOf(id).long ? '長毛' : '短毛'}`, portrait(id, 'idle', S.wear[id], 260, 250), S.pals.includes(id), false, PALS[id], () => { who = id; tab = 'wear'; box.scrollTop = 0; });
-  if (tab === 'goods') for (const id in GOODS) { const on = !!S.room.items[id]; add(id, GOODS[id].name, thumb('goods', id), S.goods.includes(id), on, GOODS[id], () => { if (on) delete S.room.items[id]; else S.room.items[id] = [...GOODS[id].at]; }); }
-  if (tab === 'wall') for (const [k, T, own] of [['wall', WALL, S.walls], ['floor', FLOOR, S.floors]]) for (const id in T) add(`${k}:${id}`, T[id].name, thumb(k, id), own.includes(id), S.room[k] === id, T[id], () => { S.room[k] = id; });
-  box.scrollTop = top; view();
+  if (tab === 'wear') for (const id in WEAR) { const w = WEAR[id], on = S.wear[who]?.[w.slot] === id; add(id, w.name, art(`w:${id}`, () => portrait('mocha', 'idle', { [w.slot]: id }, 260, 250)), S.own.includes(id), on, w, () => { S.wear[who] = { ...S.wear[who], [w.slot]: on ? null : id }; }); }
+  if (tab === 'pals') for (const id in PALS) add(id, `${PALS[id].name}\n${PALS[id].dog ? 'ワンコ' : coatOf(id).long ? '長毛' : '短毛'}`, art(`p:${id}${JSON.stringify(S.wear[id] || 0)}`, () => portrait(id, 'idle', S.wear[id], 260, 250)), S.pals.includes(id), false, PALS[id], () => { who = id; queueMicrotask(() => setPane('wear')); });
+  if (tab === 'goods') for (const id in GOODS) { const on = !!S.room.items[id]; add(id, GOODS[id].name, art(`g:${id}`, () => thumb('goods', id)), S.goods.includes(id), on, GOODS[id], () => { if (!on) S.room.items[id] = [...GOODS[id].at]; pick = id; }); } // 持っている家具は、選ぶと部屋に出る
+  if (tab === 'wall') for (const [k, T, own] of [['wall', WALL, S.walls], ['floor', FLOOR, S.floors]]) for (const id in T) add(`${k}:${id}`, T[id].name, art(`${k}:${id}`, () => thumb(k, id)), own.includes(id), S.room[k] === id, T[id], () => { S.room[k] = id; });
+  box.scrollTop = top; box.scrollLeft = side; view();
   const b = $('buy'); b.hidden = !pick;
-  if (!pick) $('info').textContent = { wear: 'だれに着せるか選んで、服をタップ', pals: `友達は町でくらしているよ（${S.pals.length}/${Object.keys(PALS).length}匹）。タップで着せ替え`, goods: '家具はタップで遊ぶ、つまむと動かせるよ', wall: 'かべとゆかを選んでね' }[tab];
+  if (!pick) $('info').textContent = { wear: 'だれに着せるか選んで、服をタップ', pals: `友達は町でくらしているよ（${S.pals.length}/${Object.keys(PALS).length}匹）。タップで着せ替え`, goods: '家具を選ぶと、部屋に置いて見られるよ', wall: 'かべとゆかを選んでね' }[tab];
   else {
+    if (tab === 'goods' && S.goods.includes(pick)) { $('info').textContent = `${GOODS[pick].name}：つまんで好きな場所へ`; b.textContent = 'しまう'; b.disabled = false; return; }
     const d = priceOf(), lack = d.price - S.coins; if (tab === 'pals') { b.hidden = true; $('info').textContent = `${d.name}は、町に${bname(STORY.joinAt[pick])}ができると仲間になるよ`; return; }
-    $('info').textContent = `${d.name}を${tab === 'wear' ? 'ためし着中' : 'おためし中'}${lack > 0 ? `（あと${lack}枚）` : ''}`; b.textContent = `かう ${d.price}`; b.disabled = lack > 0;
+    $('info').textContent = `${d.name}を${tab === 'wear' ? 'ためし着中' : tab === 'goods' ? 'ためし置き中' : 'おためし中'}${lack > 0 ? `（あと${lack}枚）` : ''}`; b.textContent = `かう ${d.price}`; b.disabled = lack > 0;
   }
 };
 $('buy').onclick = () => {
+  if (pick && tab === 'goods' && S.goods.includes(pick)) { delete S.room.items[pick]; pick = null; play.tap(); store(); return shop(); }
   const d = priceOf(); if (!pick || tab === 'pals' || S.coins < d.price) return; S.coins -= d.price;
   if (tab === 'wear') { S.own.push(pick); S.wear[who] = { ...S.wear[who], [d.slot]: pick }; }
   else if (tab === 'goods') { S.goods.push(pick); S.room.items[pick] = trial?.items[pick] || [...d.at]; }
   else { const [k, id] = pick.split(':'); (k === 'wall' ? S.walls : S.floors).push(id); S.room[k] = id; }
-  const id = who; pick = null; play.buy(); store(); shop(); den?.cheer(tab === 'wear' ? id : 'mocha');
+  pick = null; play.buy(); store(); shop(); if (inRoom()) den?.cheer('mocha'); else tryPet?.set('cheer', 1.6);
 };
 let denFrom = 0;
-const goDen = (from) => { denFrom = from; play.tap(); wake(); pick = null; $('home').hidden = $('town').hidden = true; $('room').hidden = false; wide(false); shop(); denUp().then(() => { if ($('room').hidden) return; den.quality?.(town ? town.q : 2); den.fit(); view(); }); };
+const goDen = (from) => { denFrom = from; play.tap(); wake(); pick = null; $('home').hidden = $('town').hidden = true; $('room').hidden = false; setPane(''); denUp().then(() => { if ($('room').hidden) return; den.quality?.(town ? town.q : 2); den.fit(); view(); lookName(); }); };
 $('den').onclick = () => goDen(0);
-$('denz').onclick = () => { if (!den?.look) return; play.tap(); den.zoomTo = den.zoomTo > 0.75 ? 0.42 : 1; }; // 間取り全体 ⇔ もちゃを追いかける
-const wide = (on) => { $('room').classList.toggle('big1', on); $('denw').textContent = on ? 'もようがえ' : 'ひろげる'; den?.fit(); }; $('denw').onclick = () => { play.tap(); if (pick) { pick = null; shop(); } wide(!$('room').classList.contains('big1')); }; // 下の一覧をしまって、部屋を大きく見る
-setInterval(() => { if (den?.look && !$('room').hidden) { const s = den.zoomTo > 0.75 ? 'もちゃを追う' : '部屋ぜんぶ'; if ($('denz').textContent !== s) $('denz').textContent = s; } }, 250);
-$('denback').onclick = () => { play.tap(); store(); if (denFrom) goTown(); else home(); };
-addEventListener('resize', () => { if (!$('room').hidden) den?.fit(); if (!$('town').hidden) town?.fit(); });
+for (const b of $('dock').children) b.onclick = () => { play.tap(); const p = b.dataset.p; if (p !== 'look') return setPane(p); if (den?.look) { den.zoomTo = den.zoomTo > 0.75 ? 0.42 : 1; lookName(); } }; // 虫めがね：部屋ぜんぶ ⇔ もちゃを追いかける
+$('denback').onclick = () => { play.tap(); store(); if (pane) return setPane(''); if (denFrom) goTown(); else home(); };
+addEventListener('resize', () => { if (!$('room').hidden) { den?.fit(); fitTry(); } if (!$('town').hidden) town?.fit(); });
 
 // ---- まち ----
 let TW = null, town = null, telling = false, talk = null, gainsOn = [];
