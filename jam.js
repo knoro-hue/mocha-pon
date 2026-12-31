@@ -1,6 +1,6 @@
 // アルバイト（送迎の渋滞パズル）のルールと面づくり。画面には触れない。元は同じ作者の nyanko-jam
 //  駐車場：矢印の向きに道があいていれば、車を出せる → 待機場所に入る
-//  お客さん：左の列→右の列の順に輪へ入って回り、のりばの前で、同じ色の車に乗る。満員で出発
+//  お客さん：輪は LOOP.N 個のマス。1マスに同じ色の4匹が入り、マスごと回る。空いたマスが列の入口に来たら、その列の先頭が入る。のりばの前で、同じ色の車に乗る。満員で出発
 import { rng } from './engine.js';
 import { SEEDS } from './jobs.js';
 export const GRID = { w: 28, h: 28, cell: 0.44 }; // 駐車場のマス。画面では TURN だけ右へ傾けて見せる
@@ -85,21 +85,20 @@ export class Game {
     });
     this.occ = buildOcc(this.vehicles);
     this.side = stage.passengers.map((q) => q.slice()); // [左の列, 右の列]
-    this.fed = [0, 0]; this.total = (this.side[0].length + this.side[1].length) * LOOP.lanes; this.turn = 0; // 中身は1つ＝同じ色の4匹の列。turn は次に輪へ入る側
+    this.fed = [0, 0]; this.total = (this.side[0].length + this.side[1].length) * LOOP.lanes; // 中身は1つ＝同じ色の4匹の列
     this.qi = 0;                                    // 乗車が決まった人数
     this.slots = Array(8).fill(-1);
     this.open = stage.slots;
-    this.hold = stage.hold; // 輪に入れる人数
     this.itemsUsed = false;
     const N = LOOP.N;
     this.ring = new Int8Array(N).fill(-1);
     this.offset = 0;
-    const g0 = Math.floor(LOOP.gateU / LOOP.sp) - 1; // はじめから輪をいっぱいにしておく
-    for (let i = 0; i < this.hold; i++) { const s = this.may(0) ? 0 : 1; if (this.left(s)) this.ring[(((g0 - i) % N) + N) % N] = this.next(s); }
+    for (let k = N - 1; k >= 0; k--) { const s = this.may(0) ? 0 : 1; if (this.left(s)) this.ring[k] = this.next(s); } // はじめは全部のマスがうまっている
   }
   left(s) { return this.side[s].length - this.fed[s]; } // まだ待っている列の数
-  may(s) { return this.left(s) > 0 && (this.turn === s || !this.left(1 - s)); }
-  next(s) { const c = this.side[s][this.fed[s]++]; this.turn = this.left(s) && this.side[s][this.fed[s]] === c ? s : 1 - s; return c; } // 同じ色が続くあいだは同じ側から入る
+  // 空いたマスが入口に来たら、待っている猫がいれば必ず入る（ゆずり合いや人数の制限はない）
+  may(s) { return this.left(s) > 0; }
+  next(s) { return this.side[s][this.fed[s]++]; }
   get remaining() { return this.total - this.qi; }
 
   // ---- 駐車場 ----
@@ -150,7 +149,7 @@ export class Game {
   }
   update(dt) {
     const K = LOOP.lanes, N = LOOP.N, ev = [];
-    const step = LOOP.speed * dt, o0 = this.offset; let here = this.ringCount();
+    const step = LOOP.speed * dt, o0 = this.offset; 
     this.offset = (this.offset + step) % N;
     const crossed = (k, g) => ((((g - (k + o0)) % N) + N) % N) < step;
     const g = LOOP.gateU / LOOP.sp;
@@ -159,7 +158,7 @@ export class Game {
         const c = this.ring[k], v = this.seatFor(c);
         if (v) { v.incoming += K; this.qi += K; this.ring[k] = -1; for (let lane = 0; lane < K; lane++) ev.push({ type: 'board', id: v.id, color: c, lane, k, u: LOOP.gateU }); }
       }
-      for (let s = 0; s < 2; s++) if (crossed(k, LOOP.entry[s] / LOOP.sp) && here < this.hold && this.ring[k] < 0 && this.may(s)) { here++; this.ring[k] = this.next(s); ev.push({ type: 'feed', side: s, k }); }
+      for (let s = 0; s < 2; s++) if (crossed(k, LOOP.entry[s] / LOOP.sp) && this.ring[k] < 0 && this.may(s)) { this.ring[k] = this.next(s); ev.push({ type: 'feed', side: s, k }); }
     }
     return ev;
   }
@@ -191,7 +190,7 @@ export class Game {
     const want = new Set();
     for (let s = 0; s < 8; s++) { const id = this.slots[s]; if (id >= 0) { const v = this.vehicles[id]; if (v.count + v.incoming < v.cap) want.add(v.color); } }
     for (const c of this.ring) if (c >= 0 && want.has(c)) return 'playing';
-    const space = this.hold - this.ringCount();
+    const space = LOOP.N - this.ringCount();
     for (const s of [0, 1]) for (let i = 0; i < Math.min(this.left(s), space); i++) if (want.has(this.side[s][this.fed[s] + i])) return 'playing';
     return 'over';
   }
@@ -221,16 +220,16 @@ export function exitOrder(vs, rnd) {
 
 // ---------- 乗客の並び：クリアできる出庫順から作る ----------
 export function buildPassengers(vs, order, window, rnd) {
-  const q = [[], []], active = [];
+  const q = [], active = [];
   let k = 0;
   while (k < order.length || active.length) {
     while (active.length < window && k < order.length) { const v = vs[order[k++]]; active.push({ v, left: SIZES[v.size].cap / 4 }); }
-    const a = active[Math.floor(rnd() * active.length)], n = a.left <= 4 ? a.left : 3, s = q[0].length <= q[1].length ? 0 : 1; // 同じ色がまとまって来る。左右の列に分ける
-    for (let j = 0; j < n; j++) q[s].push(a.v.color);
+    const a = active[Math.floor(rnd() * active.length)], n = a.left <= 4 ? a.left : 3; // 同じ色がまとまって来る
+    for (let j = 0; j < n; j++) q.push(a.v.color);
     a.left -= n;
     if (!a.left) active.splice(active.indexOf(a), 1);
   }
-  return q;
+  const h = Math.ceil(q.length / 2); return [q.slice(0, h), q.slice(h)]; // のりばのすぐ先にある左の列が先に入り、なくなったら右の列
 }
 
 // ---------- 難易度 ----------
@@ -238,7 +237,7 @@ export function buildPassengers(vs, order, window, rnd) {
 export const jobRank = (n) => (n < 6 ? 0 : [1, 1, 1, 2, 0, 1, 1, 2, 1, 3][(n - 1) % 10]);
 export function params(n) {
   const k = jobRank(n), t = Math.min(1, n / 60);
-  return { rank: k, count: n < 6 ? 25 + n : Math.round(31 + t * 13 + k * 2), colors: n < 12 ? 7 : n < 30 ? 8 : 9, slots: n < 8 ? 5 : k > 1 ? 4 - (k === 3 && n > 40 ? 1 : 0) : n % 3 ? 5 : 4, hold: [20, 18, 16, 13][k], window: [2, 3, 3, 4][k], pL: n < 3 ? 0.1 : 0.2, pM: 0.36, shape: n < 4 ? n - 1 : n % SHAPES.length, hidden: n < 8 ? 0 : 0.08 + k * 0.06 };
+  return { rank: k, count: n < 6 ? 25 + n : Math.round(31 + t * 13 + k * 2), colors: n < 12 ? 7 : n < 30 ? 8 : 9, slots: n < 8 ? 5 : k > 1 ? 4 - (k === 3 && n > 40 ? 1 : 0) : n % 3 ? 5 : 4, window: [2, 3, 3, 4][k], pL: n < 3 ? 0.1 : 0.2, pM: 0.36, shape: n < 4 ? n - 1 : n % SHAPES.length, hidden: n < 8 ? 0 : 0.08 + k * 0.06 };
 }
 
 // ---------- 生成 ----------
@@ -262,7 +261,7 @@ export function place(n, seed) {
   vs.forEach((v, i) => { v.color = hue[i < P.colors ? i : Math.floor(rnd() * P.colors)]; });
   vs.forEach((v, i) => { if (rnd() < P.hidden && !scanPath(v, occ, i).clear) v.hidden = true; }); // ？の車は、道があくまで色が分からない
   const order = exitOrder(vs, rnd);
-  return { id: n, rank: P.rank, slots: P.slots, hold: P.hold, vehicles: vs, passengers: buildPassengers(vs, order, P.window, rnd), solution: order };
+  return { id: n, rank: P.rank, slots: P.slots, vehicles: vs, passengers: buildPassengers(vs, order, P.window, rnd), solution: order };
 }
 
 // ---------- 検証：実際にルールどおり遊ばせて最後までクリアできるか ----------

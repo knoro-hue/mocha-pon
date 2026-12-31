@@ -200,7 +200,7 @@ export class Job {
   }
   level(n) { this.lite = n; this.fit(); }
   start(n) {
-    this.n = n; this.stage = getJob(n); const g = (this.g = new Game(this.stage)); Object.assign(this, { done: false, tool: null, fast: 1, fly: [], bits: [], shift: [0, 0], join: {}, train: null, idle: 0, late: 0, saved: false }); this.world.clear();
+    this.n = n; this.stage = getJob(n); const g = (this.g = new Game(this.stage)); Object.assign(this, { done: false, tool: null, fast: 1, fly: [], bits: [], shift: [0, 0], join: {}, idle: 0, late: 0, saved: false }); this.world.clear();
     // バッグの少ない面では、画面いっぱいまで近づける
     let a = 9, b = -9, c = 9, d = -9; for (const v of g.vehicles) { const [x, z] = spin(v.x, v.z), q = v.ang + TURN, C = Math.abs(Math.cos(q)), S = Math.abs(Math.sin(q)), X = (v.len / 2) * C + 0.43 * S, Z = (v.len / 2) * S + 0.43 * C; a = Math.min(a, x - X); b = Math.max(b, x + X); c = Math.min(c, z - Z); d = Math.max(d, z + Z); }
     this.zo = { k: Math.min(1.75, 11 / (b - a), 9.8 / (d - c)), x: (a + b) / 2, z: (c + d) / 2, at: 0.02 }; this.gap = 0; this.sx = null; this.v = g.vehicles.map((v) => this.car(v)); this.pads = Array.from({ length: 8 }, (_, s) => this.pad(s)); this.lay(1); this.fit(); this.on.hud();
@@ -257,7 +257,7 @@ export class Job {
   watch(dt) { if (this.lock || this.done || dt <= 0) return; this.late = dt > 0.0235 ? this.late + dt : Math.max(0, this.late - dt * 0.7); if (this.late > 1.2 && this.res > 0.6) { this.late = -1; this.res *= 0.84; this.fit(); } }
   frame(dt) {
     const g = this.g; if (!g) return; this.watch(dt); this.lay(1 - Math.exp(-dt * 9)); if (!this.done && !this.lock) dt *= this.fast || 1; this.time += dt; this.idle += dt; const t = this.time;
-    if (!this.done && !this.lock) for (const e of g.update(dt)) { if (e.type === 'feed') { this.shift[e.side]++; this.join[e.k] = { s: e.side, t: 0 }; continue; } const p = loopPoint(e.u + (this.train ? this.train.dl[e.k] : 0) * RULE.sp + zig(e.lane)), w = (e.lane - 1.5) * LOOP.laneW; this.fly.push({ c: e.color, id: e.id, x: p.x - p.tz * w, z: p.z + p.tx * w, lane: e.lane, t: -0.07 * e.lane }); }
+    if (!this.done && !this.lock) for (const e of g.update(dt)) { if (e.type === 'feed') { this.shift[e.side]++; this.join[e.k] = { s: e.side, t: 0 }; continue; } const p = loopPoint(e.u + zig(e.lane)), w = (e.lane - 1.5) * LOOP.laneW; this.fly.push({ c: e.color, id: e.id, x: p.x - p.tz * w, z: p.z + p.tx * w, lane: e.lane, t: -0.07 * e.lane }); }
     for (const o of this.v) {
       const v = o.v; if (o.gone) continue; const G = o.G; let hop = 0, sx = 1, sy = 1, tilt = 0;
       if (v.hidden && v.state === 'board' && g.canExit(v.id)) { this.dye(o); play.pop(3); for (let i = 0; i < 5; i++) this.bit(19, o.x, 0.7, o.z, 0.5); }
@@ -274,12 +274,8 @@ export class Job {
     }
     // お客さん：輪と、左右の行列
     const { lanes: K, N, sp, laneW } = LOOP, go = this.done ? 0 : 1, START = 1.78, show = (c, x, z, yaw, a, w, D) => this.cat(c, x, 0, z, yaw, a, w, CAT, 0, D);
-    // 輪の猫は、1本の列につめて歩く。空きは先頭の前に1つにまとめる（dl=ルール上の場所からのずれ）。先頭を決めて、そこから後ろへ順に詰めるので、歩く速さがそろう
-    { const R = g.ring, M = (k) => ((k % N) + N) % N, first = !this.train, tr = (this.train ??= { dl: new Float32Array(N), head: 0, base: 0 }), dl = tr.dl; if (first) { let run = 0, best = -1; for (let i = 0; i < N * 2; i++) { const k = M(-i); if (R[k] < 0) run++; else { if (run > best) { best = run; tr.head = k; } run = 0; } } }
-      if (R[tr.head] < 0) for (let i = 1; i < N; i++) { const k = M(tr.head - i); if (R[k] >= 0) { tr.head = k; tr.base = dl[k]; break; } }
-      let holes = 0, sum = 0, n = 0, ahead = 99; for (let i = 0; i < N; i++) { const k = M(tr.head - i); if (R[k] < 0) { holes++; dl[k] = 0; continue; } const J = this.join[k], to = tr.base + holes; sum += holes; n++; if (first || (J && !J.t)) dl[k] = to; else { const e = (to - dl[k]) * Math.min(1, dt * 4.5); dl[k] += clamp(e, -7 * dt, 7 * dt); } const over = dl[k] - i - (ahead - 0.9); if (over > 0 && !first) dl[k] -= Math.min(over * Math.min(1, dt * 14), dt * 8); ahead = dl[k] - i; }
-      if (n) { const to = -sum / n; if (first) { for (let k = 0; k < N; k++) if (R[k] >= 0) dl[k] += to - tr.base; tr.base = to; } else tr.base += clamp(to - tr.base, -0.7, 0.7) * dt; } }
-    for (let k = 0; k < N; k++) { const c = g.ring[k], J = this.join[k]; if (J && (J.t += dt / (J.len ??= 0.34 + Math.abs(this.train.dl[k]) * 0.06)) >= 1) delete this.join[k]; if (c < 0) continue; for (let l = 0; l < K; l++) { const p = loopPoint((k + g.offset + this.train.dl[k]) * sp + zig(l)), q = J && J.t < 1 ? lanePoint(J.s, START - zig(l) * (J.s ? -1 : 1)) : null, u = q ? ease(J.t) : 1, w = (l - 1.5) * laneW; let x = p.x - p.tz * w, z = p.z + p.tx * w, yaw = Math.atan2(p.tx, p.tz); if (q) { const y0 = Math.atan2(q.fx, q.fz), dy = yaw - y0; yaw = y0 + Math.atan2(Math.sin(dy), Math.cos(dy)) * u; const e = J.s ? -w : w; x = q.x + q.nx * e + (x - q.x - q.nx * e) * u; z = q.z + q.nz * e + (z - q.z - q.nz * e) * u; } show(c, x, z, yaw, t * 13 + k * 1.9 + l * 0.8, go); } }
+    // 輪の猫は、自分のマスの真ん中にいるだけ。マスごと回る
+    for (let k = 0; k < N; k++) { const c = g.ring[k], J = this.join[k]; if (J && (J.t += dt / 0.34) >= 1) delete this.join[k]; if (c < 0) continue; for (let l = 0; l < K; l++) { const p = loopPoint((k + g.offset) * sp + zig(l)), q = J && J.t < 1 ? lanePoint(J.s, START - zig(l) * (J.s ? -1 : 1)) : null, u = q ? ease(J.t) : 1, w = (l - 1.5) * laneW; let x = p.x - p.tz * w, z = p.z + p.tx * w, yaw = Math.atan2(p.tx, p.tz); if (q) { const y0 = Math.atan2(q.fx, q.fz), dy = yaw - y0; yaw = y0 + Math.atan2(Math.sin(dy), Math.cos(dy)) * u; const e = J.s ? -w : w; x = q.x + q.nx * e + (x - q.x - q.nx * e) * u; z = q.z + q.nz * e + (z - q.z - q.nz * e) * u; } show(c, x, z, yaw, t * 13 + k * 1.9 + l * 0.8, go); } }
     // 左右の行列。1列＝同じ色の4匹
     for (const s of [0, 1]) { this.shift[s] = Math.max(0, this.shift[s] - dt * Math.max(5, this.shift[s] * 7)); const Q = g.side[s], from = g.fed[s], n = Math.min(24, Q.length - from), walk = this.shift[s] > 0.02; for (let j = 0; j < n; j++) { for (let l = 0; l < K; l++) { const p = lanePoint(s, START + (j + this.shift[s]) * sp - zig(l)), w = (l - 1.5) * laneW; show(Q[from + j], p.x + p.nx * w, p.z + p.nz * w, Math.atan2(p.fx, p.fz), t * (walk ? 13 : 2.4) + j * 1.7 + l * 0.9, walk ? 1 : 0.16, j > 2 ? this.D2 : this.D); } } }
     // バッグへ：手前へ跳ぶ → 着地して振り向く → たおれたふたを上って、入口から入る
