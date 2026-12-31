@@ -32,7 +32,7 @@ export const play = (lv, seed, bot, cap = 60, watch) => {
   const g = new Game({ ...lv, moves: cap }, seed), r = rng(seed ^ 0x5bd1e995);
   while (!g.won() && g.moves > 0) {
     for (let k = 0; k < 20 && !g.trio(); k++) if (!g.shuffle()) { if (g.anyMove()) break; return 999; }
-    const p = bot(g, r); if (!p || !g.tap(...p)) throw Error('tap'); settle(g); g.after(); watch?.(g);
+    const p = bot(g, r); if (!p || !g.tap(...p)) throw Error('tap'); settle(g); g.after(); if (g.belt.length) settle(g); watch?.(g);
   }
   return g.won() ? g.used : 999;
 };

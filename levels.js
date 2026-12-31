@@ -1,10 +1,10 @@
-// ステージの設計。形と仕掛けはここ、手数は moves.js（tools/tune.mjs が自動プレイで決める）
+// ステージ。1〜20面はここに手で書く。21面からは gen.js が組み立て、手数は tools/make.mjs が自動プレイで決める
 import { rng } from './engine.js';
-import { MOVES } from './moves.js';
-import { FIRST, STAGE } from './stages.js'; // tools/make.mjs が作って選んだ面
-export const COUNT = 60;
+import { FIRST, build, goalsOf, tier } from './gen.js'; // 21面からの盤の組み立て
+import { COUNT, EASY, CODE } from './stages.js'; // 選別ずみの種と手数
+export { COUNT };
 // 盤の形。# は盤の外
-export const SHAPE = {
+const SHAPE = {
   full: () => false,
   round: (x, y, w, h) => (x === 0 || x === w - 1) && (y === 0 || y === h - 1),
   oct: (x, y, w, h) => Math.min(x, w - 1 - x) + Math.min(y, h - 1 - y) < 2,
@@ -25,46 +25,30 @@ const PUT = {
 };
 // [横, 縦, 色数, 形, {仕掛け:置き方}, 毛色あつめ(色の数, 1色ごとの数), 魚の数]
 const L = [
-  [7, 7, 3, 'full', {}, [1, 14]],
-  [7, 7, 4, 'full', {}, [2, 14]],
-  [7, 7, 4, 'round', {}, [2, 20]],
-  [7, 8, 4, 'full', { box: 'floor2' }, null],
-  [7, 8, 4, 'round', {}, [3, 20]],
-  [7, 8, 4, 'full', { box: 'walls' }, [1, 20]],
-  [8, 8, 4, 'full', { mat: 'middle' }, null],
-  [8, 8, 4, 'oct', { mat: 'heart' }, [1, 20]],
-  [8, 8, 4, 'full', { box: 'corners' }, [2, 22]],
-  [8, 8, 5, 'full', { box: 'floor2' }, [2, 18]],
-  [7, 8, 4, 'full', {}, null, 3],
-  [8, 8, 4, 'ears', { balloon: 'bands' }, null],
-  [8, 8, 5, 'round', { balloon: 'check' }, null],
-  [8, 9, 5, 'full', { mat: 'floor3' }, null],
-  [8, 9, 5, 'full', { box: 'stairs' }, null, 2],
-  [9, 9, 5, 'oct', {}, [3, 28]],
-  [9, 8, 5, 'split', { box: 'floor2' }, null],
-  [8, 9, 5, 'full', { balloon: 'walls' }, [2, 20]],
-  [8, 9, 5, 'round', { mat: 'bands', box: 'corners' }, null],
-  [9, 9, 5, 'full', { Box: 'floor2' }, [1, 25]],
+  [9, 10, 3, 'full', {}, [1, 21]],
+  [9, 10, 4, 'full', {}, [2, 21]],
+  [9, 10, 4, 'round', {}, [2, 30]],
+  [9, 11, 3, 'full', { box: 'floor2' }, null],
+  [9, 11, 3, 'round', {}, [3, 30]],
+  [9, 11, 3, 'full', { box: 'walls' }, [1, 30]],
+  [9, 11, 4, 'full', { mat: 'middle' }, null],
+  [9, 11, 3, 'oct', { mat: 'heart' }, [1, 30]],
+  [9, 11, 3, 'full', { box: 'corners' }, [2, 33]],
+  [9, 11, 3, 'full', { box: 'floor2' }, [2, 27]],
+  [9, 11, 3, 'full', {}, null, 3],
+  [9, 11, 3, 'ears', { balloon: 'bands' }, null],
+  [9, 11, 3, 'round', { balloon: 'check' }, null],
+  [9, 11, 4, 'full', { mat: 'floor3' }, null],
+  [9, 11, 3, 'full', { box: 'stairs' }, null, 2],
+  [9, 11, 3, 'oct', {}, [3, 42]],
+  [9, 11, 3, 'split', { box: 'floor2' }, null],
+  [9, 11, 3, 'full', { balloon: 'walls' }, [2, 30]],
+  [9, 11, 4, 'round', { mat: 'bands', box: 'corners' }, null],
+  [9, 11, 3, 'full', { Box: 'floor2' }, [1, 36]],
 ];
-const WAYS = Object.keys(PUT), FORM = Object.keys(SHAPE);
-// 61面からは、調整ずみの 21〜60面の形をもとに、終わりなく続ける
-const base = (n) => (n <= COUNT ? n : 21 + ((n * 17 + Math.floor((n - 61) / 40) * 7) % 40));
-const recipe = (n) => {
-  if (n <= L.length) return L[n - 1];
-  const r = rng(n * 7919), pick = (a) => a[Math.floor(r() * a.length)], w = 7 + Math.floor(r() * 3), h = 8 + Math.floor(r() * 2),
-    kinds = ['box', 'mat', 'balloon', 'Box', 'Mat'], put = {}, a = pick(kinds);
-  put[a] = pick(WAYS);
-  if (n % 3 === 0) { const b = pick(kinds.filter((k) => k.toLowerCase() !== a.toLowerCase())); put[b] = pick(WAYS); }
-  return [w, h, 5, pick(FORM), put, n % 2 ? [1 + Math.floor(r() * 2), 18 + Math.floor(r() * 10)] : null, n % 5 === 1 ? 2 + Math.floor(r() * 3) : 0];
-};
 const SIGN = { box: 'b', Box: 'B', mat: 'm', Mat: 'M', balloon: 'o' };
-export function level(n, force) {
-  const s = STAGE[base(n) - FIRST];
-  if (s) { const map = s.map.split('/'), num = (re) => (s.map.match(re) || []).length, goals = { ...s.want };
-    for (const [k, re] of [['box', /b/gi], ['mat', /m/gi], ['balloon', /o/g], ['mouse', /n/g], ['web', /w/g]]) if (num(re)) goals[k] = num(re);
-    if (s.fish) goals.fish = s.fish;
-    return { n, v: 2, w: map[0].length, h: map.length, colors: s.colors, shift: s.shift, map, goals, fish: s.fish || 0, moves: s.moves + (n > COUNT ? 1 : 0), rank: s.rank, hard: s.rank > 1, aim: s.aim }; }
-  const [w, h, hue, form, put, want, fish] = recipe(base(n)), colors = force ?? MOVES[base(n) - 1]?.[1] ?? hue, map = [], goals = {}, r = rng(n * 31 + 5);
+export const easy = (n) => {
+  const [w, h, colors, form, put, want, fish = 0] = L[n - 1], map = [], r = rng(n * 31 + 5), more = {};
   for (let y = 0; y < h; y++) {
     let s = '';
     for (let x = 0; x < w; x++) {
@@ -75,12 +59,18 @@ export function level(n, force) {
     map.push(s);
   }
   // 魚は、はじめの1匹を上の段に置く
-  if (fish) { const x = 1 + Math.floor(r() * (w - 2)), y = map.findIndex((s) => s[x] !== '#'); if (map[y][x] === '.') map[y] = map[y].slice(0, x) + 'f' + map[y].slice(x + 1); goals.fish = fish; }
-  const all = map.join(''), num = (re) => (all.match(re) || []).length;
-  if (num(/b/gi)) goals.box = num(/b/gi);
-  if (num(/m/gi)) goals.mat = num(/m/gi);
-  if (num(/o/g)) goals.balloon = num(/o/g);
-  if (want) { const c = Array.from({ length: colors }, (_, i) => (i + n) % 5); // 使う毛色はステージごとにずらす
-    for (let i = 0; i < want[0]; i++) goals['c' + c.splice(Math.floor(r() * c.length), 1)[0]] = want[1]; }
-  return { n, v: 1, rank: n > 9 && n % 10 === 0 ? 2 : 1, w, h, colors, shift: n % 5, map, goals, fish: fish || 0, moves: (MOVES[base(n) - 1]?.[0] ?? 25) + (n > COUNT ? 1 : 0), hard: n > 9 && n % 10 === 0 };
+  if (fish) { const x = 1 + Math.floor(r() * (w - 2)), y = map.findIndex((s) => s[x] !== '#'); map[y] = map[y].slice(0, x) + 'f' + map[y].slice(x + 1); }
+  if (want) { const c = Array.from({ length: colors }, (_, i) => (i + n) % 5); for (let i = 0; i < want[0]; i++) more['c' + c.splice(Math.floor(r() * c.length), 1)[0]] = want[1]; }
+  return { w, h, colors, shift: n % 5, map, goals: goalsOf(map, more, fish), fish };
+};
+const NUM = (c) => '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_'.indexOf(c);
+// 最後の面より先は、21面からの波をくり返す
+const base = (n) => (n <= COUNT ? n : FIRST + ((n - FIRST) % (COUNT - FIRST + 1)));
+// 1=ふつう 2=むずかしい 3=ちょうムズ。盤を作らずに分かる
+export const rankOf = (n) => (n < FIRST ? (n % 10 === 0 ? 2 : 1) : Math.max(1, tier(base(n))));
+let last = null;
+export function level(n) {
+  if (last?.n === n) return last;
+  const b = base(n), at = (b - FIRST) * 3, s = b < FIRST ? easy(b) : build(b, NUM(CODE[at]) * 64 + NUM(CODE[at + 1]));
+  return (last = { belt: [], ...s, n, v: 3, moves: b < FIRST ? EASY[b - 1] : NUM(CODE[at + 2]), rank: rankOf(n), hard: rankOf(n) > 1 });
 }

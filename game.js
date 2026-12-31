@@ -1,6 +1,7 @@
 // 画面と進行。ルールは engine.js、絵は art.js
 import { RUSH, Game, giftFor } from './engine.js';
-import { level, COUNT } from './levels.js';
+import { level, rankOf, COUNT } from './levels.js';
+import { DEBUT } from './gen.js';
 import { COLOR, INK, RAINBOW, Pet, sprite, resize, icon, portrait, coatOf, sky, drawPaw, hand, drawStar, rocket } from './art.js';
 import { play, music, playing, SONGS, setSound, wake, voice, lips, hush } from './sound.js';
 import { VOICE } from './voice.js';
@@ -15,11 +16,11 @@ const COMBO = { dash2: 'ダブルロケット！', yarnDash: 'ばくだんロケ
 const TOOLS = { punch: ['パンチ', '1マスこわす', 120], lane: ['ロケット', '横1列を消す', 180], mix: ['ふみふみ', '肉球でふんで並びをまぜる', 100] };
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
 const EMPTY = () => ({ stars: {}, coins: 200, tools: { punch: 2, lane: 2, mix: 2 }, sound: 2, bgm: { town: 'home2', play: 'cozy' }, gift: '', login: 0, day: '', quest: {}, run: null,
-  own: [], wear: {}, pals: ['tora'], team: ['tora'], walls: ['cream'], floors: ['wood'], goods: ['window', 'ball'], town: null, box: {}, room: { wall: 'cream', floor: 'wood', items: { window: [0.24, 0.42], ball: [0.66, 0.92] }, owner: [0.74, 0.45] } });
+  own: [], wear: {}, pals: ['tora'], team: ['tora'], walls: ['cream'], floors: ['wood'], goods: ['window', 'ball'], job: { n: 1, items: { slot: 2, lift: 2, mix: 2 } }, town: null, box: {}, room: { wall: 'cream', floor: 'wood', items: { window: [0.24, 0.42], ball: [0.66, 0.92] }, owner: [0.74, 0.45] } });
 let S = EMPTY(), TEST = false, onCloud = false;
 const INF = 9999999, money = () => (TEST ? '∞' : S.coins);
 // 古い版や一部だけのデータでも、足りない所を補って読む
-const fill = (s) => { const e = EMPTY(); return s ? { ...e, ...s, tools: { ...e.tools, ...s.tools }, bgm: { ...e.bgm, ...s.bgm }, room: { ...e.room, ...s.room }, run: s.run?.g ? s.run : null } : e; };
+const fill = (s) => { const e = EMPTY(); return s ? { ...e, ...s, tools: { ...e.tools, ...s.tools }, bgm: { ...e.bgm, ...s.bgm }, room: { ...e.room, ...s.room }, job: { ...e.job, ...s.job, items: { ...e.job.items, ...s.job?.items } }, run: s.run?.g ? s.run : null } : e; };
 let atStart = true, saved = false; // スタート画面を開いているか、この端末にセーブがあったか
 const store = () => { if (atStart && !saved) return false; /* 始める前の空のデータで、続きを上書きしない */ S.at = Date.now(); if (TEST) S.coins = INF; const ok = write(TEST ? TESTKEY : KEY, S); if (!TEST) push(S); return ok; };
 const QUEST = [
@@ -29,7 +30,7 @@ const QUEST = [
 ];
 const roll = () => { if (S.day !== today()) { S.day = today(); S.quest = { cat: 0, sp: 0, win: 0, took: [] }; } };
 const count = (k, n = 1) => { roll(); const q = QUEST.find((e) => e.k === k), was = S.quest[k]; S.quest[k] += n; if (was < q.need && S.quest[k] >= q.need) toast(`お題クリア！「${q.name}」`); };
-const next = () => { let n = 1; while (S.stars[n]) n++; return n; }; // 61面からも、終わりなく続く
+const next = () => { let n = 1; while (S.stars[n]) n++; return n; }; // 10000面より先も、終わりなく続く
 
 // ---- 小窓 ----
 const card = $('card'), veil = $('veil');
@@ -47,8 +48,8 @@ const open = (html, onX) => {
 const close = () => { veil.hidden = true; shut = null; last?.focus?.({ preventScroll: true }); };
 veil.onclick = (e) => { if (e.target === veil && shut) shut(); };
 const mark = (p) => `data-i='${JSON.stringify(p)}'`;
-const goalPiece = (k) => (k[0] === 'c' && k.length === 2 ? { k: 'cat', c: +k[1] } : { k, hp: 1, n: 1 });
-const goalName = (k) => (k[0] === 'c' && k.length === 2 ? COLOR[+k[1]].name : { box: '段ボール', mat: '布団', balloon: '風船', fish: 'おさかな', mouse: 'ネズミ', web: 'からまり毛糸' }[k]);
+const goalPiece = (k) => (k === 'big' ? { k, mini: 1 } : k === 'cbox' || k === 'chest' ? { k } : k === 'ice' ? { k, hp: 2, c: 1 } : k[0] === 'c' && k.length === 2 ? { k: 'cat', c: +k[1] } : { k, hp: 1, n: 1 });
+const goalName = (k) => (k[0] === 'c' && k.length === 2 ? COLOR[+k[1]].name : { box: '段ボール', mat: '布団', balloon: '風船', fish: 'おさかな', mouse: 'ネズミ', web: 'からまり毛糸', ice: '氷', cbox: '色つき箱', chest: '宝箱', big: '大きな箱' }[k]);
 const starSvg = (n, go) => `<div class="stars${go && !calm ? ' go' : ''}">` + [0, 1, 2].map((i) => `<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 3l5.2 10.8 11.8 1.6-8.6 8.2 2.1 11.8L20 29.7 9.5 35.4l2.1-11.8L3 15.400l11.800-1.600z" fill="${i < n ? '#ffdb70' : '#f3e9d9'}" stroke="${i < n ? INK : '#cbb9a5'}" stroke-width="2.500" stroke-linejoin="round"/></svg>`).join('') + '</div>';
 
 // ---- 題名の画面 ----
@@ -59,18 +60,20 @@ $('sound').onclick = $('sound2').onclick = () => { S.sound = (S.sound + 2) % 3; 
 let no3d = false;
 const home = () => { if (no3d) title(); else goTown(); };
 const title = () => {
-  roll(); dress(); $('room').hidden = $('town').hidden = true; $('home').hidden = false; $('play').hidden = $('fx').hidden = $('bed').hidden = true; hush(); fitCast(); song('town');
+  roll(); dress(); $('room').hidden = $('town').hidden = $('job').hidden = true; $('home').hidden = false; $('play').hidden = $('fx').hidden = $('bed').hidden = true; hush(); fitCast(); song('town');
   $('coins').textContent = money();
   const n = next();
   $('go').innerHTML = S.run ? `つづきから<small>パズル ステージ${S.run.n}</small>` : `パズル<small>ステージ ${n}</small>`; $('gotown').innerHTML = `まちづくり<small>コイン ${S.coins}枚</small>`;
   $('go').onclick = () => { play.tap(); if (S.run) start(S.run.n, S.run); else brief(n); };
   $('daily').className = S.gift !== today() || QUEST.some((q) => S.quest[q.k] >= q.need && !S.quest.took.includes(q.k)) ? 'dot' : '';
 };
-$('stages').onclick = () => {
-  const n = next();
-  open(`<h2>ステージ</h2><p>★ ${Object.values(S.stars).reduce((a, b) => a + b, 0)}</p><div class="lvs">` + Array.from({ length: Math.max(COUNT, n) }, (_, i) => { const k = i + 1, s = S.stars[k] || 0; return `<button data-n="${k}" class="pop ${k === n && !s ? 'now' : level(k).hard ? 'hard' : ''}" ${k > n ? 'disabled' : ''} aria-label="ステージ${k} 星${s}">${k}<small>${'★'.repeat(s)}</small></button>`; }).join('') + '</div>', close);
-  card.querySelectorAll('[data-n]').forEach((b) => (b.onclick = () => brief(+b.dataset.n)));
-  card.querySelector('.now')?.scrollIntoView({ block: 'center' });
+const PAGE = 100;
+$('stages').onclick = () => listing();
+const listing = (at) => { // 100面ずつ見せる
+  const n = next(), end = Math.max(COUNT, n), page = Math.max(0, Math.min(Math.ceil(end / PAGE) - 1, at ?? Math.floor((n - 1) / PAGE))), a = page * PAGE;
+  open(`<h2>ステージ</h2><p>★ ${Object.values(S.stars).reduce((x, y) => x + y, 0)}　ぜんぶで${COUNT}面</p><div class="pager"><button id="pp" aria-label="前の100面" ${page ? '' : 'disabled'}>◀</button><b>${a + 1}〜${Math.min(end, a + PAGE)}</b><button id="pn" aria-label="次の100面" ${(page + 1) * PAGE < end ? '' : 'disabled'}>▶</button></div><div class="lvs">` + Array.from({ length: Math.min(PAGE, end - a) }, (_, i) => { const k = a + i + 1, s = S.stars[k] || 0; return `<button data-n="${k}" class="pop ${k === n && !s ? 'now' : rankOf(k) > 2 ? 'top' : rankOf(k) > 1 ? 'hard' : ''}" ${k > n ? 'disabled' : ''} aria-label="ステージ${k} 星${s}">${k}<small>${'★'.repeat(s)}</small></button>`; }).join('') + '</div>', close);
+  card.querySelectorAll('[data-n]').forEach((b) => (b.onclick = () => brief(+b.dataset.n))); $('pp').onclick = () => { play.tap(); listing(page - 1); }; $('pn').onclick = () => { play.tap(); listing(page + 1); };
+  if (at === undefined) card.querySelector('.now')?.scrollIntoView({ block: 'center' });
 };
 // ログインボーナス。7日で1周。休んでも、続きの日から押せる
 const BONUS = [{ coin: 100 }, { coin: 120 }, { coin: 100, tool: 'punch' }, { coin: 150 }, { coin: 100, tool: 'lane' }, { coin: 200 }, { coin: 500, tool: 'all' }];
@@ -105,12 +108,12 @@ let toastT = 0; const toast = (t) => { const e = $('toast'); e.textContent = t; 
 $('daily').onclick = daily; $('quest').onclick = () => { play.tap(); daily(); };
 $('about').onclick = () => open(`<h2>遊び方</h2><div class="how"><p>同じ色が3個以上つながった所をタップ。目標を集めたらクリアです。</p><ul>
 <li ${mark({ k: 'dash', d: 'h', c: 0 })}><span><b>ロケット</b>：5個以上で登場。1列を消して飛ぶ</span></li><li ${mark({ k: 'yarn', c: 2 })}><span><b>爆弾</b>：7個以上。まわり1マス（3×3）を消す。爆弾どうしなら3マス先まで</span></li><li ${mark({ k: 'bell', c: 3 })}><span><b>にじ玉</b>：9個以上。ふちの色のブロックをぜんぶ消す。爆弾やロケットと合体すると、その色のブロックが全部、爆弾やロケットに変わる</span></li></ul><p>ブロックの絵がロケットなどに変わったら、押すとそれができる合図です。</p><p>必殺どうしがとなり合うと、合体してもっと派手になります。</p>
-<ul><li ${mark({ k: 'box', hp: 1 })}><span>となりで消すとこわれる。リボンつきは2回</span></li><li ${mark({ k: 'mat', n: 1 })}><span>その場所のブロックを消すとはがれる。桃色は2枚</span></li><li ${mark({ k: 'fish' })}><span>いちばん下まで落とす</span></li><li ${mark({ k: 'mouse' })}><span><b>ネズミ</b>：1手ごとに、押した所から遠くへ逃げる。すみへ追いつめて、となりで消す</span></li><li ${mark({ k: 'web' })}><span><b>からまり毛糸</b>：となりで消すとほどける。1つもほどけなかった手は、1マス広がる</span></li></ul>
-<h3>セーブ</h3><p>メニューの「セーブ・引き継ぎ」で、別のブラウザや端末へ続きを移せます。</p><h3>まちづくり</h3><p>最初の画面が町です。パズルで稼いだコインで、つぎの建物を順番に建てていきます。右上の矢印で町を回せます。建てるとお話が進み、章が終わると土地が広がります。お店をタップすると、1日1回売上をもらえて、中ものぞけます。章が進むほど、パズルのコインも増えます。</p><p>「おへや」では服・友達・家具を買えます。部屋の家具やかいぬしをタップすると、もちゃが遊びに行きます。友達は、町におうちを建てると呼べる数が増えます。</p><h3>出典</h3><p>猫「もちゃ」の元の姿：<a href="https://knoro-hue.github.io/shukkin-musou/" target="_blank" rel="noopener">出勤無双</a>。3D表示：three.js（MIT License）。BGM（CC0・OpenGameArt）：${SONGS.map((s) => `${s[5]}「${s[4]}」`).join('、')}。</p><p>もちゃの声：<a href="https://soalunashosya.jimdofree.com/" target="_blank" rel="noopener">フリーボイス素材屋すぱらんど。/すぱるな瀟洒</a></p></div>`, close);
+<ul><li ${mark({ k: 'box', hp: 1 })}><span>となりで消すとこわれる。リボンつきは2回</span></li><li ${mark({ k: 'mat', n: 1 })}><span>その場所のブロックを消すとはがれる。桃色は2枚</span></li><li ${mark({ k: 'fish' })}><span>いちばん下まで落とす</span></li><li ${mark({ k: 'mouse' })}><span><b>ネズミ</b>：1手ごとに、押した所から遠くへ逃げる。すみへ追いつめて、となりで消す</span></li><li ${mark({ k: 'web' })}><span><b>からまり毛糸</b>：となりで消すとほどける。1つもほどけなかった手は、1マス広がる</span></li><li ${mark({ k: 'ice', hp: 2, c: 3 })}><span><b>氷</b>：となりで2回消すととける。中のブロックは、とけるまで動かない</span></li><li ${mark({ k: 'cbox', c: 0 })}><span><b>色つき箱</b>：となりで同じ色を消すとこわれる。必殺ならどの色でもこわせる</span></li><li ${mark({ k: 'key' })}><span><b>鍵と宝箱</b>：鍵をいちばん下か、宝箱の上まで落とすと開き、ロケットになる</span></li><li ${mark({ k: 'big', mini: 1 })}><span><b>大きな箱</b>：数字の分だけ、となりで消すとこわれる。大きい塊ほど一度にへる</span></li></ul><p><b>ベルト</b>：1手ごとに、その段が矢印の向きへ1マス動く。はしのブロックは反対がわから出てくる。</p><p><b>ワープ穴</b>：穴に落ちたブロックは、同じ色の穴の下から出てくる。</p>
+<h3>セーブ</h3><p>メニューの「セーブ・引き継ぎ」で、別のブラウザや端末へ続きを移せます。</p><h3>まちづくり</h3><p>最初の画面が町です。パズルで稼いだコインで、つぎの建物を順番に建てていきます。右上の矢印で町を回せます。建てるとお話が進み、章が終わると土地が広がります。お店をタップすると、1日1回売上をもらえて、中ものぞけます。章が進むほど、パズルのコインも増えます。</p><h3>アルバイト</h3><p>「アルバイトする」では、おむかえ係の仕事でコインをかせげます。車を矢印の向きに出して、同じ色のお客さんを乗せます。</p><p>「おへや」では服・友達・家具を買えます。部屋の家具やかいぬしをタップすると、もちゃが遊びに行きます。友達は、町におうちを建てると呼べる数が増えます。</p><h3>出典</h3><p>猫「もちゃ」の元の姿：<a href="https://knoro-hue.github.io/shukkin-musou/" target="_blank" rel="noopener">出勤無双</a>。3D表示：three.js（MIT License）。BGM（CC0・OpenGameArt）：${SONGS.map((s) => `${s[5]}「${s[4]}」`).join('、')}。</p><p>もちゃの声：<a href="https://soalunashosya.jimdofree.com/" target="_blank" rel="noopener">フリーボイス素材屋すぱらんど。/すぱるな瀟洒</a></p></div>`, close);
 const RANK = { 2: 'むずかしい', 3: 'ちょうムズ！' };
 const brief = (n, off = close) => {
-  const lv = level(n), go = () => { close(); start(n); };
-  open(`<h2>ステージ ${n}</h2>${RANK[lv.rank] ? `<p class="rank r${lv.rank}">${RANK[lv.rank]}<small>コイン ${lv.rank}倍</small></p>` : ''}${starSvg(S.stars[n] || 0)}<div class="want">${Object.entries(lv.goals).map(([k, v]) => `<span ${mark(goalPiece(k))}>${v}</span>`).join('')}</div><p>${lv.moves}手以内に集めよう</p>${S.run ? '<p>途中のステージは消えます。</p>' : ''}<button class="big pop" id="ok">スタート</button>`, off);
+  const lv = level(n), go = () => { close(); start(n); }, news = Object.values(DEBUT).includes(n);
+  open(`<h2>ステージ ${n}</h2>${news ? '<p class="rank new">あたらしい仕掛け！</p>' : ''}${RANK[lv.rank] ? `<p class="rank r${lv.rank}">${RANK[lv.rank]}<small>コイン ${lv.rank}倍</small></p>` : ''}${starSvg(S.stars[n] || 0)}<div class="want">${Object.entries(lv.goals).map(([k, v]) => `<span ${mark(goalPiece(k))}>${v}</span>`).join('')}</div><p>${lv.moves}手以内に集めよう</p>${S.run ? '<p>途中のステージは消えます。</p>' : ''}<button class="big pop" id="ok">スタート</button>`, off);
   $('ok').onclick = () => { play.tap(); go(); };
 };
 
@@ -139,7 +142,7 @@ const fit = () => {
   fitCast(); if (!G || $('play').hidden) return;
   const b = board.getBoundingClientRect(), z = fx.getBoundingClientRect(); innerWidth0 = innerWidth; innerHeight0 = innerHeight; dpr = Math.min(2, devicePixelRatio || 1);
   fx.width = innerWidth * dpr; fx.height = innerHeight * dpr; fx.style.width = innerWidth + 'px'; fx.style.height = innerHeight + 'px';
-  cell = Math.floor(Math.min((b.width - 14) / G.w, (b.height - 22) / G.h, 64));
+  cell = Math.floor(Math.min((b.width - 14) / G.w, (b.height - 20) / G.h, 64));
   ox = Math.round(b.left - z.left + (b.width - cell * G.w) / 2); oy = Math.round(b.top - z.top + (b.height - cell * G.h) / 2);
   resize(cell * dpr); under();
 };
@@ -150,9 +153,18 @@ const level0 = () => { if (!/^(INPUT|TEXTAREA)$/.test(document.activeElement?.ta
 const under = () => { // 盤の下じき。別の層に1度だけ描く
   const m = 16, W = G.w * cell + m * 2, H = G.h * cell + m * 2; bed.width = W * dpr; bed.height = H * dpr; Object.assign(bed.style, { width: W + 'px', height: H + 'px', left: ox - m + 'px', top: oy - m + 'px' });
   const c = bed.getContext('2d'); c.scale(dpr, dpr); c.translate(m, m);
-  const all = (grow, col, rad) => { c.fillStyle = col; for (let y = 0; y < G.h; y++) for (let x = 0; x < G.w; x++) if (!G.hole[y][x]) { c.beginPath(); c.roundRect(x * cell - grow, y * cell - grow, cell + grow * 2, cell + grow * 2, rad); c.fill(); } };
+  const all = (grow, col, rad) => { c.fillStyle = col; for (let y = 0; y < G.h; y++) for (let x = 0; x < G.w; x++) if (!G.hole[y][x] || gate(x, y)) { c.beginPath(); c.roundRect(x * cell - grow, y * cell - grow, cell + grow * 2, cell + grow * 2, rad); c.fill(); } };
+  const gate = (x, y) => /[PQ]/.test(G.lv.map[y][x]);
   all(10, INK, 17); all(7, '#fffaf1', 14); all(2, '#efdfca', 9);
   for (let y = 0; y < G.h; y++) for (let x = 0; x < G.w; x++) if (!G.hole[y][x]) { c.fillStyle = '#f7ebda'; c.beginPath(); c.roundRect(x * cell + 1.5, y * cell + 1.5, cell - 3, cell - 3, cell * 0.25); c.fill(); }
+  for (const [y, d] of G.belt) { // ベルト
+    c.fillStyle = '#8c93a8'; c.beginPath(); c.roundRect(-4, y * cell + 1, G.w * cell + 8, cell - 2, cell * 0.2); c.fill(); c.fillStyle = '#b9c0d4'; c.fillRect(-2, y * cell + cell * 0.1, G.w * cell + 4, cell * 0.8); c.strokeStyle = '#fff'; c.lineWidth = cell * 0.13; c.lineCap = c.lineJoin = 'round';
+    for (let x = 0; x < G.w; x++) { const X = (x + 0.5) * cell, Y = (y + 0.5) * cell, a = cell * 0.17 * d; c.beginPath(); c.moveTo(X - a, Y - cell * 0.24); c.lineTo(X + a, Y); c.lineTo(X - a, Y + cell * 0.24); c.stroke(); }
+    c.fillStyle = '#f0657b'; for (const X of [-9, G.w * cell + 9]) { c.beginPath(); c.moveTo(X + 6 * d, (y + 0.5) * cell); c.lineTo(X - 5 * d, (y + 0.5) * cell - 8); c.lineTo(X - 5 * d, (y + 0.5) * cell + 8); c.closePath(); c.fill(); c.strokeStyle = INK; c.lineWidth = 2; c.stroke(); }
+  }
+  for (let y = 0; y < G.h; y++) for (let x = 0; x < G.w; x++) if (gate(x, y)) { // ワープ穴。同じ色どうしがつながる
+    const X = (x + 0.5) * cell, Y = (y + 0.5) * cell, [a, b, d] = G.lv.map[y][x] === 'P' ? ['#6b4fc9', '#a98bff', '#e2d6ff'] : ['#1f8f86', '#58cfc2', '#d2fbf4']; c.fillStyle = INK; c.beginPath(); c.arc(X, Y, cell * 0.47, 0, 7); c.fill(); c.fillStyle = b; c.beginPath(); c.arc(X, Y, cell * 0.42, 0, 7); c.fill(); c.fillStyle = a; c.beginPath(); c.arc(X, Y, cell * 0.31, 0, 7); c.fill(); c.strokeStyle = d; c.lineWidth = cell * 0.06; c.lineCap = 'round'; c.beginPath(); for (let i = 0; i <= 40; i++) { const t = i / 40, r = cell * 0.36 * (1 - t * 0.9), k = t * 11; c[i ? 'lineTo' : 'moveTo'](X + Math.cos(k) * r, Y + Math.sin(k) * r); } c.stroke();
+  }
 };
 const hud = () => {
   $('mvn').textContent = G.moves; $('mv').classList.toggle('low', G.moves <= 5);
@@ -160,13 +172,13 @@ const hud = () => {
 };
 const goals = () => { $('goals').innerHTML = ''; for (const k in shown) { const d = document.createElement('div'); d.className = 'goal pop'; d.id = 'g-' + k; d.title = goalName(k); const t = document.createElement('span'); d.append(icon(goalPiece(k)), t); $('goals').append(d); tick(k); } };
 const tick = (k) => { const d = $('g-' + k); if (!d) return; d.lastChild.textContent = shown[k] > 0 ? shown[k] : 'OK'; d.classList.toggle('done', shown[k] <= 0); };
-const LESSON = { 1: '同じ色が3個以上つながった所をタップ！', 2: '5個以上でロケットができるよ', 3: '7個で爆弾、9個でにじ玉！', 4: '段ボールは、となりを消すとこわれるよ', 6: '必殺どうしをくっつけてタップ！', 7: '布団は、その場所を消すとはがれるよ', 11: 'おさかなは、いちばん下まで落とそう', 12: '風船は、となりを消すと割れるよ', 21: 'ネズミは逃げるよ、となりを消そう', 36: '毛糸は広がるよ、となりを消そう' };
+const LESSON = { 1: '同じ色が3個以上つながった所をタップ！', 2: '5個以上でロケットができるよ', 3: '7個で爆弾、9個でにじ玉！', 4: '段ボールは、となりを消すとこわれるよ', 6: '必殺どうしをくっつけてタップ！', 7: '布団は、その場所を消すとはがれるよ', 11: 'おさかなは、いちばん下まで落とそう', 12: '風船は、となりを消すと割れるよ', 21: 'ネズミは逃げるよ、となりを消そう', 36: '毛糸は広がるよ、となりを消そう', 51: '氷は、となりを2回消すととけるよ', 66: '色つき箱は、同じ色で消そう', 81: '鍵を下まで落とすと宝箱が開くよ', 96: '大きな箱は、数字の分だけ消そう', 111: 'ベルトは、1手ごとに動くよ', 126: 'ワープ穴は、同じ色の穴とつながるよ' };
 const start = (n, saved) => {
   token++; wake(); const lv = level(n); if (saved && (saved.v || 1) !== lv.v) saved = null; // 面の中身が変わっていたら、はじめから
   try { G = saved ? Game.load(lv, saved.g) : new Game(lv, (Math.random() * 2 ** 32) >>> 0); } catch { G = new Game(lv, Date.now() >>> 0); }
   V = new Map(); line = []; bits = []; runs = []; flies = []; rings = []; glow = []; words = []; booms = []; orb = null; stomps = []; debris = []; shards = []; nova = null; tilt = 0; bed.style.transform = ''; flash = null; dim = dimTo = slow = 0; tool = null; busy = over = false; cur = null; idle = now; shake = 0; nag = 0; lesson = ''; bubble = quiet = 0;
   shown = { ...G.goals }; mats = G.mat.map((r) => [...r]);
-  G.grid.forEach((r, y) => r.forEach((p, x) => { if (p) see(p, x, saved ? y : y - G.h - 1, { ty: y, wait: saved ? 0 : x * 0.03 + (G.h - 1 - y) * 0.035 }); }));
+  G.grid.forEach((r, y) => r.forEach((p, x) => { const b = p?.k === 'big' ? 0.5 : 0; if (p && (!b || (p.x === x && p.y === y))) see(p, x + b, (saved ? y : y - G.h - 1) + b, { ty: y + b, wait: saved ? 0 : x * 0.03 + (G.h - 1 - y) * 0.035 }); }));
   dress(); $('home').hidden = $('town').hidden = true; $('play').hidden = fx.hidden = bed.hidden = false; $('lvname').textContent = `ステージ ${n}`; song('play');
   goals(); hud(); fit(); hints(); mood('sit', 0); text(''); tip(LESSON[n] && !S.stars[n] ? LESSON[n] : '');
   S.run = { n, v: lv.v, g: G.save() }; store(); if (saved) check();
@@ -176,7 +188,7 @@ const mood = (p, s) => { const m = p === 'sit' ? 'idle' : p === 'swipe' ? 'point
 const wait = (ms) => new Promise((r) => line.push({ at: now + ms / 1000, f: r }));
 const puff = (x, y, c, n = 7) => { if (calm) n = 2; for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, v = 2 + Math.random() * 5; spark(thick(), { x: px(x), y: py(y), z: Math.random() < 0.3 && tilt > 0.1 ? 1.6 : 0, vx: Math.cos(a) * v * cell, vy: Math.sin(a) * v * cell - cell * 2, t: 0, l: 0.45 + Math.random() * 0.25, c, r: (0.06 + Math.random() * 0.08) * cell, k: i % 3, a: Math.random() * 6 }); } };
 const word = (s, x, y, size, c, l = 0.95) => words.push({ s, x: Math.max(size * 1.4, Math.min(innerWidth - size * 1.4, px(x))), y: py(y), size, c, t: 0, l, r: (Math.random() - 0.5) * 0.2 });
-const PUFF = { balloon: '#ffb27c', mouse: '#c6d0e0', web: '#f6a5bd' };
+const PUFF = { balloon: '#ffb27c', mouse: '#c6d0e0', web: '#f6a5bd', cbox: '#fffaf1' };
 // できごとを、時刻どおりに画面へ出す
 const show = (ev) => {
   let end = 0, pops = 0;
@@ -200,6 +212,11 @@ const show = (ev) => {
         case 'mat': mats[e.y][e.x] = e.n; puff(e.x, e.y, '#fff6e4', 6); break;
         case 'flee': { const o = V.get(e.o), [a, b] = e.to; if (v) Object.assign(v, { fx: v.x, fy: v.y, ft: 0, x: a, y: b, ty: b }); if (o) Object.assign(o, { fx: o.x, fy: o.y, ft: 0, x: e.x, y: e.y, ty: e.y }); play.flee(); break; }
         case 'grow': V.delete(e.old); see(e.p, e.x, e.y, { s: 0.2 }); shown.web = (shown.web || 0) + 1; tick('web'); puff(e.x, e.y, '#f6a5bd', 5); play.grow(); break;
+        case 'belt': e.row.forEach((p, x) => { const w = p && V.get(p), a = (x + e.d + G.w) % G.w; if (w) Object.assign(w, { fx: a - e.d, fy: e.y, ft: 0, x: a, y: e.y, ty: e.y, wy: 0 }); }); play.belt(); break;
+        case 'ice': if (v) v.sv += 5; puff(e.x, e.y, '#d6f3ff', 6); play.ice(); break;
+        case 'thaw': V.delete(e.old); see(e.p, e.x, e.y, { s: 0.75 }); puff(e.x, e.y, '#bfeaff', 10); play.ice(); break;
+        case 'big': puff(e.x + 0.5, e.y + 0.5, '#d99b58', e.hp ? 8 : 26); play.box(); if (e.hp) { if (v) v.sv += 3; } else { if (nova && !calm) shatter(e.p, e.x + 0.5, e.y + 0.5); V.delete(e.p); rings.push({ x: e.x + 0.5, y: e.y + 0.5, t: 0, l: 0.5, R: 2.4, c: '#ffe27a' }); shake = Math.max(shake, 0.35); } break;
+        case 'open': glow.push({ x: e.from[0], y: e.from[1], a: e.x, b: e.y, t: 0.01, c: '#ffd65c', bend: 1 }); V.delete(e.old); see(e.p, e.x, e.y, { s: 0.3 }); puff(e.x, e.y, '#ffe066', 14); rings.push({ x: e.x, y: e.y, t: 0, l: 0.5, R: 2, c: '#ffe27a' }); play.make(); break;
         case 'catch': if (v) V.delete(e.p); play.ring(); break;
         case 'goal': if (e.key[0] === 'c' && e.key.length === 2) count('cat'); if (e.hit && $('g-' + e.key)) { const r = $('g-' + e.key).firstChild.getBoundingClientRect(); const s = proj(px(e.x), py(e.y)); flies.push({ x: s[0], y: s[1], a: r.left + r.width / 2, b: r.top + r.height / 2, t: 0, key: e.key, p: goalPiece(e.key), side: Math.random() - 0.5, star: nova && !calm ? RAINBOW[Math.floor(Math.random() * 6)] : null }); } break;
       }
@@ -213,7 +230,7 @@ const flat = () => [...V.values()].every((v) => v.y === v.ty && !v.wait);
 const drop = async (id) => { dimTo = 0; // 落下と補充。魚が取れたら、もう一度
   for (let i = 0; i < 12; i++) {
     const { fall, ev } = G.settle(); let far = 0;
-    for (const f of fall) { const v = V.get(f.p) || see(f.p, f.x, f.from); v.ty = f.to; v.x = f.x; v.wait = (G.h - f.to) * 0.014; far = Math.max(far, f.to - f.from); }
+    for (const f of fall) { const v = V.get(f.p) || see(f.p, f.x, f.from); v.ty = f.to; v.x = f.x; v.wx = f.x0; v.wy = f.wy || 0; v.wait = (G.h - f.to) * 0.014; far = Math.max(far, f.to - f.from); }
     if (fall.length) { while (!flat()) { await wait(0.1); if (id !== token) return; } play.land(); }
     if (!ev.length) break;
     await wait(show(ev) + 120); if (id !== token) return;
@@ -223,7 +240,7 @@ const turn = async (ev, extra = 20) => {
   const id = token, low = G.moves; busy = true; idle = now; nag = 0; hints(true); hud(); S.run = { n: G.lv.n, v: G.lv.v, g: null };
   await wait(show(ev) + extra); dimTo = 0; if (id !== token) return;
   await drop(id); if (id !== token) return;
-  const more = G.after(); if (more.length) { await wait(show(more) + 300); if (id !== token) return; } // ネズミが逃げ、毛糸が広がる
+  const more = G.after(); if (more.length) { await wait(show(more) + 300); if (id !== token) return; if (G.belt.length) { await drop(id); if (id !== token) return; } } // ネズミが逃げ、毛糸が広がる
   S.run = { n: G.lv.n, v: G.lv.v, g: G.save() }; store();
   if (!G.won()) { if (low === 5) { mood('worry', 1.8); } else if (low === 1) { mood('worry', 3); } }
   await check(id);
@@ -238,7 +255,7 @@ const fresh = () => G.grid.forEach((r, y) => r.forEach((p, x) => { if (p && !V.h
 // ふみふみ。たくさんの肉球が左右交互にふみ、ひとふみごとにブロックが動く
 const KNEAD = 1.9, BEATS = 6; let stomps = [];
 const remix = () => {
-  G.grid.forEach((r, y) => r.forEach((p, x) => { const v = p && V.get(p); if (v && (v.x !== x || v.y !== y)) Object.assign(v, { mx: v.x, my: v.y, x, y, ty: y, mt: 0, bend: Math.random() < 0.5 ? 1 : -1 }); }));
+  G.grid.forEach((r, y) => r.forEach((p, x) => { const v = p && p.k !== 'big' && V.get(p); if (v && (v.x !== x || v.y !== y)) Object.assign(v, { mx: v.x, my: v.y, x, y, ty: y, mt: 0, bend: Math.random() < 0.5 ? 1 : -1 }); }));
   const fur = ['#fffaf1', '#d9b48e', '#fffaf1', '#f6bd72', '#a9bccd', '#756b7e']; stomps = [];
   for (let b = 0; b < BEATS; b++) { const at = 0.1 + (b * (KNEAD - 0.35)) / BEATS; for (let y = 0.4; y < G.h; y += 1.75) for (let x = 0.3 + ((b + Math.round(y / 1.75)) % 2) * 1.05; x < G.w; x += 2.1) stomps.push({ x: x - 0.5 + (Math.random() - 0.5) * 0.7, y: y - 0.5 + (Math.random() - 0.5) * 0.6, t: -at - Math.random() * 0.07, r: (Math.random() - 0.5) * 0.7, c: fur[Math.floor(Math.random() * 6)] }); line.push({ at: now + at + 0.13, f: () => { play.knead(b); shake = Math.max(shake, 0.16); } }); }
   word('ふみふみ！', G.w / 2 - 0.5, G.h / 2 - 0.5, 44, '#ffc2cb', KNEAD);
@@ -252,7 +269,7 @@ const finish = async (id) => {
   const ev = G.finale(); if (ev.length) { G.moves = 0; $('mvn').textContent = 0; await wait(show(ev) + 200); if (id !== token) return; await drop(id); if (id !== token) return; }
   await wait(450); if (id !== token) return; store();
   open(`<div class="hero" data-pet="${['mocha', 'tora', 'mocha', 'kuro', 'mocha', 'shiro', 'mocha', 'blue'][n % 8]} cheer"></div><h2>クリア！</h2>${starSvg(st, 1)}<p>コイン +${pay}</p>${goalLine()}<button class="big pop" id="ok">つぎへ</button><button class="sub" id="again">もう一度</button><button class="sub" id="top">まちへ</button><p>もってるコイン ${S.coins}枚</p>`);
-  $('ok').onclick = () => { close(); if (level(n + 1).rank > 1) brief(n + 1, () => { close(); home(); }); else start(n + 1); }; $('again').onclick = () => { close(); start(n); }; $('top').onclick = () => { close(); goTown(); };
+  $('ok').onclick = () => { close(); if (rankOf(n + 1) > 1 || Object.values(DEBUT).includes(n + 1)) brief(n + 1, () => { close(); home(); }); else start(n + 1); }; $('again').onclick = () => { close(); start(n); }; $('top').onclick = () => { close(); goTown(); };
 };
 const failed = () => {
   const n = G.lv.n, can = S.coins >= 150; play.lose(); mood('sad', 0);
@@ -291,7 +308,7 @@ board.addEventListener('pointerdown', (e) => { e.preventDefault(); wake(); cur =
 board.addEventListener('pointermove', (e) => { if (e.pointerId === finger && G && !busy) aimTo(e); });
 for (const k of ['pointerup', 'pointercancel']) board.addEventListener(k, (e) => { if (e.pointerId !== finger) return; finger = null; const a = aim; aim = null; if (k === 'pointerup' && a && G) act(a.x, a.y); });
 board.addEventListener('keydown', (e) => { const m = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (m) { e.preventDefault(); cur = cur ? [Math.max(0, Math.min(G.w - 1, cur[0] + m[0])), Math.max(0, Math.min(G.h - 1, cur[1] + m[1]))] : [G.w >> 1, G.h >> 1]; } else if ((e.key === 'Enter' || e.key === ' ') && cur) { e.preventDefault(); wake(); act(...cur); } });
-$('back').onclick = () => { if (over) return; token++; if (busy && S.run && !S.run.g) { while (G.settle().ev.length); G.after(); S.run.g = G.save(); if (G.won() || G.moves <= 0) S.run = G.won() ? { n: G.lv.n, v: G.lv.v, g: S.run.g } : null; } store(); home(); };
+$('back').onclick = () => { if (over) return; token++; if (busy && S.run && !S.run.g) { while (G.settle().ev.length); if (G.after().length) while (G.settle().ev.length); S.run.g = G.save(); if (G.won() || G.moves <= 0) S.run = G.won() ? { n: G.lv.n, v: G.lv.v, g: S.run.g } : null; } store(); home(); };
 document.addEventListener('pointerdown', wake, true);
 
 // ---- 毎コマ ----
@@ -319,7 +336,7 @@ const dusks = new WeakMap(), dusk = (p) => { const c = sprite(p); let d = dusks.
 const putDark = (p, sx, sy) => { const c = dusk(p), w = (c.width / dpr) * sx, h = (c.height / dpr) * sy; g.drawImage(c, -w / 2, -h / 2 + (sx - sy) * cell * 0.46, w, h); };
 const thick = () => cell * 0.3 * Math.min(1, tilt / 0.3);
 const solid = (p, x, y, sx, sy, al = 1, h = 0) => {
-  if (al < 1) g.globalAlpha = al; if (p.k === 'cat' || p.k === 'box' || p.k === 'web') { const H = thick(); for (let i = 0; i < 4; i++) on(x, y, h + (H * i) / 4, 1, () => { g.translate(x, y); putDark(p, sx, sy); }); on(x, y, h + H, 1, () => put(p, x, y, sx, sy)); }
+  if (al < 1) g.globalAlpha = al; if (p.k === 'cat' || p.k === 'box' || p.k === 'web' || p.k === 'ice' || p.k === 'cbox' || p.k === 'big') { const H = thick(); for (let i = 0; i < 4; i++) on(x, y, h + (H * i) / 4, 1, () => { g.translate(x, y); putDark(p, sx, sy); }); on(x, y, h + H, 1, () => put(p, x, y, sx, sy)); }
   else { const up = cell * 0.22 * Math.min(1, tilt / 0.3); shade(x, y, cell * 0.42 * sx, up); if (al < 1) g.globalAlpha = al; on(x, y, h + up, 0, () => { if (p.k === 'bell') { g.translate(x, y); g.rotate(now * 0.7); put(p, 0, 0, sx, sx); } else put(p, x, y, sx, sy); }); } g.globalAlpha = 1;
 };
 // ---- 粉砕。ブロックの絵を、ひび割れの形に7つへ切り分けておく ----
@@ -409,6 +426,7 @@ const frame = (ms) => {
   if (!$('home').hidden) return homeFrame(dt);
   if (!$('room').hidden) return den?.frame(dt);
   if (!$('town').hidden) return townFrame(dt);
+  if (!$('job').hidden) return jobView?.frame(dt);
   if (!G || $('play').hidden) return;
   if (slow > 0) { slow -= dt; dt *= 0.25; } now += dt; dim += (dimTo - dim) * (1 - Math.exp(-dt * 9));
   for (let i = 0; i < line.length; ) if (line[i].at <= now) line.splice(i, 1)[0].f(); else i++;
@@ -435,7 +453,7 @@ const frame = (ms) => {
   g.save(); g.beginPath(); for (let x = 0; x < G.w; x++) { let y = 0; while (y < G.h && G.hole[y][x]) y++; if (tilt) quad(ox + x * cell - 3, oy + y * cell - 2 - thick(), ox + (x + 1) * cell + 3, oy + G.h * cell + 8, thick() * 0.6); else g.rect(ox + x * cell - 1, oy + y * cell - 2, cell + 2, (G.h - y) * cell + 6); } g.clip();
   for (const v of list) {
     if (v.ch !== undefined || v.ring) { if (v.ch !== undefined) v.ch += dt / v.cl; top.push(v); continue; }
-    let x = px(v.x), y = py(v.y), sx = v.s, al = 1; const k = v.p.k;
+    let x = px(v.wy && v.y < v.wy ? v.wx : v.x), y = py(v.y), sx = v.s, al = 1; const k = v.p.k;
     if (v.go && v.slow) { const t = v.gt ** 2.4, X = px(v.go[0]), Y = py(v.go[1]), a = t * 4.2, dx = (x - X) * (1 - t), dy = (y - Y) * (1 - t), lift = Math.sin(Math.min(1, v.gt * 2.2) * 1.57) * cell * 0.12; x = X + dx * Math.cos(a) - dy * Math.sin(a); y = Y + dx * Math.sin(a) + dy * Math.cos(a) - lift * (1 - t); sx *= 1 + Math.sin(v.gt * 3.14) * 0.22 - t * 0.5; } else if (v.go) { const t = ease(v.gt); x += (px(v.go[0]) - x) * t; y += (py(v.go[1]) - y) * t; sx *= 1 - t * 0.55; }
     if (v.pop !== undefined) { const t = v.pop; sx *= t < 0.35 ? 1 + 0.16 * Math.sin((t / 0.35) * 1.57) : 1.16 * (1 - ease((t - 0.35) / 0.65)); al = 1 - t * t * 0.6; }
     if (v.mt !== undefined) { const n = Math.min(BEATS - 0.001, v.mt * BEATS), t = (Math.floor(n) + ease(n % 1)) / BEATS, w = Math.sin(t * 3.14) * v.bend * 0.32, dx = v.x - v.mx, dy = v.y - v.my; x = px(v.mx + dx * t - dy * w); y = py(v.my + dy * t + dx * w); x = Math.max(ox + cell / 2, Math.min(ox + (G.w - 0.5) * cell, x)); y = Math.max(oy + cell / 2, Math.min(oy + (G.h - 0.5) * cell, y)); }
@@ -452,6 +470,7 @@ const frame = (ms) => {
   }
   g.restore();
   mats.forEach((r, y) => r.forEach((n, x) => { if (n) on(px(x), py(y), 0, 1, () => put({ k: 'mat', n }, px(x), py(y))); }));
+  for (const [y, d] of G.belt) { g.save(); g.lineCap = g.lineJoin = 'round'; const n = G.w, off = calm ? 0 : (now * 0.7) % 1; for (let i = 0; i < n; i++) { const u = ((i + (d > 0 ? off : 1 - off)) % n) / n, X = ox + u * n * cell, Y = oy + (y + 0.95) * cell, z = cell * 0.09 * d; for (const [c, w] of [[INK, cell * 0.13], ['#ffe066', cell * 0.06]]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(...proj(X - z, Y - cell * 0.1, thick()).slice(0, 2)); g.lineTo(...proj(X + z, Y, thick()).slice(0, 2)); g.lineTo(...proj(X - z, Y + cell * 0.1, thick()).slice(0, 2)); g.stroke(); } } g.restore(); } // ベルトの向き
   // ふむ手。上から降りて、ぎゅっと押し、はなれる
   if (stomps.length) { stomps = stomps.filter((e) => (e.t += dt) < 0.42); for (const e of stomps) { if (e.t < 0) continue; const d = Math.min(1, e.t / 0.13), u = span(e.t, 0.24, 0.42), press = Math.sin(span(e.t, 0.13, 0.26) * 3.14), X = px(e.x), Y = py(e.y), h = cell * ((1 - d * d) * 5 + u * u * 3.5) + thick() * (1 - press * 0.7), z = cell * 1.4; shade(X, Y, cell * 0.62, h); g.save(); lift(X, Y, h, 1); g.globalAlpha = Math.min(1, d * 1.6) * (1 - u); g.translate(X, Y); g.rotate(e.r); g.scale(z * (1 + press * 0.13), z * (1 - press * 0.1)); stampHand(e.c); g.restore(); } }
   if (aim && !busy) { const pt = (X, Y) => proj(X, Y, thick()).slice(0, 2), has = new Set(aim.set.map(([x, y]) => y * 16 + x)), ok = tool || aim.set.length >= 3 || G.at(aim.x, aim.y)?.k !== 'cat'; g.save(); g.lineCap = 'round'; for (const [w, c] of [[8, INK], [4.5, ok ? '#fff' : '#d8c8ba']]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); for (const [x, y] of aim.set) { const X = ox + x * cell, Y = oy + y * cell; if (!has.has(y * 16 + x - 1)) { g.moveTo(...pt(X, Y)); g.lineTo(...pt(X, Y + cell)); } if (!has.has(y * 16 + x + 1)) { g.moveTo(...pt(X + cell, Y)); g.lineTo(...pt(X + cell, Y + cell)); } if (!has.has(y * 16 - 16 + x)) { g.moveTo(...pt(X, Y)); g.lineTo(...pt(X + cell, Y)); } if (!has.has(y * 16 + 16 + x)) { g.moveTo(...pt(X, Y + cell)); g.lineTo(...pt(X + cell, Y + cell)); } } g.stroke(); } g.restore(); }
@@ -463,7 +482,7 @@ const frame = (ms) => {
   for (const v of top) charge(v);
   if (nova) drawNova(dt); if (shards.length) drawShards(dt);
   // もちゃ。左下から、体をかたむけてのぞきこむ（右手で遊んでもかくれない）
-  const left = Math.max(0, $('play').getBoundingClientRect().left); g.save(); g.setTransform(dpr, 0, 0, dpr, 0, 0); /* 画面が揺れても、猫は揺らさない */ pet.side = 1; pet.talk = lips(); pet.step(dt); const big = innerWidth < 355 ? 45 : 60; pet.draw(g, left + big, innerHeight + 7, big, 0.07); g.restore();
+  const left = Math.max(0, $('play').getBoundingClientRect().left); g.save(); g.setTransform(dpr, 0, 0, dpr, 0, 0); /* 画面が揺れても、猫は揺らさない */ pet.side = 1; pet.talk = lips(); pet.step(dt); const big = innerWidth < 355 ? 42 : 50; pet.draw(g, left + big, innerHeight + 7, big, 0.07); g.restore();
   // 光・輪・ロケット・粒・飛ぶ目標
   g.lineCap = g.lineJoin = 'round'; glow = glow.filter((e) => (e.t += dt) < 0.75);
   for (const e of glow) if (e.t > 0) {
@@ -647,7 +666,7 @@ const info = (b) => {
 const gainAt = (b) => { const d = TW.BUILD[b.k], [w, l] = d.size; return town.screen(b.x + w / 2 - TW.N / 2, d.tall ? 3 : 2.9, b.y + l / 2 - TW.N / 2); };
 const waitTell = () => { if ($('town').hidden || telling) return; if (atStart || !veil.hidden || (!TEST && S.gift !== today() && later !== today())) return setTimeout(waitTell, 500); tell(); };
 const goTown = async () => { roll();
-  pet.set('idle'); for (const i of ['home', 'room', 'play', 'fx', 'bed']) $(i).hidden = true; $('town').hidden = false; G = null; song('town'); hush(); bar(''); $('coins3').textContent = money();
+  pet.set('idle'); for (const i of ['home', 'room', 'play', 'fx', 'bed', 'job']) $(i).hidden = true; $('town').hidden = false; G = null; song('town'); hush(); bar(''); $('coins3').textContent = money();
   try {
     if (!TW) { $('lvt').textContent = '町をよみこみ中…'; TW = await import('./town.js'); } const st = plot(); if ($('town').hidden) return;
     if (town) { if (!telling) { town.st = st; town.redo(); } } else town = new TW.Town($('view'), st, { folk: chat, build: info, none: idleTown, coin: (x, y) => { const r = $('town').getBoundingClientRect(); let best = null, d = 30; gainsOn.forEach((b) => { const p = gainAt(b), m = Math.hypot(r.left + p[0] - x, r.top + p[1] - y); if (m < d) { d = m; best = b; } }); return best; } });
@@ -659,6 +678,38 @@ const townFrame = (dt) => {
   gainsOn.forEach((b, i) => { const [x, y] = gainAt(b); if (pop[i]) pop[i].style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; });
   if (talk) { const p = town.head(talk.id); if (!p || performance.now() > talk.end) { talk = null; $('says').hidden = true; } else { const s = $('says'), w = s.offsetWidth, h = s.offsetHeight; s.style.transform = `translate(${Math.max(6, Math.min(town.w - w - 6, p[0] - w / 2)).toFixed(1)}px,${Math.max(74, p[1] - h).toFixed(1)}px)`; } }
 };
+// ---- アルバイト ----
+let jobView = null, jtT = 0, earned = 0;
+const JITEM = { slot: ['場所+1', '待つ場所を1つふやす', 120], lift: ['つり上げ', 'ふさがれた車も1台出す', 200], mix: ['色まぜ', '残っている車の色を入れかえる', 100] };
+const jtip = (t, ms = 1800) => { $('jtip').textContent = t; $('jtip').classList.toggle('off', !t); clearTimeout(jtT); if (ms) jtT = setTimeout(() => $('jtip').classList.add('off'), ms); };
+const JRANK = ['のんびり', '', 'いそがしい', '大いそがし！'];
+const jobHud = () => {
+  const v = jobView, k = v.stage.rank; $('jname').innerHTML = `アルバイト ${v.n}`; $('coins4').textContent = money(); $('jleft').textContent = `${JRANK[k] ? JRANK[k] + '　' : ''}お客さん ${v.g.remaining}匹`;
+  $('jitems').innerHTML = ''; for (const i in JITEM) { const b = document.createElement('button'), n = S.job.items[i], t = document.createElement('i'); b.textContent = JITEM[i][0]; b.className = v.tool === i ? 'on' : ''; b.setAttribute('aria-label', `${JITEM[i][1]}。${n ? `のこり${n}` : `${JITEM[i][2]}コイン`}`); t.textContent = n || `${JITEM[i][2]}枚`; if (!n) t.className = 'buy'; b.append(t); b.onclick = () => jobItem(i); $('jitems').append(b); }
+};
+const jobItem = (i) => {
+  play.tap(); const v = jobView; if (v.done) return; if (!S.job.items[i]) { if (S.coins < JITEM[i][2]) return jtip(`コインが足りません（${S.coins}枚）`); S.coins -= JITEM[i][2]; S.job.items[i]++; store(); jtip(`${JITEM[i][0]}を買いました`); return jobHud(); }
+  const r = v.use(i); if (r) { S.job.items[i]--; store(); } jobHud();
+};
+const jobHelp = (go) => open(`<h2>アルバイトする</h2><div class="how"><p>おむかえ係のお仕事です。お客さんを、同じ色の車に乗せて送り出します。</p><ul><li><span>車をタップすると、<b>矢印の向き</b>に出ます。前がふさがっていると出られません</span></li><li><span>出た車は、上の<b>待つ場所</b>に入り、まわってきた同じ色のお客さんが乗ります</span></li><li><span>満員になると風船で飛んでいき、<b>コイン</b>がもらえます</span></li><li><span>待つ場所が全部うまって、だれも乗れなくなると終わり。輪にいるお客さんの色を見て出そう</span></li><li><span>「？」の車は、道があくと色が分かります</span></li></ul></div><button class="big pop" id="ok">はじめる</button>`, go);
+const goJob = async (n = S.job.n) => {
+  play.tap(); wake(); if (!jobView) { try { const { Job } = await import('./job.js'); jobView = new Job($('jview'), jobOn); } catch (e) { console.error(e); return open('<h2>ひらけませんでした</h2><p>この端末では3D表示が使えないようです。</p><button class="big pop" id="ok">もどる</button>', close), ($('ok').onclick = close); } }
+  G = null; idleTown(); for (const i of ['home', 'room', 'play', 'fx', 'bed', 'town']) $(i).hidden = true; $('job').hidden = false; hush(); song('play'); earned = 0; jobView.start(n); jtip(n === 1 ? '矢印の向きに、車を出そう' : '', n === 1 ? 5000 : 0);
+  if (!S.job.seen) { S.job.seen = 1; store(); jobView.lock = true; const go = () => { jobView.lock = false; close(); }; jobHelp(go); $('ok').onclick = go; }
+};
+const jobOn = {
+  hud: () => jobHud(), tip: (t) => { jtip(t); jobHud(); }, used: (i) => { S.job.items[i]--; store(); jobHud(); }, more: () => jobItem('slot'),
+  coin: (x, y) => { const c = 4; S.coins += c; earned += c; store(); jobHud(); const b = document.createElement('b'); b.className = 'tipc'; b.textContent = `+${c}`; b.style.left = x + 'px'; b.style.top = y + 'px'; document.body.append(b); setTimeout(() => b.remove(), 1150); },
+  win: async (rank, cars) => {
+    const n = jobView.n, pay = (90 + cars * 2 + (S.townLv || 1) * 5) * [1, 1, 2, 3][rank]; S.coins += pay; S.job.n = Math.max(S.job.n, n + 1); store(); play.win(); await new Promise((f) => setTimeout(f, 500)); if ($('job').hidden) return;
+    open(`<div class="hero" data-pet="mocha cheer"></div><h2>おつかれさま！</h2><p>バイト代 +${pay}枚${[1, 1, 2, 3][rank] > 1 ? `（${JRANK[rank]} ${[1, 1, 2, 3][rank]}倍）` : ''}<br>送り出したお礼 +${earned}枚</p>${goalLine()}<button class="big pop" id="ok">つぎの仕事</button><button class="sub" id="top">まちへ</button><p>もってるコイン ${money()}枚</p>`); $('ok').onclick = () => { close(); goJob(n + 1); }; $('top').onclick = () => { close(); home(); };
+  },
+  lose: (left) => {
+    const n = jobView.n, can = S.coins >= 150 && jobView.g.open < 7; play.lose(); open(`<div class="hero" data-pet="mocha sad"></div><h2>いっぱいになっちゃった</h2><p>お客さんは、あと${left}匹</p><button class="big pop" id="ok">${can ? '場所をふやして続ける<small>コイン150枚</small>' : 'もう一度'}</button>${can ? '<button class="sub" id="again">もう一度</button>' : ''}<button class="sub" id="top">まちへ</button><p>コイン ${money()}枚</p>`);
+    const again = () => { close(); goJob(n); }; $('ok').onclick = can ? () => { S.coins -= 150; store(); close(); jobView.g.addSlot(); jobView.resume(); jobHud(); } : again; if (can) $('again').onclick = again; $('top').onclick = () => { close(); home(); };
+  },
+};
+$('tojob').onclick = $('hjob').onclick = () => goJob(); $('jback').onclick = () => { play.tap(); home(); }; $('jhelp').onclick = () => { play.tap(); jobView.lock = true; const go = () => { jobView.lock = false; close(); }; jobHelp(go); $('ok').textContent = 'とじる'; $('ok').onclick = go; };
 $('gotown').onclick = () => { play.tap(); goTown(); }; $('build').onclick = () => nextCard(); $('tback').onclick = () => menu(); $('rot').onclick = () => { play.tap(); if (town) town.turn++; }; $('toden').onclick = () => { idleTown(); goDen(1); }; $('topz').onclick = () => { idleTown(); store(); const n = next(); if (S.run) start(S.run.n, S.run); else brief(n); };
 // 曲えらび。押すとその場で鳴り、そのまま決まる
 const songs = (at) => {
@@ -757,10 +808,10 @@ const wipe = () => {
 };
 const boot = (hot) => {
   saved = !!read(KEY); S = fill(read(KEY) || hot?.S); navigator.storage?.persist?.().catch(() => {}); // ブラウザに、勝手に消さないよう頼む
-  setSound(S.sound); speaker(); $('coinface').append(icon({ k: 'coin' })); $('coinface2').append(icon({ k: 'coin' })); $('coinface3').append(icon({ k: 'coin' }));
+  setSound(S.sound); speaker(); $('coinface').append(icon({ k: 'coin' })); $('coinface2').append(icon({ k: 'coin' })); $('coinface3').append(icon({ k: 'coin' })); $('coinface4').append(icon({ k: 'coin' }));
   window.claude?.hot?.snapshot?.(() => ({ S: TEST ? read(KEY) : S })); requestAnimationFrame(frame); const ask1 = !!window.claude?.use && !played(S); starter(ask1); home(); fromLink(); setTimeout(greet, 900); document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(greet, 400); });
   const seen = () => { if (atStart) starter(); }; if (ask1) setTimeout(seen, 8000);
   cloud(() => (TEST ? fill(read(KEY)) : S), (s) => { if (TEST) return write(KEY, fill(s)); if (G) return write(KEY, S = fill(s)), home(); S = fill(s); saved = true; write(KEY, S); if (town) refresh(); if (S.gift === today() && $('g')) close(); home(); setTimeout(greet, 300); }, () => { onCloud = true; }).finally(seen);
 };
 if (window.claude?.hot?.ready) window.claude.hot.ready(boot); else boot(window.claude?.hot?.data ?? {});
-if (/^(localhost|127\.)/.test(location.hostname)) window.T = { get tilt() { return tilt; }, set tilt(v) { tilt = v; }, top: (X, Y) => proj(X, Y, thick()), cellAt, get aim() { return aim; }, geo: () => [ox, oy, cell], check, V: () => V, get G() { return G; }, get busy() { return busy; }, get over() { return over; }, S: () => S, start, act, say, V: () => V, get pet() { return pet; }, get den() { return den; }, store, menu, songs, playing, saves, starter, sure, get atStart() { return atStart; }, tell, raise, nextCard, get telling() { return telling; }, mode, lab, stress, pack, get TEST() { return TEST; }, get town() { return town; }, get TW() { return TW; }, at: (x, y) => [px(x), py(y)] };
+if (/^(localhost|127\.)/.test(location.hostname)) window.T = { get tilt() { return tilt; }, set tilt(v) { tilt = v; }, top: (X, Y) => proj(X, Y, thick()), cellAt, get aim() { return aim; }, geo: () => [ox, oy, cell], check, V: () => V, get G() { return G; }, get busy() { return busy; }, get over() { return over; }, S: () => S, start, act, say, goJob, get job() { return jobView; }, V: () => V, get pet() { return pet; }, get den() { return den; }, store, menu, songs, playing, saves, starter, sure, get atStart() { return atStart; }, tell, raise, nextCard, get telling() { return telling; }, mode, lab, stress, pack, get TEST() { return TEST; }, get town() { return town; }, get TW() { return TW; }, at: (x, y) => [px(x), py(y)] };

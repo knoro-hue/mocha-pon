@@ -1,6 +1,6 @@
 # もちゃポン！
 
-猫のシルエットのブロックをタップで消す、縦持ちスマホ向けのパズルゲーム。三毛猫もちゃが左下から見守り、必殺を発動した時とクリアした時に声を出します。全60ステージのパズルで稼いだコインで、猫と犬の町を作れます。広告・課金なし。
+猫のシルエットのブロックをタップで消す、縦持ちスマホ向けのパズルゲーム。三毛猫もちゃが左下から見守り、必殺を発動した時とクリアした時に声を出します。全10000ステージのパズルで稼いだコインで、猫と犬の町を作れます。広告・課金なし。
 
 遊ぶ：<https://knoro-hue.github.io/mocha-pon/>
 
@@ -11,8 +11,13 @@
 | ファイル | 役割 |
 |---|---|
 | `engine.js` | ルール（画面に触れない） |
-| `levels.js` / `moves.js` | ステージの形と仕掛け / 手数 |
+| `levels.js` / `gen.js` | 1〜20面の盤と、面の番号から盤を取り出す所 / 21面からの盤の組み立て（形・仕掛け・目標）。**`gen.js` を変えると全部の面が変わるので、変えたら作り直す** |
+| `stages.js` | 選別ずみの10000面（1面3文字の種と手数）。`tools/make.mjs` が書き出す |
+| `tools/make.mjs` / `tools/sim.cpp` | 面の作成と選別（既定は約10分。最後にランダムな100面だけくわしく検査。`--full` で全面） / そのための高速な自動プレイ |
+| `tools/report.csv` | 面ごとの勝率・手数・仕掛けの一覧 |
+| `tools/test.mjs` / `tools/bots.mjs` | ルールの自動テスト |
 | `game.js` | 画面と進行 |
+| `jam.js` / `job.js` / `jobs.js` | アルバイト（送迎の渋滞パズル）のルール / 3D画面 / 300面の種（`tools/jobs.mjs` が選ぶ） |
 | `art.js` / `sound.js` | 絵（すべてコードで描画） / 音 |
 | `voice.js` / `snd/voice.mp3` | もちゃのせりふと口の動き / 声（まとめたとき） |
 | `tools/voice.py` | せりふの表と、書き出した声をまとめる |
@@ -21,10 +26,8 @@
 | `story.js` | 町づくりのお話（全10章・46施設の順番と、その後ずっと続くランクアップ、せりふ、値段、場所）と、町の設計図 |
 | `inside.js` / `inside2.js` | 施設の内装と、住民がいられる場所（席・カウンター・ベッドなど） |
 | `town.js` / `lib/three.js` | まち（主画面。斜め見下ろしの3D、アニメ塗り。住民は二足歩行で、行き先を自分で選ぶ） / 3D表示のライブラリ（three.js r188 から必要分を抜粋、MIT License） |
-| `stages.js` | 21〜50面の盤・目標・手数・難しさ（`tools/make.mjs` が書き出す） |
-| `tools/make.mjs` / `tools/bots.mjs` / `tools/report.json` | 面の自動生成と選別（`node tools/make.mjs 21 50`、約7分。3つ目に `24,31` と書くとその面だけ作り直す） / 上手なAIと大きい塊を押すだけのAI / 面ごとの勝率の一覧 |
-| `tools/test.mjs` | ルールの自動テスト |
-| `tools/tune.mjs` | 自動プレイで `moves.js` を作り直す（`node tools/tune.mjs`、数分） |
+
+アルバイトのルールは、同じ作者の [nyanko-jam](https://github.com/knoro-hue/nyanko-jam) が元です。
 
 進行は、遊んだ端末のブラウザに保存されます。
 
@@ -41,6 +44,12 @@
   - よふかしローファイ（`snd/home.mp3`）：omfgdude（ループ編集 qubodup） [Chill lofi inspired](https://opengameart.org/content/chill-lofi-inspired)
   - うきうき（`snd/result.mp3`）：MintoDog [Joyfully](https://opengameart.org/content/joyfully)
   - 曲の追加：`sound.js` の `SONGS` に1行足す。前後0.3秒の余白をつけたファイルはループの長さ（秒）、余白なしは0を書く
+
+## 面の作り直し
+
+`g++ -O3 -march=native -std=c++17 -o /tmp/sim tools/sim.cpp && node tools/make.mjs 10000`
+
+途中で止めても続きから始まります。最初からやり直すときは `/tmp/make-*.json` を消します。`engine.js` のルールを変えたら、`tools/sim.cpp` も同じように直してください。
 
 ## テストモードとセーブ
 - メニューの「テストモード」：コイン無限、お話の途中や完成した町への移動、住民の全員配置、負荷テスト。保存先は本番と別（`mocha-pon-test`）
