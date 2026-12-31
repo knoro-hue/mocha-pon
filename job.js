@@ -85,8 +85,8 @@ const ground = () => canvas(GX * PX, (GZ1 - GZ0) * PX, (g) => {
   // 肉球もよう
   for (const [x, z, s] of [[-2.6, -19, 1.1], [2.2, -17.4, 0.8], [0.3, -21, 1.3], [-0.6, -16.3, 0.6]]) { g.fillStyle = 'rgba(255,158,146,.4)'; g.beginPath(); g.ellipse(x, z + 0.25 * s, 0.42 * s, 0.34 * s, 0, 0, 7); for (const [a, b] of [[-0.46, -0.12], [-0.17, -0.38], [0.17, -0.38], [0.46, -0.12]]) { g.moveTo(x + a * s, z + b * s); g.ellipse(x + a * s, z + b * s, 0.14 * s, 0.19 * s, 0, 0, 7); } g.fill(); }
   // 行列の道と輪
-  const lanes = (w, c) => { g.strokeStyle = c; g.lineWidth = w; for (const { P } of LANE) { g.beginPath(); P.forEach(([x, z], i) => g[i ? 'lineTo' : 'moveTo'](x, z)); g.stroke(); } loopPath(g, 0); g.stroke(); }; g.save(); g.translate(0.1, 0.16); lanes(2.35, 'rgba(120,70,90,.28)'); g.restore(); lanes(2.24, INK); lanes(2.1, '#fffaf3'); lanes(1.82, '#e79a86'); lanes(1.7, '#ffc9a8');
-  loopPath(g, -0.87); g.fillStyle = '#8ed06f'; g.fill(); g.strokeStyle = INK; g.lineWidth = 0.2; g.stroke(); g.strokeStyle = '#fffaf3'; g.lineWidth = 0.13; g.stroke(); g.save(); g.clip(); g.fillStyle = '#76bd5f'; for (let i = 0; i < 40; i++) { g.beginPath(); g.ellipse(-3 + R() * 6, LOOP.cz - 0.6 + R() * 1.2, 0.16, 0.05, 0, 0, 7); g.fill(); } g.restore();
+  const lanes = (w, c) => { g.strokeStyle = c; g.lineWidth = w; for (const { P } of LANE) { g.beginPath(); P.forEach(([x, z], i) => g[i ? 'lineTo' : 'moveTo'](x, z)); g.stroke(); } loopPath(g, 0); g.stroke(); }; g.save(); g.translate(0.1, 0.16); lanes(2.55, 'rgba(120,70,90,.28)'); g.restore(); lanes(2.46, INK); lanes(2.32, '#fffaf3'); lanes(2.04, '#e79a86'); lanes(1.92, '#ffc9a8');
+  loopPath(g, -0.98); g.fillStyle = '#8ed06f'; g.fill(); g.strokeStyle = INK; g.lineWidth = 0.2; g.stroke(); g.strokeStyle = '#fffaf3'; g.lineWidth = 0.13; g.stroke(); g.save(); g.clip(); g.fillStyle = '#76bd5f'; for (let i = 0; i < 40; i++) { g.beginPath(); g.ellipse(-3 + R() * 6, LOOP.cz - 0.6 + R() * 1.2, 0.16, 0.05, 0, 0, 7); g.fill(); } g.restore();
   // のりば
   g.fillStyle = '#ff8fa6'; g.strokeStyle = INK; g.lineWidth = 0.07; g.beginPath(); g.roundRect(-1.35, LOOP.cz + LOOP.r + 0.72, 2.7, 0.62, 0.16); g.fill(); g.stroke(); g.fillStyle = '#fffaf3'; g.font = '900 0.42px "Zen Maru Gothic",sans-serif'; g.save(); g.scale(0.01, 0.01); g.font = '900 42px "Zen Maru Gothic",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('の り ば', 0, (LOOP.cz + LOOP.r + 1.05) * 100); g.restore();
 });
@@ -121,7 +121,7 @@ export class Job {
   put(i, x, y, z, s = 1, sx = 1, a = 0) { this.list.push([i, x, y, z, s, sx, a]); }
   flush() {
     const L = this.list, P = this.cp, U = this.cu, c = this.cam, sn = Math.sin(this.pitch), cs = Math.cos(this.pitch); L.sort((a, b) => (a[0] === 20) - (b[0] === 20) && (a[0] === 20 ? -1 : 1) || a[3] - b[3]); const n = Math.min(L.length, this.cmax); void c;
-    for (let i = 0; i < n; i++) { const [k, x, y, z, s, q, rot] = L[i], flat = k === 20, w = (flat ? 0.27 : 0.4) * s * q, h = (flat ? 0.27 : 0.72) * s, uy = flat ? 0 : cs, uz = flat ? 1 : -sn, C = Math.cos(rot), S = Math.sin(rot), V = (a, b, o) => { const A = a * C - (b - h / 2) * S * (flat ? 0 : 1), B = flat ? b - h / 2 : (a * S + (b - h / 2) * C) + h / 2; P[o] = x + A; P[o + 1] = y + B * uy + (flat ? 0.02 : 0); P[o + 2] = z + (flat ? -B * 1.4 : B * uz); }, u0 = (k % COLS) / COLS + 0.002, u1 = u0 + 1 / COLS - 0.004, v1 = 1 - Math.floor(k / COLS) / 3 - 0.002, v0 = v1 - 1 / 3 + 0.004, o = i * 18, e = i * 12; V(-w, 0, o); V(w, 0, o + 3); V(w, h, o + 6); V(-w, 0, o + 9); V(w, h, o + 12); V(-w, h, o + 15); U.set([u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1], e); }
+    for (let i = 0; i < n; i++) { const [k, x, y, z, s, q, rot] = L[i], flat = k === 20, w = (flat ? 0.33 : 0.54) * s * q, h = (flat ? 0.33 : 0.97) * s, uy = flat ? 0 : cs, uz = flat ? 1 : -sn, C = Math.cos(rot), S = Math.sin(rot), V = (a, b, o) => { const A = a * C - (b - h / 2) * S * (flat ? 0 : 1), B = flat ? b - h / 2 : (a * S + (b - h / 2) * C) + h / 2; P[o] = x + A; P[o + 1] = y + B * uy + (flat ? 0.02 : 0); P[o + 2] = z + (flat ? -B * 1.4 : B * uz); }, u0 = (k % COLS) / COLS + 0.002, u1 = u0 + 1 / COLS - 0.004, v1 = 1 - Math.floor(k / COLS) / 3 - 0.002, v0 = v1 - 1 / 3 + 0.004, o = i * 18, e = i * 12; V(-w, 0, o); V(w, 0, o + 3); V(w, h, o + 6); V(-w, 0, o + 9); V(w, h, o + 12); V(-w, h, o + 15); U.set([u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1], e); }
     this.cg.setDrawRange(0, n * 6); this.cg.attributes.position.needsUpdate = this.cg.attributes.uv.needsUpdate = true; this.list = [];
   }
   fit() {
@@ -131,7 +131,7 @@ export class Job {
     for (let k = 0; k < 6; k++) { for (let i = 0; i < 12; i++) { set(); z += (Y(low) - (1 - pad)) * d * 0.42; } set(); if (Y(high) < 62 / b.height) d *= 1.05; else break; }
   }
   start(n) {
-    this.n = n; this.stage = getJob(n); this.g = new Game(this.stage); this.done = false; this.tool = null; this.fly = []; this.bits = []; this.shift = [0, 0]; this.join = {}; this.world.clear(); this.idle = 0; this.v = this.g.vehicles.map((v) => this.car(v)); this.pads = Array.from({ length: 8 }, (_, s) => this.pad(s)); this.fit(); this.on.hud();
+    this.n = n; this.stage = getJob(n); this.g = new Game(this.stage); this.done = false; this.tool = null; this.fast = 1; this.fly = []; this.bits = []; this.shift = [0, 0]; this.join = {}; this.world.clear(); this.idle = 0; this.v = this.g.vehicles.map((v) => this.car(v)); this.pads = Array.from({ length: 8 }, (_, s) => this.pad(s)); this.fit(); this.on.hud();
   }
   shape(size, hue) { return (this.shapes[size + hue] ??= carShape(size, hue < 0 ? '#4b4458' : HUE[hue])); }
   car(v) {
@@ -176,7 +176,7 @@ export class Job {
   resume() { this.done = false; }
   bit(k, x, y, z, s = 1, v = 1.4) { if (this.bits.length > 70 || (calm && this.bits.length > 6)) return; const a = Math.random() * 6.28, q = Math.random() * v; this.bits.push({ k, x: x + Math.cos(a) * 0.3, y, z: z + Math.sin(a) * 0.3, vx: Math.cos(a) * q, vy: k === 19 ? 2.4 + Math.random() * 2.4 : 0.7, vz: Math.sin(a) * q, l: 0, L: 0.45 + Math.random() * 0.35, s, r: Math.random() * 6 }); }
   frame(dt) {
-    const g = this.g; if (!g) return; this.time += dt; this.idle += dt; const t = this.time;
+    const g = this.g; if (!g) return; if (!this.done && !this.lock) dt *= this.fast || 1; this.time += dt; this.idle += dt; const t = this.time;
     if (!this.done && !this.lock) for (const e of g.update(dt)) { if (e.type === 'feed') { this.shift[e.side]++; this.join[e.k] = { s: e.side, t: 0 }; continue; } const p = loopPoint(e.u), w = (e.lane - 1.5) * LOOP.laneW; this.fly.push({ c: e.color, id: e.id, x: p.x - p.tz * w, z: p.z + p.tx * w, t: 0 }); }
     for (const o of this.v) {
       const v = o.v; if (o.gone) continue; const G = o.G; let hop = 0, sx = 1, sy = 1, tilt = 0;
@@ -189,7 +189,7 @@ export class Job {
       if (this.tool === 'lift' && v.state === 'board') o.body.position.y += Math.abs(Math.sin(t * 6 + v.id)) * 0.1; else if (this.idle > 7 && !this.done && v.state === 'board' && g.canExit(v.id) && g.ring.includes(v.color)) o.body.position.y += Math.abs(Math.sin(t * 6)) * 0.16;
     }
     // お客さん：輪と、左右の行列
-    const { lanes: K, N, sp, laneW } = LOOP, go = this.done ? 0 : 1, START = 1.12, show = (c, x, z, a, h) => { this.put(20, x + 0.05, 0, z, 1); this.put(c * 2 + (Math.sin(a) > 0 ? 1 : 0), x, Math.abs(Math.sin(a)) * h, z + 0.12, 1, 1, Math.sin(a) * h * 0.8); };
+    const { lanes: K, N, sp, laneW } = LOOP, go = this.done ? 0 : 1, START = 1.38, show = (c, x, z, a, h) => { this.put(20, x + 0.05, 0, z, 1); this.put(c * 2 + (Math.sin(a) > 0 ? 1 : 0), x, Math.abs(Math.sin(a)) * h, z + 0.12, 1, 1, Math.sin(a) * h * 0.8); };
     for (let k = 0; k < N; k++) { const c = g.ring[k], J = this.join[k]; if (J && (J.t += dt / 0.28) >= 1) delete this.join[k]; if (c < 0) continue; const p = loopPoint((k + g.offset) * sp), q = J && J.t < 1 ? lanePoint(J.s, START) : null, u = q ? ease(J.t) : 1; for (let l = 0; l < K; l++) { const w = (l - 1.5) * laneW; let x = p.x - p.tz * w, z = p.z + p.tx * w; if (q) { const e = J.s ? -w : w; x = q.x + q.nx * e + (x - q.x - q.nx * e) * u; z = q.z + q.nz * e + (z - q.z - q.nz * e) * u; } show(c, x, z, t * 11 + k * 1.9, 0.06 * go); } }
     // 左右の行列。1列＝同じ色の4匹
     for (const s of [0, 1]) { this.shift[s] = Math.max(0, this.shift[s] - dt * Math.max(5, this.shift[s] * 7)); const Q = g.side[s], from = g.fed[s], n = Math.min(24, Q.length - from), walk = this.shift[s] > 0.02; for (let j = 0; j < n; j++) { const p = lanePoint(s, START + (j + this.shift[s]) * sp); for (let l = 0; l < K; l++) { const w = (l - 1.5) * laneW; show(Q[from + j], p.x + p.nx * w, p.z + p.nz * w, t * (walk ? 11 : 3) + j * 1.7, walk ? 0.06 : 0.02); } } }
