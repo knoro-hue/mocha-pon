@@ -17,10 +17,29 @@ export const voice = async ([, at, len, env]) => {
 };
 export const lips = () => { if (!mouth) return 0; const i = (performance.now() - mouth.t0) / 50, a = mouth.env[Math.floor(i)]; if (a === undefined) { mouth = null; return 0; } return a + ((mouth.env[Math.floor(i) + 1] ?? 0) - a) * (i % 1); };
 export const hush = () => { try { say1?.stop(); } catch { /* 済み */ } mouth = null; };
+// 選べる曲（どれも CC0）。[ファイル, 曲名, 感じ, ループの長さ（秒）, 元の曲名, 作者, 配布ページ]
+export const SONGS = [
+  ['home2', 'おうちじかん', 'ピアノとフルート', 82.2857, "Children's Game Music 3 - Home", 'heartade', 'childrens-game-music-3-home'],
+  ['cozy', 'ひなたぼっこ', 'のんびりボサノバ', 130.1695, 'Cozy Puzzle In-Game 1', 'MintoDog', 'cozy-puzzle-in-game-1'],
+  ['guitar', 'だんろのそば', 'しずかなギター', 101.65, 'Calm fireplace guitar song', 'ShggothSlave', 'calm-fireplace-guitar-song'],
+  ['picnic', 'ピクニック', 'かわいい童謡ふう', 37.1, "Children's Game Music 1 - Picnic", 'heartade', 'childrens-game-music-1-picnic'],
+  ['onsen', 'おんせんの町', '和風でゆったり', 160, 'Hot Springs Town', 'Kistol', 'hot-springs-town'],
+  ['park', 'こうえんの一日', '明るくおさんぽ', 72.35, 'Day in the Park', 'SterlingRay', 'day-in-the-park'],
+  ['home', 'よふかしローファイ', 'まえの町の曲', 0, 'Chill lofi inspired', 'omfgdude（ループ編集 qubodup）', 'chill-lofi-inspired'],
+  ['result', 'うきうき', 'まえのパズルの曲', 0, 'Joyfully', 'MintoDog', 'joyfully'],
+];
+// 曲は1つだけ持つ（ほどくと数十MBになるため）。前後に0.3秒の余白がある曲は、その内側をくり返す
+const off = (n) => { if (!n) return; const t = ctx.currentTime; n.amp.gain.setTargetAtTime(0, t, 0.12); n.stop(t + 0.7); };
 export const music = async (name) => {
-  want = name; if (!ctx) return;
-  try { const b = await clip(name); if (want !== name || node?.name === name) return; node?.stop(); node = ctx.createBufferSource(); node.name = name; node.buffer = b; node.loop = true; node.connect(bgm); node.start(); } catch { /* 曲がなくても遊べる */ }
+  want = name; if (!ctx) return; if (node?.name === name) return;
+  const old = node; node = null; off(old); if (old) delete buf[old.name]; if (!name) return;
+  try {
+    const b = await clip(name); if (want !== name) { if (node?.name !== name) delete buf[name]; return; } if (node) return;
+    const n = ctx.createBufferSource(), len = SONGS.find((x) => x[0] === name)?.[3], t = ctx.currentTime; n.name = name; n.buffer = b; n.loop = true; n.amp = ctx.createGain(); n.amp.gain.setValueAtTime(0, t); n.amp.gain.linearRampToValueAtTime(1, t + 0.25);
+    if (len) { n.loopStart = 0.2; n.loopEnd = 0.2 + len; } n.connect(n.amp).connect(bgm); n.start(0, len ? 0.3 : 0); node = n;
+  } catch { delete buf[name]; /* 曲がなくても遊べる */ }
 };
+export const playing = () => node?.name ?? null;
 const tone = (f, to, len, type = 'sine', v = 0.3, at = 0) => {
   if (!ctx || !vol) return; const t = ctx.currentTime + at, o = ctx.createOscillator(), g = ctx.createGain();
   o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(to, t + len); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + len); o.connect(g).connect(sfx); o.start(t); o.stop(t + len + 0.02);

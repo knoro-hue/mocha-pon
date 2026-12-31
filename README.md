@@ -25,7 +25,16 @@
 ## 素材の出典
 
 - 猫「もちゃ」の元の姿：[出勤無双](https://github.com/knoro-hue/shukkin-musou)
-- BGM（CC0）：omfgdude [Chill lofi inspired](https://opengameart.org/content/chill-lofi-inspired)（ループ編集 qubodup）、MintoDog [Joyfully](https://opengameart.org/content/joyfully)
+- BGM（すべて CC0、メニューの「BGMをえらぶ」で町とパズル別々に切り替え）
+  - おうちじかん（`snd/home2.mp3`）：heartade [Children's Game Music 3 - Home](https://opengameart.org/content/childrens-game-music-3-home)
+  - ひなたぼっこ（`snd/cozy.mp3`）：MintoDog [Cozy Puzzle In-Game 1](https://opengameart.org/content/cozy-puzzle-in-game-1)
+  - だんろのそば（`snd/guitar.mp3`）：ShggothSlave [Calm fireplace guitar song](https://opengameart.org/content/calm-fireplace-guitar-song)
+  - ピクニック（`snd/picnic.mp3`）：heartade [Children's Game Music 1 - Picnic](https://opengameart.org/content/childrens-game-music-1-picnic)
+  - おんせんの町（`snd/onsen.mp3`）：Kistol [Hot Springs Town](https://opengameart.org/content/hot-springs-town)
+  - こうえんの一日（`snd/park.mp3`）：SterlingRay [Day in the Park](https://opengameart.org/content/day-in-the-park)
+  - よふかしローファイ（`snd/home.mp3`）：omfgdude（ループ編集 qubodup） [Chill lofi inspired](https://opengameart.org/content/chill-lofi-inspired)
+  - うきうき（`snd/result.mp3`）：MintoDog [Joyfully](https://opengameart.org/content/joyfully)
+  - 曲の追加：`sound.js` の `SONGS` に1行足す。前後0.3秒の余白をつけたファイルはループの長さ（秒）、余白なしは0を書く
 
 ## テストモードとセーブ
 - メニューの「テストモード」：コイン無限、建物の全解放、町の一括作成（軽め・多め・限界）、住民の全員配置、負荷テスト。保存先は本番と別（`mocha-pon-test`）
