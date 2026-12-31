@@ -8,7 +8,8 @@ export const LOT = { hx: GRID.w * GRID.cell / 2, hz: GRID.h * GRID.cell / 2, X: 
 export const TURN = 0.42;
 export const spin = (x, z) => [x * Math.cos(TURN) - z * Math.sin(TURN), x * Math.sin(TURN) + z * Math.cos(TURN)], unspin = (x, z) => [x * Math.cos(TURN) + z * Math.sin(TURN), -x * Math.sin(TURN) + z * Math.cos(TURN)];
 export const MAX_SLOTS = 7, VIP = 7; // スロット0..6＋特別スロット(7)
-export const SIZES = { S: { len: 3, wid: 2, cap: 10 }, M: { len: 4, wid: 2, cap: 16 }, L: { len: 5, wid: 2, cap: 24 } };
+// 定員は4の倍数。お客さんは4匹で1列（同じ色）のまま動き、列ごと乗る
+export const SIZES = { S: { len: 3, wid: 2, cap: 12 }, M: { len: 4, wid: 2, cap: 16 }, L: { len: 5, wid: 2, cap: 24 } };
 export const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]];      // 右・下(手前)・左・上(奥)
 export const NCOLORS = 9;
 export const LOOP = { cx: 0, cz: -11.9, hx: 1.75, r: 1.4, lanes: 4, laneW: 0.37, sp: 0.42, speed: 7.6 };
@@ -84,20 +85,21 @@ export class Game {
     });
     this.occ = buildOcc(this.vehicles);
     this.side = stage.passengers.map((q) => q.slice()); // [左の列, 右の列]
-    this.fed = [0, 0]; this.total = this.side[0].length + this.side[1].length;
+    this.fed = [0, 0]; this.total = (this.side[0].length + this.side[1].length) * LOOP.lanes; this.turn = 0; // 中身は1つ＝同じ色の4匹の列。turn は次に輪へ入る側
     this.qi = 0;                                    // 乗車が決まった人数
     this.slots = Array(8).fill(-1);
     this.open = stage.slots;
     this.hold = stage.hold; // 輪に入れる人数
     this.itemsUsed = false;
-    const K = LOOP.lanes, N = LOOP.N;
-    this.ring = new Int8Array(K * N).fill(-1);
+    const N = LOOP.N;
+    this.ring = new Int8Array(N).fill(-1);
     this.offset = 0;
-    // はじめから輪をいっぱいにしておく。左の列は外の2列、右の列は内の2列
-    const g0 = Math.floor(LOOP.gateU / LOOP.sp) - 1;
-    for (let i = 0; i < this.hold; i++) { const s = (i >> 1) % 2, lane = s * 2 + (i % 2), k = (((g0 - (i >> 2)) % N) + N) % N; if (this.left(s)) this.ring[lane * N + k] = this.side[s][this.fed[s]++]; }
+    const g0 = Math.floor(LOOP.gateU / LOOP.sp) - 1; // はじめから輪をいっぱいにしておく
+    for (let i = 0; i < this.hold; i++) { const s = this.may(0) ? 0 : 1; if (this.left(s)) this.ring[(((g0 - i) % N) + N) % N] = this.next(s); }
   }
-  left(s) { return this.side[s].length - this.fed[s]; } // まだ列にいる人数
+  left(s) { return this.side[s].length - this.fed[s]; } // まだ待っている列の数
+  may(s) { return this.left(s) > 0 && (this.turn === s || !this.left(1 - s)); }
+  next(s) { const c = this.side[s][this.fed[s]++]; this.turn = this.left(s) && this.side[s][this.fed[s]] === c ? s : 1 - s; return c; } // 同じ色が続くあいだは同じ側から入る
   get remaining() { return this.total - this.qi; }
 
   // ---- 駐車場 ----
@@ -153,15 +155,11 @@ export class Game {
     const crossed = (k, g) => ((((g - (k + o0)) % N) + N) % N) < step;
     const g = LOOP.gateU / LOOP.sp;
     for (let k = 0; k < N; k++) {
-      if (crossed(k, g)) for (let lane = 0; lane < K; lane++) {
-        const c = this.ring[lane * N + k]; if (c < 0) continue;
-        const v = this.seatFor(c);
-        if (v) { v.incoming++; this.qi++; this.ring[lane * N + k] = -1; ev.push({ type: 'board', id: v.id, color: c, lane, u: LOOP.gateU }); }
+      if (crossed(k, g) && this.ring[k] >= 0) {
+        const c = this.ring[k], v = this.seatFor(c);
+        if (v) { v.incoming += K; this.qi += K; this.ring[k] = -1; for (let lane = 0; lane < K; lane++) ev.push({ type: 'board', id: v.id, color: c, lane, u: LOOP.gateU }); }
       }
-      for (let s = 0; s < 2; s++) if (this.left(s) && crossed(k, LOOP.entry[s] / LOOP.sp)) for (let lane = 0; lane < K; lane++) {
-        if (here >= this.hold || !this.left(s) || this.ring[lane * N + k] >= 0 || ((lane >> 1) !== s && this.left(1 - s))) continue;
-        here++; this.ring[lane * N + k] = this.side[s][this.fed[s]++]; ev.push({ type: 'feed', side: s });
-      }
+      for (let s = 0; s < 2; s++) if (crossed(k, LOOP.entry[s] / LOOP.sp) && here < this.hold && this.ring[k] < 0 && this.may(s)) { here++; this.ring[k] = this.next(s); ev.push({ type: 'feed', side: s, k }); }
     }
     return ev;
   }
@@ -226,8 +224,8 @@ export function buildPassengers(vs, order, window, rnd) {
   const q = [[], []], active = [];
   let k = 0;
   while (k < order.length || active.length) {
-    while (active.length < window && k < order.length) { const v = vs[order[k++]]; active.push({ v, left: SIZES[v.size].cap }); }
-    const a = active[Math.floor(rnd() * active.length)], n = a.left <= 12 ? a.left : 8, s = q[0].length <= q[1].length ? 0 : 1; // 同じ色がまとまって来る。左右の列に分ける
+    while (active.length < window && k < order.length) { const v = vs[order[k++]]; active.push({ v, left: SIZES[v.size].cap / 4 }); }
+    const a = active[Math.floor(rnd() * active.length)], n = a.left <= 4 ? a.left : 3, s = q[0].length <= q[1].length ? 0 : 1; // 同じ色がまとまって来る。左右の列に分ける
     for (let j = 0; j < n; j++) q[s].push(a.v.color);
     a.left -= n;
     if (!a.left) active.splice(active.indexOf(a), 1);
@@ -240,7 +238,7 @@ export function buildPassengers(vs, order, window, rnd) {
 export const jobRank = (n) => (n < 6 ? 0 : [1, 1, 1, 2, 0, 1, 1, 2, 1, 3][(n - 1) % 10]);
 export function params(n) {
   const k = jobRank(n), t = Math.min(1, n / 60);
-  return { rank: k, count: n < 6 ? 25 + n : Math.round(31 + t * 13 + k * 2), colors: n < 12 ? 7 : n < 30 ? 8 : 9, slots: n < 8 ? 5 : k > 1 ? 4 - (k === 3 && n > 40 ? 1 : 0) : n % 3 ? 5 : 4, hold: [140, 124, 104, 74][k], window: [2, 3, 3, 4][k], pL: n < 3 ? 0.1 : 0.2, pM: 0.36, shape: n < 4 ? n - 1 : n % SHAPES.length, hidden: n < 8 ? 0 : 0.08 + k * 0.06 };
+  return { rank: k, count: n < 6 ? 25 + n : Math.round(31 + t * 13 + k * 2), colors: n < 12 ? 7 : n < 30 ? 8 : 9, slots: n < 8 ? 5 : k > 1 ? 4 - (k === 3 && n > 40 ? 1 : 0) : n % 3 ? 5 : 4, hold: [36, 31, 26, 19][k], window: [2, 3, 3, 4][k], pL: n < 3 ? 0.1 : 0.2, pM: 0.36, shape: n < 4 ? n - 1 : n % SHAPES.length, hidden: n < 8 ? 0 : 0.08 + k * 0.06 };
 }
 
 // ---------- 生成 ----------
