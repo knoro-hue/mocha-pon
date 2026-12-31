@@ -157,7 +157,7 @@ export class Game {
     for (let k = 0; k < N; k++) {
       if (crossed(k, g) && this.ring[k] >= 0) {
         const c = this.ring[k], v = this.seatFor(c);
-        if (v) { v.incoming += K; this.qi += K; this.ring[k] = -1; for (let lane = 0; lane < K; lane++) ev.push({ type: 'board', id: v.id, color: c, lane, u: LOOP.gateU }); }
+        if (v) { v.incoming += K; this.qi += K; this.ring[k] = -1; for (let lane = 0; lane < K; lane++) ev.push({ type: 'board', id: v.id, color: c, lane, k, u: LOOP.gateU }); }
       }
       for (let s = 0; s < 2; s++) if (crossed(k, LOOP.entry[s] / LOOP.sp) && here < this.hold && this.ring[k] < 0 && this.may(s)) { here++; this.ring[k] = this.next(s); ev.push({ type: 'feed', side: s, k }); }
     }
