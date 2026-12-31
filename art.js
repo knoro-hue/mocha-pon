@@ -53,6 +53,22 @@ Object.assign(COAT, {
   goma: { eye: '#6d4630', base: '#fdf8f0', patch: '#b3a598', dark: '#7d7067', shade: '#e8dfd5', tail: '#b3a598', dog: 'stand', brow: '#fff' },
   buchi: { eye: '#7a5540', base: '#fffefb', patch: '#fffefb', dark: '#5a525c', shade: '#ebe6e2', tail: '#fffefb', ear: '#5a525c', dog: 'flop' },
 });
+// 町のお店の店番と、お客さん。[目, 地の色, 毛色, 濃い色, もよう(stripe/point/spot/solid), 長毛]
+const mixc = (a, b, t) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('');
+const more = (list) => { for (const id in list) { const [eye, base, patch, dark, m, long] = list[id]; COAT[id] = { eye, base, patch, dark, shade: mixc(base, dark, m === 'solid' ? 0.15 : 0.2), tail: m === 'point' ? dark : patch, ...(m === 'solid' ? { solid: 1 } : m && { mark: m }), ...(m === 'point' && { ear: dark }), ...(long && { long: 1 }) }; } };
+more({
+  maro: ['#8fbd62', '#fffdf8', '#c99a72', '#94674a', 'spot'], yuge: ['#7db9e4', '#f6f7fa', '#d3d9e4', '#aab4c6', '', 1], lila: ['#c98ad0', '#fbf6ff', '#d5c0ee', '#b094d4', '', 1], pico: ['#f0cf4a', '#6f8fd0', '#5a79bd', '#43609f', 'solid'],
+  hina: ['#c98f3f', '#fffbe8', '#ffdc7c', '#eab54e', ''], melo: ['#e08a5a', '#fff5ec', '#ffc4a3', '#ee9c78', ''], popo: ['#8a5a3c', '#fffaf0', '#f3dfae', '#d9ad66', 'spot'], kururi: ['#4d9fc0', '#f3fcfd', '#a5dce2', '#74bcc8', 'stripe'],
+  taiga: ['#8fbd62', '#fff3e0', '#e8924e', '#8c4c2c', 'stripe'], neji: ['#f0a94a', '#a5abb8', '#8c93a3', '#6a7182', 'solid'], dango: ['#e6b13c', '#fffdf8', '#8a6a55', '#5e463a', 'spot'], kaze: ['#e6b13c', '#f2f9ff', '#a9cbe8', '#7fa9d0', 'stripe'],
+  kogane: ['#7dbb78', '#fff6dc', '#e9bd5c', '#bd8a31', 'stripe'], ebi: ['#e6b13c', '#fff4ef', '#f39b83', '#d66e58', 'stripe'], hotaru: ['#f5df5a', '#5d6480', '#4c526d', '#3a3f57', 'solid'], nami: ['#fff0a0', '#8fd0d8', '#76bcc7', '#539daa', 'solid'],
+  bell: ['#8fbd62', '#fffaf2', '#b98a96', '#8a5665', 'point'], mou: ['#e5a23e', '#fffefc', '#fffefc', '#4a4550', 'spot'], mimoza: ['#7dbb78', '#fcfdee', '#dfe58c', '#b9c25a', '', 1], ichigo: ['#8fbd62', '#fff4f5', '#ff9fae', '#e36d82', ''],
+  ramune: ['#e08a9a', '#f4fbff', '#bfe3f7', '#8fc4e6', 'point'], rin: ['#6fb2ea', '#fdf4e8', '#dfc3a2', '#7f5b49', 'point'], chiffon: ['#a07a4a', '#fff9ee', '#ecd6b8', '#cfae86', '', 1], aoi: ['#f0cf4a', '#7e84b8', '#6b70a6', '#525787', 'solid'],
+  ouji: ['#6fb2ea', '#fffef8', '#f7e3a5', '#dfb95c', '', 1], luna: ['#ffe58a', '#6a5b86', '#594b74', '#44395b', 'solid'], ten: ['#5aa7dc', '#ffffff', '#cfe6f8', '#9cc7e8', 'spot'],
+  g0: ['#8fbd62', '#fff8ec', '#eab27a', '#c07f4c', 'stripe'], g1: ['#e6b13c', '#fdfdfd', '#9aa0a8', '#6d737c', 'stripe'], g2: ['#7db9e4', '#fffdf8', '#e9d2b4', '#c4a07a', 'spot'], g3: ['#f0cf4a', '#6b6470', '#59525e', '#454049', 'solid'],
+  g4: ['#8fbd62', '#fff6ea', '#c9a27c', '#8d6a4e', ''], g5: ['#6fb2ea', '#fbf4ea', '#e6d3bd', '#84695a', 'point'], g6: ['#e5a23e', '#c6b3a0', '#b19c87', '#8f7a66', 'solid'], g7: ['#8fbd62', '#fffefb', '#fffefb', '#c98a55', 'spot'],
+  g8: ['#e08a5a', '#fff6f2', '#f2c0ae', '#d4937d', ''], g9: ['#e6b13c', '#aeb8c4', '#98a4b2', '#7a8796', 'solid'],
+});
+const markOf = (c) => COAT[c].mark || { kiji: 'stripe', tora: 'stripe', mocha: 'stripe', siam: 'point', buchi: 'spot' }[c];
 const rnd = (n) => { let a = n * 48271 + 11; return () => (a = (a * 48271) % 2147483647) / 2147483647; };
 // なめらかな輪郭の上の点と、外向きの向き
 const curve = (P, n, open) => { const out = [], m = P.length, seg = open ? m - 1 : m; for (let i = 0; i < n; i++) { const t = (i / (open ? n - 1 : n)) * seg, k = Math.min(Math.floor(t), seg - 1), f = t - k, q = (j) => (open ? P[Math.max(0, Math.min(m - 1, j))] : P[(j + m) % m]), [a, b, c, d] = [q(k - 1), q(k), q(k + 1), q(k + 2)]; out.push([0, 1].map((e) => 0.5 * (2 * b[e] + (c[e] - a[e]) * f + (2 * a[e] - 5 * b[e] + 4 * c[e] - d[e]) * f * f + (3 * b[e] - a[e] - 3 * c[e] + d[e]) * f * f * f))); } return out; };
@@ -100,9 +116,9 @@ const marks = (g, coat) => {
   const L = C.solid ? [[0, -1.9], [0.1, -1.2], [0.4, -0.7], [0.7, -0.3], [0.9, 0.1]] : [[0.06, -2.05], [0.13, -1.72], [0.27, -1.47], [0.6, -1.33], [0.9, -1.08], [1.0, -0.72], [1.0, -0.36], [0.92, 0.05]];
   for (const k of [-1, 1]) area(g, L.map(([x, y]) => [x * k * f, y + (k > 0 ? 0.05 : 0)]), [[1.9 * k, 0.3], [1.9 * k, -2.4], [0.05 * k, -2.4]], C.patch, k < 0 ? 9 : 13, k * 0.085 * (C.long ? 1 : 0.5));
   for (const k of [-1, 1]) { wash(g, k * 0.43, -1.8, 0.42, 0.32, C.dark, 0.95, k * 0.3); wash(g, k * 1.2 * f, -0.5, 0.3, 0.55, C.dark, 0.5); }
-  if (coat === 'kiji' || coat === 'tora') { g.save(); g.fillStyle = C.dark; for (const [x, w, b] of [[0, 0.075, -1.42], [-0.26, 0.06, -1.45], [0.26, 0.06, -1.45]]) { g.beginPath(); g.moveTo(x - w, -2.1); g.quadraticCurveTo(x - w * 0.8, -1.7, x, b); g.quadraticCurveTo(x + w * 0.8, -1.7, x + w, -2.1); g.fill(); } g.strokeStyle = C.dark; g.lineCap = 'round'; g.lineWidth = 0.065; for (const k of [-1, 1]) for (const y of [-1.02, -0.84]) { g.beginPath(); g.moveTo(k * 1.2, y); g.quadraticCurveTo(k * 1.02, y + 0.03, k * 0.9, y - 0.01); g.stroke(); } g.restore(); }
-  if (coat === 'siam') wash(g, 0, -0.86, 0.5, 0.42, C.dark, 0.75);
-  if (coat === 'buchi') { oval(g, 0.5, -1.2, 0.34, 0.36, C.dark); oval(g, -0.62, -0.18, 0.2, 0.16, C.dark); }
+  if (markOf(coat) === 'stripe') { g.save(); g.fillStyle = C.dark; for (const [x, w, b] of [[0, 0.075, -1.42], [-0.26, 0.06, -1.45], [0.26, 0.06, -1.45]]) { g.beginPath(); g.moveTo(x - w, -2.1); g.quadraticCurveTo(x - w * 0.8, -1.7, x, b); g.quadraticCurveTo(x + w * 0.8, -1.7, x + w, -2.1); g.fill(); } g.strokeStyle = C.dark; g.lineCap = 'round'; g.lineWidth = 0.065; for (const k of [-1, 1]) for (const y of [-1.02, -0.84]) { g.beginPath(); g.moveTo(k * 1.2, y); g.quadraticCurveTo(k * 1.02, y + 0.03, k * 0.9, y - 0.01); g.stroke(); } g.restore(); }
+  if (markOf(coat) === 'point') wash(g, 0, -0.86, 0.5, 0.42, C.dark, 0.75);
+  if (markOf(coat) === 'spot') { oval(g, 0.5, -1.2, 0.34, 0.36, C.dark); oval(g, -0.62, -0.18, 0.2, 0.16, C.dark); }
 };
 const bodyArt = (coat) => cached('b' + coat, (g) => {
   const C = COAT[coat], long = C.long, P = curve(SHAPE[formOf(coat)], long ? 72 : 64), size = (x, y) => (y > -0.09 ? 0.004 : !long && y < -1.45 ? 0.008 : long ? (y < -1.42 ? 0.062 : y < -1.2 ? 0.07 : y < -0.4 ? 0.105 : 0.07) : 0.004), T = locks(P, size, long ? edge : down, 5);
@@ -120,7 +136,7 @@ const bodyArt = (coat) => cached('b' + coat, (g) => {
 // しっぽ。長毛はふさふさ、短毛は細くて長い
 const tailArt = (coat) => cached('t' + coat, (g) => {
   const C = COAT[coat]; g.lineCap = g.lineJoin = 'round';
-  if (!C.long) { const P = () => { g.beginPath(); g.moveTo(0.62, -0.13); g.bezierCurveTo(1.15, 0.0, 1.38, -0.22, 1.27, -0.6); g.quadraticCurveTo(1.2, -0.92, 1.42, -1.02); }; for (const [w, c] of [[0.27, BRUSH], [0.18, C.tail]]) { P(); g.lineWidth = w; g.strokeStyle = c; g.stroke(); } if (coat === 'kiji' || coat === 'tora') line(g, C.dark, 0.06, () => { for (const y of [-0.42, -0.62, -0.82]) { g.moveTo(1.2, y); g.lineTo(1.33, y - 0.03); } }); return; }
+  if (!C.long) { const P = () => { g.beginPath(); g.moveTo(0.62, -0.13); g.bezierCurveTo(1.15, 0.0, 1.38, -0.22, 1.27, -0.6); g.quadraticCurveTo(1.2, -0.92, 1.42, -1.02); }; for (const [w, c] of [[0.27, BRUSH], [0.18, C.tail]]) { P(); g.lineWidth = w; g.strokeStyle = c; g.stroke(); } if (markOf(coat) === 'stripe') line(g, C.dark, 0.06, () => { for (const y of [-0.42, -0.62, -0.82]) { g.moveTo(1.2, y); g.lineTo(1.33, y - 0.03); } }); return; }
   // 根もとから先へ、流れるように広がる
   const sweep = (x, y) => (y < -1.0 ? [0.75, -0.55 + (x - 1.4) * 2.2] : [x < 1.25 ? -0.25 : 0.75, -1]), T = locks(curve([[0.62, -0.03], [0.82, -0.22], [1.02, -0.42], [1.12, -0.76], [1.16, -1.12], [1.3, -1.34], [1.47, -1.3], [1.57, -1.02], [1.57, -0.64], [1.42, -0.24], [1.08, -0.02]], 25), (x, y) => (y > -0.14 ? 0.01 : 0.1), sweep, 31);
   lockFill(g, T); g.fillStyle = C.tail; g.fill(); g.save(); g.clip(); if (C.gold) wash(g, 1.4, -0.5, 0.3, 0.5, C.gold, 0.7); wash(g, 1.4, -1.25, 0.4, 0.3, C.dark, 0.85); plumes(g, 110, 47, [0.8, -1.35, 1.65, -0.02], (x) => [x < 1.25 ? -0.15 : 0.35, -1], [C.dark, C.solid ? C.shade : C.base, C.gold || C.shade], null, 0.32, 0.045, 0.32); g.restore(); lockLine(g, T, 0.044);
@@ -157,18 +173,18 @@ const face = (g, coat, o) => {
 };
 // 立体の頭に貼る絵。前（顔）と後ろを左右に並べる
 const HEADBOX = [-1.18, -1.94, 2.36, 1.8];
-export const coatOf = (coat) => COAT[coat];
+export const coatOf = (coat) => COAT[coat], striped = (coat) => markOf(coat) === 'stripe';
 // 毛色だけを変えた猫。f の中で drawCat(g, 'dye') と描くと、その色になる
 export const dyed = (coat, f) => { COAT.dye = coat; f(); for (const k of ['b', 't', 'e']) layer.delete(k + 'dye'); delete COAT.dye; };
 export const skin = (coat, wear = {}, o = {}) => {
   const S = 256, c = document.createElement('canvas'), g = c.getContext('2d'), C = COAT[coat], [x, y, w, h] = HEADBOX; c.width = S * 2; c.height = S; g.fillStyle = C.patch; g.fillRect(0, 0, S * 2, S);
   g.save(); g.beginPath(); g.rect(0, 0, S, S); g.clip(); g.scale(S / w, S / h); g.translate(-x, -y); g.fillStyle = C.base; g.fillRect(x, y, w, h); marks(g, coat); face(g, coat, o); g.lineCap = g.lineJoin = 'round'; WEAR[wear.face]?.draw(g, 0); g.restore();
-  g.save(); g.translate(S, 0); g.strokeStyle = C.dark; g.lineCap = 'round'; g.lineWidth = 13; g.globalAlpha = 0.6; if (coat === 'mocha' || coat === 'kiji' || coat === 'tora') for (const X of [98, 128, 158]) { g.beginPath(); g.moveTo(X, 20); g.lineTo(X, 92); g.stroke(); } if (coat === 'buchi') { g.globalAlpha = 1; oval(g, 90, 80, 34, 28, C.dark); } g.restore(); return c;
+  g.save(); g.translate(S, 0); g.strokeStyle = C.dark; g.lineCap = 'round'; g.lineWidth = 13; g.globalAlpha = 0.6; if (markOf(coat) === 'stripe') for (const X of [98, 128, 158]) { g.beginPath(); g.moveTo(X, 20); g.lineTo(X, 92); g.stroke(); } if (markOf(coat) === 'spot') { g.globalAlpha = 1; oval(g, 90, 80, 34, 28, C.dark); } g.restore(); return c;
 };
 // 立体の胴に貼る絵。真横から写す。右が胸、左がおしり
 export const flank = (coat) => {
   const c = document.createElement('canvas'), g = c.getContext('2d'), C = COAT[coat]; c.width = c.height = 128; g.fillStyle = C.patch; g.fillRect(0, 0, 128, 128); g.lineCap = 'round';
-  if (C.gold) wash(g, 30, 60, 40, 40, C.gold, 0.8); if (['mocha', 'kiji', 'tora'].includes(coat)) { g.strokeStyle = C.dark; g.globalAlpha = coat === 'mocha' ? 0.6 : 0.95; g.lineWidth = 7; for (const X of [20, 42, 64, 86]) { g.beginPath(); g.moveTo(X, -4); g.quadraticCurveTo(X + 5, 28, X - 2, 56); g.stroke(); } g.globalAlpha = 1; } if (coat === 'sabi') for (const [X, Y, A] of [[30, 30, 16], [70, 48, 18], [96, 20, 12], [50, 80, 14]]) wash(g, X, Y, A * 1.4, A, C.dark, 1); if (coat === 'buchi') { oval(g, 44, 34, 22, 20, C.dark); oval(g, 84, 14, 14, 12, C.dark); } if (coat === 'yuki') wash(g, 60, 0, 90, 40, C.dark, 0.7);
+  if (C.gold) wash(g, 30, 60, 40, 40, C.gold, 0.8); if (striped(coat)) { g.strokeStyle = C.dark; g.globalAlpha = coat === 'mocha' ? 0.6 : 0.95; g.lineWidth = 7; for (const X of [20, 42, 64, 86]) { g.beginPath(); g.moveTo(X, -4); g.quadraticCurveTo(X + 5, 28, X - 2, 56); g.stroke(); } g.globalAlpha = 1; } if (coat === 'sabi') for (const [X, Y, A] of [[30, 30, 16], [70, 48, 18], [96, 20, 12], [50, 80, 14]]) wash(g, X, Y, A * 1.4, A, C.dark, 1); if (markOf(coat) === 'spot') { oval(g, 44, 34, 22, 20, C.dark); oval(g, 84, 14, 14, 12, C.dark); } if (coat === 'yuki') wash(g, 60, 0, 90, 40, C.dark, 0.7);
   if (!C.solid) { g.fillStyle = C.base; g.beginPath(); g.moveTo(134, 10); for (let i = 0; i <= 16; i++) { const u = i / 16; g.lineTo(112 - u * 128 + (i % 2 ? 0 : 6), 34 + Math.min(1, u * 3.2) * 46 + (i % 2 ? -7 : 4)); } g.lineTo(-6, 134); g.lineTo(134, 134); g.fill(); } return c;
 };
 // 前足。up は 0=下 1=上げる

@@ -4,6 +4,7 @@ export const PALS = {
   tora: { name: 'ちゃちゃ' }, shiro: { name: 'もち' }, blue: { name: 'ソラ' }, kuro: { name: 'くろまめ' },
   kiji: { name: 'きなこ' }, siam: { name: 'ミルク' }, sabi: { name: 'カカオ' }, momo: { name: 'さくら' }, mint: { name: 'ミント' }, gin: { name: 'ギン' }, hachi: { name: 'ハチ' }, yuzu: { name: 'ゆず' }, anko: { name: 'あんこ' },
   mame: { name: 'まめ', dog: 1 }, koron: { name: 'ころん', dog: 1 }, moco: { name: 'モコ', dog: 1 }, yuki: { name: 'ゆき', dog: 1 }, buchi: { name: 'ぶち', dog: 1 }, goma: { name: 'ゴマ', dog: 1 },
+  maro: { name: 'まろ' }, yuge: { name: 'ゆげ' }, lila: { name: 'リラ' }, pico: { name: 'ピコ' }, hina: { name: 'ひな' }, melo: { name: 'メロ' }, popo: { name: 'ポポ' }, kururi: { name: 'くるり' }, taiga: { name: 'たいが' }, neji: { name: 'ねじ' }, dango: { name: 'だんご' }, kaze: { name: 'かぜまる' }, kogane: { name: 'こがね' }, ebi: { name: 'エビ' }, hotaru: { name: 'ほたる' }, nami: { name: 'なみ' }, bell: { name: 'ベル' }, mou: { name: 'モウ' }, mimoza: { name: 'ミモザ' }, ichigo: { name: 'いちご' }, ramune: { name: 'ラムネ' }, rin: { name: 'リン' }, chiffon: { name: 'シフォン' }, aoi: { name: 'あおい' }, ouji: { name: 'おうじ' }, luna: { name: 'ルナ' }, ten: { name: 'てん' },
 };
 const P = (g, f, fn, s = INK, w = 0.05) => { g.beginPath(); fn(g); if (f) { g.fillStyle = f; g.fill(); } if (s) { g.strokeStyle = s; g.lineWidth = w; g.stroke(); } };
 const R = (g, f, x, y, w, h, r = 0.1, s = INK, l = 0.05) => P(g, f, () => g.roundRect(x, y, w, h, r), s, l);

@@ -1,6 +1,6 @@
 // まち：斜め上から見下ろす3Dの箱庭。アニメ塗り（3段の明るさ）と、奥行きから拾った茶色の線で描く
 import * as T from './lib/three.js';
-import { skin, flank, coatOf, portrait } from './art.js';
+import { skin, flank, coatOf, striped, portrait } from './art.js';
 import { N, HUB, layout } from './story.js';
 import { SHOP, SPOT, INSIDE, room, kit, F, WH } from './inside.js';
 import { SHOP2, SPOT2, INSIDE2, OUTDOOR, OUT } from './inside2.js';
@@ -20,6 +20,7 @@ export const BUILD = {
   bed: { name: '花だん', size: [1, 1], bed: 1 }, lamp: { name: '街灯', size: [1, 1], lamp: 1 }, bench: { name: 'ベンチ', size: [1, 1], bench: 1 },
 };
 for (const k of Object.keys(BUILD)) BUILD['site_' + k] = { name: BUILD[k].name, size: BUILD[k].size, site: k }; // 予定地
+const STAFFED = (k) => !!SPOT[k]?.staff; // 店番のいる建物
 export const plan = (town) => layout(town, (k) => BUILD[k].size);
 
 // ---- ドットの貼り絵 ----
@@ -138,10 +139,10 @@ void main(){ vec3 c = texture2D(a, vUv).rgb, q = texture2D(b, vUv).rgb; c += max
 export const sizeOf = (k, r = 0) => (r % 2 ? [BUILD[k].size[1], BUILD[k].size[0]] : BUILD[k].size);
 
 // ---- 立体の住民 ----
-const BALL = () => { const g = new T.SphereGeometry(1, 40, 28), p = g.attributes.position, u = g.attributes.uv; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), f = z >= -0.02, s = 0.93; u.setXY(i, f ? 0.25 + x * 0.25 * s : 0.75 - x * 0.25 * s, 0.5 + y * 0.5 * s); // 前後から絵を写す
+const BALL = (a = 40, b = 28) => { const g = new T.SphereGeometry(1, a, b), p = g.attributes.position, u = g.attributes.uv; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), f = z >= -0.02, s = 0.93; u.setXY(i, f ? 0.25 + x * 0.25 * s : 0.75 - x * 0.25 * s, 0.5 + y * 0.5 * s); // 前後から絵を写す
     const a = Math.atan2(x, z), tuft = 1 + 0.05 * (Math.abs(((a * 5.1 + y * 7) % 1 + 1) % 1 - 0.5) - 0.25) * (1 - y * y), low = y < -0.55 ? 0.94 : 1; p.setXYZ(i, Math.sign(x) * Math.abs(x) ** 0.92 * tuft, y * (y < 0 ? 0.92 : 1) * low, z * tuft); } g.computeVertexNormals(); return g; };
 const part = (geo, col, x, y, z, sx = 1, sy = sx, sz = sx) => { const m = new T.Mesh(geo, typeof col === 'string' ? (colored[col] ??= toon({ color: col })) : col); m.position.set(x, y, z); m.scale.set(sx, sy, sz); return m; };
-const colored = {}, G3 = {};
+const colored = {}, G3 = {}, GL = {}; // GL=町の猫用の、面の少ない形
 const HAT = { // 帽子。頭のてっぺんが y=0
   ribbon: (h, P) => { for (const k of [-1, 1]) h.add(P(G3.ball, '#ff8fa3', 0.2 + k * 0.12, 0.0, 0.12, 0.13, 0.1, 0.06)); h.add(P(G3.ball, '#ff6f8a', 0.2, 0, 0.14, 0.055)); },
   beret: (h, P) => { h.add(P(G3.ball, '#e0616e', -0.05, 0.02, 0, 0.27, 0.11, 0.25), P(G3.tube, '#c04a58', -0.05, 0.13, 0, 0.022, 0.08, 0.022)); },
@@ -188,39 +189,64 @@ const headFur = (pic, hr, hy) => { const at = picker(pic); return plant(dots(150
 const bodyFur = (pic, bw, bh, bl, by, dressed) => { const at = picker(pic); return plant(dots(1700, (x, y, z, r, q) => { if ((dressed && z > -0.72) || (y < -0.8 && r > 0.4)) return; const chest = z > 0.35 && y > -0.5; return [[x * bw * 0.97, by + y * bh * 0.97, -0.14 + z * bl * 0.97], [x, y, z], [x * 0.42 + (r - 0.5) * 0.2, y * 0.2 - 0.75, chest ? z * 0.42 : -0.6 + (q - 0.5) * 0.2], (chest ? 0.15 : y < 0.3 ? 0.12 : 0.075) * (0.7 + r * 0.6), 0.0135, at(0.5 + z * 0.49, 0.5 + y * 0.49, 0.86 + q * 0.22)]; })); };
 // 住民。頭・胴・4本の足・しっぽ。長毛は毛の房が広がり、短毛はほっそり
 const coatPic = (id) => cv(512, 256, (g) => { // 立った時の胴の絵。左半分が前、右半分が背中
-  const C = coatOf(id), mark = ['mocha', 'kiji', 'tora'].includes(id); g.fillStyle = C.patch; g.fillRect(0, 0, 512, 256); g.fillStyle = C.dark; if (mark) for (let i = 0; i < 6; i++) { const y = 28 + i * 38; for (const [a, b] of [[0, 34], [222, 290], [478, 512]]) { g.beginPath(); g.roundRect(a, y, b - a, 11, 6); g.fill(); } g.beginPath(); g.roundRect(330, y + 5, 108, 11, 6); g.fill(); }
+  const C = coatOf(id), mark = striped(id); g.fillStyle = C.patch; g.fillRect(0, 0, 512, 256); g.fillStyle = C.dark; if (mark) for (let i = 0; i < 6; i++) { const y = 28 + i * 38; for (const [a, b] of [[0, 34], [222, 290], [478, 512]]) { g.beginPath(); g.roundRect(a, y, b - a, 11, 6); g.fill(); } g.beginPath(); g.roundRect(330, y + 5, 108, 11, 6); g.fill(); }
   if (mark) { g.beginPath(); g.roundRect(374, 0, 20, 256, 10); g.fill(); } g.fillStyle = C.solid ? C.shade : '#fffdf8'; g.beginPath(); g.ellipse(128, 130, C.solid ? 58 : 82, C.solid ? 84 : 124, 0, 0, 7); g.fill();
 });
 const standFur = (pic, bw, bh, bl, by, dressed) => { const at = picker(pic); return plant(dots(1300, (x, y, z, r, q) => { if ((dressed && y > -0.62) || (y < -0.86 && r > 0.4)) return; const f = z >= -0.02; return [[x * bw * 0.97, by + y * bh * 0.97, z * bl * 0.97], [x, y, z], [x * 0.45 + (r - 0.5) * 0.2, y * 0.2 - 0.8, z * 0.45], (f ? 0.09 : 0.1) * (0.7 + r * 0.6), 0.0135, at(f ? 0.25 + x * 0.2325 : 0.75 - x * 0.2325, 0.5 + y * 0.465, 0.87 + q * 0.2)]; })); };
 // four=足を1本ずつ動かせる形（部屋用） up=二足歩行（街用）
-const pet3 = (id, wear = {}, four, up) => {
-  G3.ball ??= new T.SphereGeometry(1, 20, 14); G3.cone ??= new T.ConeGeometry(1, 1, 20); G3.tube ??= new T.CylinderGeometry(1, 1, 1, 24); G3.body ??= BALL(); G3.trunk ??= TRUNK(); const pics = [skin(id, wear, { open: 1 }), skin(id, wear, { open: 0 }), skin(id, wear, { eye: 'joy' })]; G3.bead ??= new T.SphereGeometry(1, 9, 7); G3.ear ??= (() => { const g = new T.ConeGeometry(1, 1, 12); g.translate(0, 0.5, 0); return g; })();
-  const C = coatOf(id), L = !!C.long, P = part, white = C.solid ? C.base : '#fffdf8', root = new T.Group(), G = new T.Group(), H = new T.Group(), maps = pics.map((c) => tex(c)), mat = toon({ map: maps[0] });
+// 町の猫：体の部品を1つの形にまとめ、動かす所の番号をつけて、1匹を1回で描く。絵も1枚にまとめる（表情3つ・後ろ頭・胴）
+const TILE = 192, AW = TILE * 2, AH = TILE * 3 + 8, welded = new Map();
+const weld = (m, id, key) => {
+  const bones = [m.G, m.H, ...m.legs, ...m.arms, ...m.ears, m.tail], own = new Set(bones), old = []; m.root.updateMatrixWorld(true); m.root.traverse((o) => { if (o.isMesh && (o.material === m.mat || o.material === m.trunk || !o.material.map)) old.push(o); });
+  let W = welded.get(key); if (!W) {
+    const v = [], n = [], c = [], u = [], b = [], inv = bones.map((g) => g.matrixWorld.clone().invert()), p = new T.Vector3(), dot = [2 / AW, 1 - (AH - 4) / AH], put = (x, y) => [x / AW, 1 - y / AH], fit1 = (q) => Math.max(1, Math.min(TILE - 1, q));
+    for (const o of old) {
+      let g = o; while (!own.has(g)) g = g.parent; const at = bones.indexOf(g), M = inv[at].clone().multiply(o.matrixWorld), nm = M.clone().invert().transpose(), geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry, P0 = geo.attributes.position, N0 = geo.attributes.normal, C0 = geo.attributes.color, U0 = geo.attributes.uv, C = o.material.color, head = o.material === m.mat, body = o.material === m.trunk, hair = o.material === hairMat ? 1 : 0;
+      for (let i = 0; i < P0.count; i += 3) { const front = head || body ? U0.getX(i) + U0.getX(i + 1) + U0.getX(i + 2) < 1.5 : 0; for (let k = i; k < i + 3; k++) {
+        p.fromBufferAttribute(P0, k).applyMatrix4(M); v.push(p.x, p.y, p.z); p.fromBufferAttribute(N0, k).transformDirection(nm); n.push(p.x, p.y, p.z); if (C0) c.push(C0.getX(k), C0.getY(k), C0.getZ(k)); else c.push(C.r, C.g, C.b);
+        if (head || body) { let x = U0.getX(k); const y = 1 - U0.getY(k); if (front ? x > 0.5 : x < 0.5) x = 1 - x; const X = fit1((front ? x : x - 0.5) * 2 * TILE), Y = fit1(y * TILE); u.push(...(head ? (front ? put(X, Y) : put(X + TILE, Y + TILE)) : put(X + (front ? 0 : TILE), Y + TILE * 2))); } else u.push(...dot); b.push(at, head && front ? 1 : 0, hair); } }
+    }
+    const g = new T.BufferGeometry(); for (const [k, q, s] of [['position', v, 3], ['normal', n, 3], ['color', c, 3], ['uv', u, 2], ['bone', b, 3]]) g.setAttribute(k, new T.Float32BufferAttribute(q, s));
+    const map = tex(cv(AW, AH, (g2) => { g2.fillStyle = '#fff'; g2.fillRect(0, 0, AW, AH); const S = TILE, q = m.pics; g2.drawImage(q[0], 0, 0, 256, 256, 0, 0, S, S); g2.drawImage(q[1], 0, 0, 256, 256, S, 0, S, S); g2.drawImage(q[2], 0, 0, 256, 256, 0, S, S, S); g2.drawImage(q[0], 256, 0, 256, 256, S, S, S, S); g2.drawImage(coatPic(id), 0, S * 2, S * 2, S); })); welded.set(key, (W = { g, map }));
+  }
+  for (const o of old) { o.removeFromParent(); if (o.material === paintMat || o.material === hairMat) o.geometry.dispose(); }
+  m.maps.forEach((q) => q.dispose()); m.eye = new T.Vector2(); const mat = toon({ map: W.map, vertexColors: true }), M = bones.map((g) => g.matrixWorld);
+  mat.onBeforeCompile = (h) => { h.uniforms.bones = { value: M }; h.uniforms.eye = { value: m.eye };
+    h.vertexShader = h.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 bone; uniform mat4 bones[9]; uniform vec2 eye; varying float vHair;').replace('#include <uv_vertex>', '#include <uv_vertex>\n vMapUv += eye * bone.y; vHair = bone.z; mat4 B = bones[int(bone.x + .5)];').replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n objectNormal = normalize(mat3(B) * objectNormal);').replace('#include <begin_vertex>', 'vec3 transformed = (B * vec4(position, 1.)).xyz;');
+    h.fragmentShader = h.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vHair;').replace('#include <opaque_fragment>', '#include <opaque_fragment>\n if (vHair > .5) gl_FragColor.a = 0.;'); }; mat.customProgramCacheKey = () => 'cat1';
+  const one = new T.Mesh(W.g, mat); one.frustumCulled = false; one.matrixAutoUpdate = one.matrixWorldAutoUpdate = false; one.updateMatrixWorld = () => {}; one.raycast = () => {}; m.root.add(one); m.one = one;
+  const hit = new T.Mesh((G3.hit ??= new T.SphereGeometry(1, 8, 6)), (G3.none ??= new T.MeshBasicMaterial({ visible: false }))); hit.position.y = 0.62; hit.scale.set(0.36, 0.64, 0.34); m.root.add(hit); return m;
+};
+const unweld = (key) => { const W = welded.get(key); if (W) { W.g.dispose(); W.map.dispose(); welded.delete(key); } };
+const pet3 = (id, wear = {}, four, up, lite) => {
+  const Q3 = lite ? GL : G3; if (lite) { GL.ball ??= new T.SphereGeometry(1, 12, 9); GL.cone ??= new T.ConeGeometry(1, 1, 12); GL.tube ??= new T.CylinderGeometry(1, 1, 1, 12); GL.body ??= BALL(26, 18); GL.bead ??= new T.SphereGeometry(1, 7, 5); }
+  Q3.ball ??= new T.SphereGeometry(1, 20, 14); Q3.cone ??= new T.ConeGeometry(1, 1, 20); Q3.tube ??= new T.CylinderGeometry(1, 1, 1, 24); Q3.body ??= BALL(); Q3.trunk ??= TRUNK(); const pics = [skin(id, wear, { open: 1 }), skin(id, wear, { open: 0 }), skin(id, wear, { eye: 'joy' })]; Q3.bead ??= new T.SphereGeometry(1, 9, 7); Q3.ear ??= (() => { const g = new T.ConeGeometry(1, 1, 12); g.translate(0, 0.5, 0); return g; })();
+  let trunkMat = null; const C = coatOf(id), L = !!C.long, P = part, white = C.solid ? C.base : '#fffdf8', root = new T.Group(), G = new T.Group(), H = new T.Group(), maps = pics.map((c) => tex(c)), mat = toon({ map: maps[0] });
   // 胴
-  const bw = up ? (L ? 0.235 : 0.2) : L ? 0.255 : 0.195, bh = up ? 0.26 : L ? 0.235 : 0.19, bl = up ? (L ? 0.2 : 0.17) : L ? 0.37 : 0.35, by = up ? 0.43 : L ? 0.33 : 0.34, trunk = up ? P(G3.body, keepTex('s' + id, () => coatPic(id)), 0, by, 0, bw, bh, bl) : P(G3.trunk, keepTex('f' + id, () => flank(id)), 0, by, -0.14, bw, bh, bl), keep = [trunk]; G.add(trunk);
-  if (up && CLOTH[wear.body]) { const cape = wear.body === 'cape', c = P(G3.body, cloth3(wear.body), 0, by + (cape ? 0.0 : 0.035), cape ? -0.05 : 0, bw * (cape ? 1.22 : 1.1), bh * (cape ? 1.02 : 0.88), bl * (cape ? 1.05 : 1.13)); keep.push(c); G.add(c); } else if (CLOTH[wear.body]) { const cape = wear.body === 'cape', c = P(G3.trunk, cloth3(wear.body), 0, by + (cape ? 0.06 : 0.005), cape ? -0.17 : -0.1, bw * 1.13, bh * 1.1, bl * (cape ? 1.02 : 0.8)); if (cape) c.rotation.x = 0.12; keep.push(c); G.add(c); }
-  const chestZ = up ? bl - 0.11 : 0.17, ny = up ? 0.27 : 0, furs = []; if (L) furs.push([G, up ? standFur(coatPic(id), bw, bh, bl, by, !!CLOTH[wear.body]) : bodyFur(flank(id), bw, bh, bl, by, !!CLOTH[wear.body])]); if (wear.body === 'bowtie' || wear.body === 'sailor') { const q = wear.body === 'bowtie' ? '#62b4f3' : '#ff7a8c'; for (const k of [-1, 1]) G.add(P(G3.ball, q, k * 0.075, 0.33 + ny, chestZ + 0.13, 0.075, 0.055, 0.04)); }
-  if (wear.body === 'scarf') { const c = P(G3.muffler ??= new T.TorusGeometry(1, 0.3, 10, 24), '#ff9d7e', 0, 0.44 + ny * 0.75, up ? 0.01 : 0.07, 0.21, 0.19, 0.21); c.rotation.x = Math.PI / 2 + (up ? 0 : 0.25); G.add(c, P(G3.ball, '#ff9d7e', 0.13, 0.31 + ny * 0.7, chestZ + 0.1, 0.055, 0.13, 0.035)); }
-  if (wear.body === 'cape') G.add(P(G3.ball, '#ffd65c', 0, 0.38 + ny * 0.8, chestZ + 0.13, 0.05));
+  const bw = up ? (L ? 0.235 : 0.2) : L ? 0.255 : 0.195, bh = up ? 0.26 : L ? 0.235 : 0.19, bl = up ? (L ? 0.2 : 0.17) : L ? 0.37 : 0.35, by = up ? 0.43 : L ? 0.33 : 0.34, trunk = up ? P(Q3.body, (trunkMat = keepTex('s' + id, () => coatPic(id))), 0, by, 0, bw, bh, bl) : P(Q3.trunk, keepTex('f' + id, () => flank(id)), 0, by, -0.14, bw, bh, bl), keep = [trunk]; G.add(trunk);
+  if (up && CLOTH[wear.body]) { const cape = wear.body === 'cape', c = P(Q3.body, cloth3(wear.body), 0, by + (cape ? 0.0 : 0.035), cape ? -0.05 : 0, bw * (cape ? 1.22 : 1.1), bh * (cape ? 1.02 : 0.88), bl * (cape ? 1.05 : 1.13)); keep.push(c); G.add(c); } else if (CLOTH[wear.body]) { const cape = wear.body === 'cape', c = P(Q3.trunk, cloth3(wear.body), 0, by + (cape ? 0.06 : 0.005), cape ? -0.17 : -0.1, bw * 1.13, bh * 1.1, bl * (cape ? 1.02 : 0.8)); if (cape) c.rotation.x = 0.12; keep.push(c); G.add(c); }
+  const chestZ = up ? bl - 0.11 : 0.17, ny = up ? 0.27 : 0, furs = []; if (L) furs.push([G, up ? standFur(coatPic(id), bw, bh, bl, by, !!CLOTH[wear.body]) : bodyFur(flank(id), bw, bh, bl, by, !!CLOTH[wear.body])]); if (wear.body === 'bowtie' || wear.body === 'sailor') { const q = wear.body === 'bowtie' ? '#62b4f3' : '#ff7a8c'; for (const k of [-1, 1]) G.add(P(Q3.ball, q, k * 0.075, 0.33 + ny, chestZ + 0.13, 0.075, 0.055, 0.04)); }
+  if (wear.body === 'scarf') { const c = P(Q3.muffler ??= new T.TorusGeometry(1, 0.3, 10, 24), '#ff9d7e', 0, 0.44 + ny * 0.75, up ? 0.01 : 0.07, 0.21, 0.19, 0.21); c.rotation.x = Math.PI / 2 + (up ? 0 : 0.25); G.add(c, P(Q3.ball, '#ff9d7e', 0.13, 0.31 + ny * 0.7, chestZ + 0.1, 0.055, 0.13, 0.035)); }
+  if (wear.body === 'cape') G.add(P(Q3.ball, '#ffd65c', 0, 0.38 + ny * 0.8, chestZ + 0.13, 0.05));
   // 足。対角の2本ずつを組にして歩かせる
   const legs = Array.from({ length: four ? 4 : 2 }, () => new T.Group()), arms = [], lr = L ? 0.078 : 0.062; if (up) {
     const sl = ['sweater', 'sailor', 'hanten'].includes(wear.body) ? { sweater: '#7cb9ea', sailor: '#fffdf8', hanten: '#d96a5e' }[wear.body] : C.patch;
-    for (const k of [-1, 1]) { const e = legs[k < 0 ? 0 : 1]; e.position.set(k * 0.095, 0.25, 0); e.add(P(G3.tube, C.solid ? C.base : C.patch, 0, -0.11, 0, 0.066, 0.22, 0.066), P(G3.ball, white, 0, -0.2, 0.035, 0.075, 0.055, 0.105)); const a = new T.Group(); a.position.set(k * bw * 0.93, 0.585, 0.02); a.rotation.z = k * 0.22; a.add(P(G3.ball, sl, 0, -0.1, 0, 0.066, 0.14, 0.066), P(G3.ball, white, 0, -0.22, 0.005, 0.066, 0.066, 0.066)); arms.push(a); G.add(a); }
-  } else for (const [x, z, n] of [[-1, 0.08, 0], [1, 0.08, 1], [-1, -0.36, four ? 2 : 1], [1, -0.36, four ? 3 : 0]]) legs[n].add(P(G3.tube, z > 0 || !C.solid ? white : C.patch, x * bw * 0.6, 0.14, z, lr, 0.24, lr), P(G3.ball, white, x * bw * 0.6, 0.05, z + 0.035, lr * 1.2, 0.055, lr * 1.5)); G.add(...legs);
+    for (const k of [-1, 1]) { const e = legs[k < 0 ? 0 : 1]; e.position.set(k * 0.095, 0.25, 0); e.add(P(Q3.tube, C.solid ? C.base : C.patch, 0, -0.11, 0, 0.066, 0.22, 0.066), P(Q3.ball, white, 0, -0.2, 0.035, 0.075, 0.055, 0.105)); const a = new T.Group(); a.position.set(k * bw * 0.93, 0.585, 0.02); a.rotation.z = k * 0.22; a.add(P(Q3.ball, sl, 0, -0.1, 0, 0.066, 0.14, 0.066), P(Q3.ball, white, 0, -0.22, 0.005, 0.066, 0.066, 0.066)); arms.push(a); G.add(a); }
+  } else for (const [x, z, n] of [[-1, 0.08, 0], [1, 0.08, 1], [-1, -0.36, four ? 2 : 1], [1, -0.36, four ? 3 : 0]]) legs[n].add(P(Q3.tube, z > 0 || !C.solid ? white : C.patch, x * bw * 0.6, 0.14, z, lr, 0.24, lr), P(Q3.ball, white, x * bw * 0.6, 0.05, z + 0.035, lr * 1.2, 0.055, lr * 1.5)); G.add(...legs);
   // 頭
-  const hr = L ? 0.335 : 0.315, hy = L ? 0.285 : 0.285, top = P(G3.body, mat, 0, 0, 0, hr, hy, 0.29); H.add(top); H.position.set(0, up ? 0.91 : L ? 0.68 : 0.67, up ? 0.03 : 0.17); H.rotation.order = 'YXZ'; if (L) furs.push([H, headFur(pics[0], hr, hy)]); const earC = C.ear || C.patch, R = [];
-  for (const k of [-1, 1]) { const e = new T.Group(); if (C.dog === 'flop') { e.add(P(G3.ball, C.ear || C.dark, k * 0.05, -0.12, 0, 0.085, 0.17, 0.1)); e.position.set(k * 0.29, 0.16, 0.02); e.rotation.z = k * 0.28; } else { const s = (C.big ? 1.2 : 1) * (C.dog ? 0.95 : L ? 1 : 1.08); e.add(P(G3.ear, earC, 0, 0, 0, 0.115 * s, 0.24 * s, 0.075 * s), P(G3.ear, '#ffb9c0', 0, 0.015, 0.036 * s, 0.068 * s, 0.15 * s, 0.05 * s)); e.position.set(k * 0.185, 0.18, 0.0); e.rotation.z = -k * 0.32; } H.add(e); R.push(e); }
+  const hr = L ? 0.335 : 0.315, hy = L ? 0.285 : 0.285, top = P(Q3.body, mat, 0, 0, 0, hr, hy, 0.29); H.add(top); H.position.set(0, up ? 0.91 : L ? 0.68 : 0.67, up ? 0.03 : 0.17); H.rotation.order = 'YXZ'; if (L) furs.push([H, headFur(pics[0], hr, hy)]); const earC = C.ear || C.patch, R = [];
+  for (const k of [-1, 1]) { const e = new T.Group(); if (C.dog === 'flop') { e.add(P(Q3.ball, C.ear || C.dark, k * 0.05, -0.12, 0, 0.085, 0.17, 0.1)); e.position.set(k * 0.29, 0.16, 0.02); e.rotation.z = k * 0.28; } else { const s = (C.big ? 1.2 : 1) * (C.dog ? 0.95 : L ? 1 : 1.08); e.add(P(Q3.ear, earC, 0, 0, 0, 0.115 * s, 0.24 * s, 0.075 * s), P(Q3.ear, '#ffb9c0', 0, 0.015, 0.036 * s, 0.068 * s, 0.15 * s, 0.05 * s)); e.position.set(k * 0.185, 0.18, 0.0); e.rotation.z = -k * 0.32; } H.add(e); R.push(e); }
   if (HAT[wear.head]) { const h = new T.Group(); h.position.set(0, 0.26, 0); h.scale.setScalar(0.82); HAT[wear.head](h, P); H.add(h); } G.add(H);
   // しっぽ
   const t = new T.Group(); t.position.set(0, up ? 0.29 : by + 0.06, up ? -bl * 0.85 : -0.14 - bl * 0.86);
-  if (C.dog) { const s = L ? 0.12 : 0.085, c = P(G3.ring ??= new T.TorusGeometry(1, 0.5, 10, 20, 4.9), C.tail, 0, 0.13, 0.0, s); c.rotation.y = Math.PI / 2; t.add(c); }
+  if (C.dog) { const s = L ? 0.12 : 0.085, c = P(Q3.ring ??= new T.TorusGeometry(1, 0.5, 10, 20, 4.9), C.tail, 0, 0.13, 0.0, s); c.rotation.y = Math.PI / 2; t.add(c); }
   else {
-    const mark = ['mocha', 'kiji', 'tora'].includes(id), spine = (u) => L ? [0, u * 0.48, -0.14 * Math.sin(u * 2.4) - 0.05 * u] : [0, u * 0.56, -0.13 * Math.sin(u * 3) - 0.08 * Math.max(0, u - 0.7)], wide = (u) => L ? 0.045 + 0.065 * Math.sin(Math.min(1, u * 1.05 + 0.06) * 2.7) : 0.047, hue = (u) => (u > 0.8 || (mark && Math.floor(u * 18) % 5 === 4) ? C.dark : C.tail);
-    for (let i = 0; i < 18; i++) { const u = i / 17, w = wide(u); t.add(P(G3.bead, hue(u), ...spine(u), w, L ? w : 0.055, w)); }
+    const mark = striped(id), spine = (u) => L ? [0, u * 0.48, -0.14 * Math.sin(u * 2.4) - 0.05 * u] : [0, u * 0.56, -0.13 * Math.sin(u * 3) - 0.08 * Math.max(0, u - 0.7)], wide = (u) => L ? 0.045 + 0.065 * Math.sin(Math.min(1, u * 1.05 + 0.06) * 2.7) : 0.047, hue = (u) => (u > 0.8 || (mark && Math.floor(u * 18) % 5 === 4) ? C.dark : C.tail);
+    for (let i = 0; i < 18; i++) { const u = i / 17, w = wide(u); t.add(P(Q3.bead, hue(u), ...spine(u), w, L ? w : 0.055, w)); }
     if (L) furs.push([t, plant(Array.from({ length: 900 }, (_, i) => { const u = (i + 0.5) / 900, a = i * 2.39996, r = ((i * 7919) % 97) / 97, q = ((i * 104729) % 89) / 89, w = wide(u), p = spine(u), X = Math.cos(a), Z = Math.sin(a), end = Math.max(0, u - 0.8) * 5; return [[p[0] + X * w * 0.9, p[1], p[2] + Z * w * 0.9], [X, 0.3, Z], [X * (0.52 - end * 0.3) + (r - 0.5) * 0.2, 1, Z * (0.52 - end * 0.3) - 0.1], (0.085 + 0.05 * Math.sin(u * 3)) * (0.7 + r * 0.6), 0.0125, rgb(C.gold && q > 0.7 && u < 0.8 ? C.gold : hue(Math.min(1, u + (r - 0.5) * 0.05)), 0.88 + q * 0.2)]; }))]);
   }
   G.add(t); const hat = H.children.find((o) => o.isGroup && !R.includes(o)); if (hat) fuse(hat);
-  fuse(G, keep); fuse(H, [top]); fuse(t); legs.forEach((e) => fuse(e)); arms.forEach((e) => fuse(e)); R.forEach((e) => fuse(e)); furs.forEach(([g, m]) => g.add(m)); root.add(G); return { root, G, H, legs, arms, mat, maps, ears: R, tail: t };
+  fuse(G, keep); fuse(H, [top]); fuse(t); legs.forEach((e) => fuse(e)); arms.forEach((e) => fuse(e)); R.forEach((e) => fuse(e)); furs.forEach(([g, m]) => g.add(m)); root.add(G); return { root, G, H, legs, arms, mat, maps, pics, trunk: trunkMat, ears: R, tail: t };
 };
 
 // 見えていない間は、位置の計算をとばす
@@ -298,13 +324,28 @@ export class Town extends Stage {
   }
   // ---- 住民 ----
   people(ids, wear) {
-    const drop = (f, all) => { if (all && f.pin) { this.scene.remove(f.pin); f.pin.material.map.dispose(); f.pin.material.dispose(); } this.crowd.remove(f.m.root, f.s); f.m.root.traverse((o) => { if (o.isMesh && (o.material === paintMat || o.material === hairMat)) o.geometry.dispose(); }); f.m.maps.forEach((t) => t.dispose()); };
-    for (const [k, f] of this.folk) if (!ids.includes(k)) { drop(f, 1); this.folk.delete(k); }
-    ids.forEach((id, i) => {
-      let f = this.folk.get(id); const sig = JSON.stringify(wear[id] || {}); if (f && f.sig === sig) return; const m = pet3(id, wear[id] || {}, false, true);
-      if (f) drop(f); else { const [x, y] = this.spot(i); f = { id, x, y, path: [], act: null, wait: rnd() * 3, t: i * 1.7, a: this.yaw, joy: 0 }; this.folk.set(id, f); }
-  f.sig = sig; f.m = m; f.item = null; f.has = null; if (!f.pin) { f.pin = this.badge(id, wear[id]); this.scene.add(f.pin); } f.s ??= new T.Mesh((this.sg ??= new T.CircleGeometry(0.42, 20)), (this.sm ??= new T.MeshBasicMaterial({ color: 0x2f4a38, transparent: true, opacity: 0.26, depthWrite: false }))); f.s.rotation.x = -Math.PI / 2; m.root.userData.f = f; m.root.updateMatrixWorld = shown; this.crowd.add(m.root, f.s);
-    });
+    this.wear = wear; for (const [k, f] of this.folk) if (!f.guest && !ids.includes(k)) { this.bare(f); if (f.pin) { this.scene.remove(f.pin); f.pin.material.map.dispose(); f.pin.material.dispose(); } this.folk.delete(k); }
+    ids.forEach((id, i) => { let f = this.folk.get(id); const sig = JSON.stringify(wear[id] || {}); if (!f) { const [x, y] = this.spot(i); f = { id, coat: id, sig, x, y, path: [], act: null, wait: rnd() * 3, t: i * 1.7, a: this.yaw, joy: 0 }; this.folk.set(id, f); } else if (f.sig !== sig) { this.bare(f); f.sig = sig; if (f.pin) { this.scene.remove(f.pin); f.pin.material.map.dispose(); f.pin.material.dispose(); f.pin = null; } } });
+    this.duty(); this.fill(true);
+  }
+  // 姿は、画面に入った時にはじめて作る
+  dressUp(f) { const key = f.guest ? f.coat : `${f.id}|${f.sig}`, m = (f.m = weld(pet3(f.coat, f.guest ? {} : this.wear[f.id] || {}, false, true, f.id !== 'mocha'), f.coat, key)); f.key = key; f.item = null; f.born = 0; f.s ??= new T.Mesh((this.sg ??= new T.CircleGeometry(0.42, 20)), (this.sm ??= new T.MeshBasicMaterial({ color: 0x2f4a38, transparent: true, opacity: 0.26, depthWrite: false }))); f.s.rotation.x = -Math.PI / 2; m.root.userData.f = f; m.root.updateMatrixWorld = shown; this.crowd.add(m.root, f.s); }
+  bare(f) { if (!f.m) return; this.crowd.remove(f.m.root, f.s); f.m.one.material.dispose(); if (!f.guest) unweld(f.key); f.m = null; f.hg = null; }
+  // ---- 店番とお客さん ----
+  staffAt(b) { const s = SPOT[b.k]?.staff; return s && b.join !== 'mocha' && [...s, 'work']; } // もちゃは町長。店番はせず、町を歩きまわる
+  // 席にいる人にする（歩かずに、その場へ）
+  sitAt(f, b, i, s) { const [x, y] = this.inside(b, s[0], s[1]); Object.assign(f, { x, y, path: [], hold: 0, sit: 0, pose: null, has: null, face: null, wait: 0 }); f.act = { k: b.k, b, i, s, to: this.door(b) || this.spot(3), way: this.into(b, s, i < 0) }; this.arrive(f); f.a = f.face; if (i >= 0) f.wait *= Math.random(); }
+  // お店の子は、いつも自分の店にいる
+  duty() { for (const b of this.st.b) { const f = this.folk.get(b.join), s = f && this.staffAt(b); if (!s) { if (f) f.job = null; continue; } f.job = b; if (f.act?.b === b && f.act.i === -1 && f.act.sat) { f.act.b = b; continue; } if (f.hold > 0) continue; this.sitAt(f, b, -1, s); } }
+  seats(b) { return SPOT[b.k]?.at || []; }
+  // 1軒に2匹はお客さんがいるように、あとは店から店へ歩く。遠い店の分は、見ている所へまわす
+  fill(all) {
+    const open = this.st.b.filter((b) => b.join && STAFFED(b.k) && b.k !== 'house'), cap = [64, 84, 100][this.q] ?? 84, want = Math.min(cap, open.reduce((a, b) => a + Math.min(2, this.seats(b).length), 0) + Math.ceil(open.length / 2)); let guests = [...this.folk.values()].filter((f) => f.guest);
+    for (let i = guests.length; i < want; i++) { const [x, y] = this.spot(i * 3 + 1), f = { id: 'g' + i, guest: 1, coat: 'g' + ((i * 7) % 10), x, y, path: [], act: null, wait: 0.5 + Math.random() * 3, t: i * 1.3, a: this.yaw, joy: 0 }; this.folk.set(f.id, f); } for (let i = want; i < guests.length; i++) { this.bare(this.folk.get('g' + i)); this.folk.delete('g' + i); }
+    guests = [...this.folk.values()].filter((f) => f.guest); const used = new Map(open.map((b) => [b, new Set()])); for (const f of this.folk.values()) if (f.act?.b && f.act.i >= 0 && !f.act.out && (f.act.sat || (f.on && f.path.length < 14))) used.get(f.act.b)?.add(f.act.i);
+    const X = this.at.x + N / 2, Y = this.at.z + N / 2, far = (b) => Math.hypot(b.x + 3 - X, b.y + 3 - Y), near = [...open].sort((a, b) => far(a) - far(b)), away = guests.filter((f) => !f.on).sort((a, b) => Math.hypot(b.x - X, b.y - Y) - Math.hypot(a.x - X, a.y - Y)); let k = 0;
+    near.forEach((b, n) => { const U = used.get(b), S = this.seats(b), need = Math.min(2, S.length); while (U.size < need) { let f = away[k++]; while (f && !all && f.act?.b && used.has(f.act.b) && (far(f.act.b) <= far(b) + 6 && used.get(f.act.b).size <= 2)) f = away[k++]; if (!f) return; if (f.act?.b && f.act.i >= 0) used.get(f.act.b)?.delete(f.act.i); const free = S.map((_, i) => i).filter((i) => !U.has(i)), i = free[Math.floor(Math.random() * free.length)]; U.add(i); this.sitAt(f, b, i, S[i]); if (f.m) f.born = 0; } });
+    this.heads = used;
   }
   walk(x, y) { const [a, b, c, d] = this.st.rect; return x >= a && y >= b && x <= c && y <= d && !this.occ.has(this.key(x, y)); }
   spot(i) { const n = this.roads.length; for (let k = 0; k < n; k++) { const p = this.roads[(i * 5 + 2 + k * 7) % n]; if (this.walk(...p)) return [...p]; } return [32, 30]; }
@@ -325,11 +366,13 @@ export class Town extends Stage {
   }
   // 次にすること：カフェでくつろぐ、買い物、ベンチで休む、さんぽ
   plan(f, want) {
+    if (f.job && !want) { const b = f.job, s = this.staffAt(b), to = this.door(b), p = to && f.on && this.walk(Math.round(f.x), Math.round(f.y)) && this.route(Math.round(f.x), Math.round(f.y), ...to); if (!p) return this.sitAt(f, b, -1, s); f.act = { k: b.k, b, i: -1, s, to, way: this.into(b, s, true) }; f.path = [...p, ...f.act.way]; return; }
+    if (f.guest) { if (this.busy1) { f.wait = 0.1; return; } this.busy1 = 1; }
     const x = Math.round(f.x), y = Math.round(f.y); if (!this.walk(x, y)) { [f.x, f.y] = this.spot(Math.floor(Math.random() * 40)); return; }
     const free = (b, i) => ![...this.folk.values()].some((q) => q !== f && q.act?.b === b && q.act.i === i), o = [], odds = (w, b) => Math.random() ** (1 / (w * (b ? (f.last === b.id ? 0.2 : 1) / (1 + Math.hypot(b.x + 2 - x, b.y + 4 - y) / 11) : 1))); // 重みつきのくじ。近い所ほど選びやすく、続けて同じ所へは行きにくい
-    for (const b of this.st.b) { const S = SPOT[b.k]; if (!S || (want && want !== b.k)) continue; if (S.staff && b.join === f.id && free(b, -1)) o.push([odds(1.8, b), { k: b.k, b, i: -1, s: [...S.staff, 'work'] }]); const c = S.at.map((s, i) => ({ k: b.k, b, i, s })).filter((q) => free(b, q.i)); if (c.length) o.push([odds(b.k === 'bench' ? 0.15 : 1, b), c[Math.floor(Math.random() * c.length)]]); }
-    if (!want) for (let i = 0; i < 2; i++) o.push([odds(0.3), { k: 'stroll', at: this.spot(Math.floor(Math.random() * 400)) }]);
-    for (const [, act] of o.sort((a, b) => b[0] - a[0]).slice(0, 4)) { const to = act.b ? this.door(act.b) : act.at; if (!to) continue; const p = this.route(x, y, ...to); if (!p) continue; f.act = act; f.last = act.b?.id; act.to = to; f.has = act.k === 'stroll' ? f.has : null; if (act.s) act.way = this.into(act.b, act.s, act.i < 0); f.path = [...p, ...(act.way || [])]; return; }
+    for (const b of this.st.b) { const S = SPOT[b.k]; if (!S || (want && want !== b.k)) continue; if (f.guest && !b.join) continue; if (S.staff && b.join === f.id && free(b, -1)) o.push([odds(1.8, b), { k: b.k, b, i: -1, s: [...S.staff, 'work'] }]); const c = S.at.map((s, i) => ({ k: b.k, b, i, s })).filter((q) => free(b, q.i)); if (c.length) o.push([odds(b.k === 'bench' ? 0.15 : 1, b), c[Math.floor(Math.random() * c.length)]]); }
+    if (!want && !f.guest) for (let i = 0; i < 2; i++) o.push([odds(0.3), { k: 'stroll', at: this.spot(Math.floor(Math.random() * 400)) }]);
+    for (const [, act] of o.sort((a, b) => b[0] - a[0]).slice(0, 4)) { const to = act.b ? this.door(act.b) : act.at; if (!to) continue; if (f.guest && !f.on && act.b) return this.sitAt(f, act.b, act.i, act.s); const p = this.route(x, y, ...to); if (!p) continue; f.act = act; f.last = act.b?.id; act.to = to; f.has = act.k === 'stroll' ? f.has : null; if (act.s) act.way = this.into(act.b, act.s, act.i < 0); f.path = [...p, ...(act.way || [])]; return; }
     f.wait = 2;
   }
   arrive(f) {
@@ -337,9 +380,11 @@ export class Town extends Stage {
     if (!act.s) { f.act = null; f.wait = 0.6 + Math.random() * 2; return; }
     const [, , r, pose, h, hold] = act.s, stand = pose === 'stand' || pose === 'work';
     if (!act.sat) { act.sat = 1; f.pose = pose; f.sit = stand ? 0 : h || 0.01; f.face = ((act.b.r || 0) * Math.PI) / 2 + r; f.wait = { sit: 14, type: 24, stand: 6, lie: 18, soak: 15, work: 26 }[pose] * (1 + Math.random() * 0.8); if (!stand && hold) f.has = hold; return; }
+    if (act.i < 0 && f.job) { f.wait = 30; return; } // 店番は、持ち場をはなれない
+    if (f.guest && [...this.folk.values()].filter((q) => q.act?.b === act.b && q.act.i >= 0 && q.act.sat && !q.act.out).length < 3) { f.wait = 3 + Math.random() * 5; return; } // 入れかわりのお客さんが来るまで、ゆっくりする
     f.pose = null; f.sit = 0; f.face = null; f.has = pose === 'stand' ? hold || null : null; act.out = 1; f.path = [...act.way.slice(0, -1).reverse(), act.to];
   }
-  settle() { for (const f of this.folk.values()) { if (f.act || f.sit || !this.walk(Math.round(f.x), Math.round(f.y))) { const p = f.act?.to; if (f.sit || !this.walk(Math.round(f.x), Math.round(f.y))) [f.x, f.y] = p && this.walk(...p) ? p : this.spot(Math.floor(Math.random() * 40)); f.act = null; f.path = []; f.sit = 0; f.pose = null; f.face = null; f.has = null; f.wait = Math.random(); } } }
+  settle() { const now = new Map(this.st.b.map((b) => [b.id, b])); for (const f of this.folk.values()) { const old = f.act?.b, b = old && now.get(old.id); if (b && f.act.sat && !f.act.out && b.x === old.x && b.y === old.y) { f.act.b = b; continue; } if (f.act || f.sit || !this.walk(Math.round(f.x), Math.round(f.y))) { const p = f.act?.to; if (f.sit || !this.walk(Math.round(f.x), Math.round(f.y))) [f.x, f.y] = p && this.walk(...p) ? p : this.spot(Math.floor(Math.random() * 40)); f.act = null; f.path = []; f.sit = 0; f.pose = null; f.face = null; f.has = null; f.wait = Math.random(); } } if (this.wear) { this.duty(); this.fill(true); } }
   guests(b) { return [...this.folk.values()].filter((f) => f.act?.sat && f.act.b === b && !f.act.out).map((f) => f.id); }
   // その場所へ寄る。wide=画面に入れたい横幅（マス） low=下に会話の箱がある時、見る点を手前へずらして上に映す
   peek(b, wide = 8.6, low = 0) { const [x, y] = this.inside(b, 0, 0); this.goal = new T.Vector3(x + 0.5 - N / 2 + Math.sin(this.yaw) * low, 0, y + 0.5 - N / 2 + Math.cos(this.yaw) * low); this.dist = Math.max(16, Math.min(60, wide / (0.389 * this.cam.aspect))); }
@@ -365,7 +410,7 @@ export class Town extends Stage {
     const rc = this.ray(x, y), who = rc.intersectObjects(this.crowd.children.filter((q) => q.userData.f && q.visible), true)[0], hit = rc.intersectObjects(this.things.children, true)[0], meet = (f) => { f.joy = 1.8; if (!f.sit) f.hold = 2.4; this.on.folk(f.id); };
     if (who && (!hit || who.distance < hit.distance + 0.3)) { let q = who.object; while (!q.userData.f) q = q.parent; return meet(q.userData.f); }
     if (hit) { let o = hit.object; while (o && !o.userData.b) o = o.parent; if (o) return go(o.userData.b); }
-    const r = this.cv.getBoundingClientRect(), v = new T.Vector3(), near = [...this.folk.values()].map((f) => { v.copy(f.m.root.position); v.y += 0.5; v.project(this.cam); return [Math.hypot(r.left + ((v.x + 1) / 2) * r.width - x, r.top + ((1 - v.y) / 2) * r.height - y), f]; }).sort((a, b) => a[0] - b[0])[0]; if (near && near[0] < 24) return meet(near[1]);
+    const r = this.cv.getBoundingClientRect(), v = new T.Vector3(), near = [...this.folk.values()].filter((f) => f.m).map((f) => { v.copy(f.m.root.position); v.y += 0.5; v.project(this.cam); return [Math.hypot(r.left + ((v.x + 1) / 2) * r.width - x, r.top + ((1 - v.y) / 2) * r.height - y), f]; }).sort((a, b) => a[0] - b[0])[0]; if (near && near[0] < 24) return meet(near[1]);
     const tile = this.tileAt(x, y), b = tile && this.occ.get(this.key(tile[0], tile[1])); if (b) return go(b); this.on.none();
   }
   // 頭の上など、街の中の場所を画面の位置に直す
@@ -390,19 +435,20 @@ export class Town extends Stage {
     this.drift(dt, t);
     const dark = this.night > 0.01; if (this.lights[0].visible !== dark) for (const l of this.lights) l.visible = dark;
     if (dark && (this.lk1 = (this.lk1 || 0) - dt) <= 0) { this.lk1 = 0.3; const near = this.lamps.map((p) => [Math.hypot(p[0] - this.at.x, p[2] - this.at.z), p]).sort((a, b) => a[0] - b[0]); this.lights.forEach((l, i) => { const p = near[i]?.[1]; l.intensity = p ? this.night * 2.6 : 0; if (p) l.position.set(...p); }); }
+    this.busy1 = 0; let made = 0; if ((this.ft = (this.ft || 0) - dt) <= 0) { this.ft = 0.6; if (this.wear) this.fill(false); }
     for (const f of this.folk.values()) {
       f.t += dt; f.joy -= dt; f.hold = (f.hold || 0) - dt; let go = false;
       if (f.path.length && f.hold <= 0) { const [X, Y] = f.path[0], dx = X - f.x, dy = Y - f.y, l = Math.hypot(dx, dy), v = dt * 1.15; if (l <= v) { f.x = X; f.y = Y; f.path.shift(); if (!f.path.length) this.arrive(f); } else { f.x += (dx / l) * v; f.y += (dy / l) * v; f.go = Math.atan2(dx, dy); } go = true; } else if (!f.path.length && (f.wait -= dt) <= 0) { if (f.act) this.arrive(f); else this.plan(f); }
-      const { m } = f, joy = f.joy > 0, sit = f.sit || 0, pose = f.pose, lie = pose === 'lie', soak = pose === 'soak', work = pose === 'work', at = f.act?.b, home = at && INSIDE[at.k] && this.occ.get(this.key(Math.round(f.x), Math.round(f.y))) === at ? F : 0, lively = pose && !joy && (at.k === 'stage' || at.k === 'run'), ez = (k, v, s = 9) => (f[k] = (f[k] ?? v) + (v - (f[k] ?? v)) * (1 - Math.exp(-dt * s))), ph = f.t * 9.5, sw = go ? Math.sin(ph) : 0, hop = sit ? 0 : lively ? Math.abs(Math.sin(f.t * 6 + f.side)) * 0.14 : joy ? Math.abs(Math.sin(f.t * 9)) * 0.28 : go ? Math.abs(sw) * 0.035 : 0; f.side ??= Math.random() < 0.5 ? -1 : 1;
+      const joy = f.joy > 0, sit = f.sit || 0, pose = f.pose, lie = pose === 'lie', soak = pose === 'soak', work = pose === 'work', at = f.act?.b, home = at && INSIDE[at.k] && this.occ.get(this.key(Math.round(f.x), Math.round(f.y))) === at ? F : 0, lively = pose && !joy && (at.k === 'stage' || at.k === 'run'), ez = (k, v, s = 9) => (f[k] = (f[k] ?? v) + (v - (f[k] ?? v)) * (1 - Math.exp(-dt * s))), ph = f.t * 9.5, sw = go ? Math.sin(ph) : 0, hop = sit ? 0 : lively ? Math.abs(Math.sin(f.t * 6 + f.side)) * 0.14 : joy ? Math.abs(Math.sin(f.t * 9)) * 0.28 : go ? Math.abs(sw) * 0.035 : 0; f.side ??= Math.random() < 0.5 ? -1 : 1;
       const want = joy && !sit && !work ? this.yaw : go ? f.go : (f.face ?? this.yaw + f.side * 0.55), da = Math.atan2(Math.sin(want - f.a), Math.cos(want - f.a)); f.a += da * (1 - Math.exp(-dt * 8));
-      { const p = (this.v4 ??= new T.Vector3()).set(f.x + 0.5 - N / 2, 0.7, f.y + 0.5 - N / 2), on = (p.project(this.cam), Math.abs(p.x) < 1.25 && Math.abs(p.y) < 1.25); m.root.visible = on; if (!on) { m.root.position.set(f.x + 0.5 - N / 2, 0, f.y + 0.5 - N / 2); f.s.visible = f.pin.visible = false; continue; } } // 画面の外の住民は、歩くだけで描かない
-      const q = m.maps[lie && !joy ? 1 : joy || soak || lively || (sit && ['cup', 'bowl', 'pop'].includes(f.has) && f.t % 7 > 4.6) ? 2 : f.t % 3.4 < 0.13 ? 1 : 0]; if (m.mat.map !== q) m.mat.map = q; const X = f.x + 0.5 - N / 2, Z = f.y + 0.5 - N / 2, z = f.id === 'mocha' ? 1.06 : 0.92, b = Math.sin(f.t * 2.6) * 0.012, sy = ez('sy', soak ? -0.17 : lie ? sit + 0.15 * z : sit ? sit - 0.17 * z : home, 10), ly = ez('ly', lie ? 1 : 0, 7); m.root.position.set(X, hop + sy, Z); m.root.rotation.y = f.a; m.root.scale.set(z * (1 - b), z * (1 + b), z * (1 - b)); m.G.rotation.set(go ? 0.06 : -ly * 1.5, 0, go ? Math.sin(ph) * 0.04 : 0);
+      { const p = (this.v4 ??= new T.Vector3()).set(f.x + 0.5 - N / 2, 0.7, f.y + 0.5 - N / 2), on = (p.project(this.cam), Math.abs(p.x) < 1.25 && Math.abs(p.y) < 1.25); f.on = on; if (on && !f.m && made++ < 2) this.dressUp(f); if (f.m) { f.m.root.visible = on; if (!on) f.m.root.position.set(f.x + 0.5 - N / 2, 0, f.y + 0.5 - N / 2); } if (!on || !f.m) { if (f.s) f.s.visible = false; if (f.pin) f.pin.visible = false; continue; } } const { m } = f; // 画面の外の住民は、歩くだけで描かない
+      const q = lie && !joy ? 1 : joy || soak || lively || (sit && ['cup', 'bowl', 'pop'].includes(f.has) && f.t % 7 > 4.6) ? 2 : f.t % 3.4 < 0.13 ? 1 : 0; m.eye.set(q === 1 ? 0.5 : 0, q === 2 ? -TILE / AH : 0); const X = f.x + 0.5 - N / 2, Z = f.y + 0.5 - N / 2, born = (f.born = Math.min(1, (f.born ?? 1) + dt * 4)), z = (f.id === 'mocha' ? 1.06 : 0.92) * (f.guest ? 0.35 + 0.65 * born : 1), b = Math.sin(f.t * 2.6) * 0.012, sy = ez('sy', soak ? -0.17 : lie ? sit + 0.15 * z : sit ? sit - 0.17 * z : home, 10), ly = ez('ly', lie ? 1 : 0, 7); m.root.position.set(X, hop + sy, Z); m.root.rotation.y = f.a; m.root.scale.set(z * (1 - b), z * (1 + b), z * (1 - b)); m.G.rotation.set(go ? 0.06 : -ly * 1.5, 0, go ? Math.sin(ph) * 0.04 : 0);
       const look = Math.max(-0.9, Math.min(0.9, Math.atan2(Math.sin(this.yaw - f.a), Math.cos(this.yaw - f.a)))) * (go ? 0.4 : 0.75), sip = sit && ['cup', 'bowl', 'pop'].includes(f.has) ? Math.max(0, Math.sin(f.t * 0.9)) ** 3 : 0, leg = ez('lg', sit && !lie && !soak ? 1 : 0, 9), busy = work || pose === 'type' || (pose === 'stand' && at.k === 'arcade'); m.H.rotation.set(-0.24 + (pose === 'stand' && home ? 0.12 : 0) + ly * 0.2 - sip * 0.12, ez('look', lie ? 0.25 : look, 6), joy ? Math.sin(f.t * 9) * 0.1 : 0);
       m.legs.forEach((e, n) => { e.rotation.x = (n ? -sw : sw) * 0.62 - leg * 1.4; }); m.arms.forEach((e, n) => { const r = n === 1, c = f.has && r; e.rotation.x = ez('ar' + n, joy || (lively && at.k === 'stage') ? -2.5 : lie ? -0.15 : c ? (['cup', 'bowl', 'pop'].includes(f.has) ? -1.05 - sip * 0.95 : -0.95) : busy ? -1.0 : sit ? -0.55 : 0, 10) + (busy && !joy ? Math.sin(f.t * 8 + n * 2.6) * 0.28 : c || joy ? 0 : (n ? sw : -sw) * 0.55); e.rotation.z = (n ? 1 : -1) * (joy || (lively && at.k === 'stage') ? 0.45 + Math.sin(f.t * 15) * 0.2 : c ? -0.25 : 0.24); });
       m.tail.rotation.set(lie ? 0.9 : sit ? -0.9 : -0.55, 0, Math.sin(f.t * (joy ? 14 : 2.6)) * 0.35); m.ears.forEach((e, n) => { e.rotation.x = f.t % 5 < 0.2 && n ? Math.sin(f.t * 40) * 0.12 : 0; });
       if (f.item !== f.has) { f.item = f.has; f.hg?.parent?.remove(f.hg); f.hg = null; if (f.has) { f.hg = new T.Group(); f.hg.position.set(0, -0.25, 0.02); f.hg.add(...HOLD[f.has](part)); m.arms[1].add(f.hg); } } if (f.hg) f.hg.rotation.x = -m.arms[1].rotation.x;
       f.s.position.set(X, home + 0.045, Z); f.s.visible = !sit; f.s.scale.setScalar(z * 0.8 * (1 - hop));
-      if ((f.ck = (f.ck ?? Math.random()) - dt) <= 0) { f.ck = 0.25; f.hid = !sit && !this.seen(f.x, f.y); } const pv = ez('pv', f.hid ? 1 : 0, 9); f.pin.visible = pv > 0.02; if (f.pin.visible) { f.pin.position.set(X, 2.0 + Math.sin(f.t * 2.4) * 0.05, Z); f.pin.quaternion.copy(this.cam.quaternion); f.pin.scale.setScalar(pv * Math.max(0.95, this.sd * 0.03)); }
+      if ((f.ck = (f.ck ?? Math.random()) - dt) <= 0) { f.ck = 0.25; f.hid = !sit && !f.act?.sat && !this.seen(f.x, f.y); } const pv = f.guest ? 0 : ez('pv', f.hid ? 1 : 0, 9); if (pv > 0.02 && !f.pin) { f.pin = this.badge(f.id, this.wear[f.id]); this.scene.add(f.pin); } if (f.pin) f.pin.visible = pv > 0.02; if (f.pin?.visible) { f.pin.position.set(X, 2.0 + Math.sin(f.t * 2.4) * 0.05, Z); f.pin.quaternion.copy(this.cam.quaternion); f.pin.scale.setScalar(pv * Math.max(0.95, this.sd * 0.03)); }
     }
     if (this.fog0 !== this.sd && this.scene.fog) { this.fog0 = this.sd; this.scene.fog.near = this.sd + 26; this.scene.fog.far = this.sd + 96; }
     this.draw();

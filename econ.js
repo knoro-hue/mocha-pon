@@ -10,6 +10,7 @@ export const MAKER = {
 const at = Object.fromEntries(PLAN.map((p, i) => [p.id, Math.max(0, i - START)])), of = Object.fromEntries(PLAN.map((p) => [p.id, p]));
 export const CYCLE = 30, AWAY = 180; // 何秒ごとに集金するか。留守番は何分ぶんまで（半分のペース）
 export const CHARMUP = 8; // 1軒で増えるごほうび（%）
+export const staffed = (id) => !['house', 'fountain', 'park', 'run', 'clock', 'statue'].includes(of[id]?.k); // 店番のいる建物
 export const isShop = (id) => !CHARM.has(of[id]?.k);
 export const rateOf = (id, rank = 1) => (isShop(id) ? Math.round((4 + at[id] * 0.3) * (1 + (rank - 1) * 0.6)) : 0); // 1分の売上
 export const charmOf = (id, rank = 1) => (isShop(id) ? 0 : CHARMUP * (at[id] ? rank : rank - 1));
