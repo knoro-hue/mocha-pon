@@ -115,7 +115,7 @@ $('daily').onclick = daily; $('quest').onclick = () => { play.tap(); daily(); };
 $('about').onclick = () => open(`<h2>遊び方</h2><div class="how"><p>同じ色が3個以上つながった所をタップ。目標を集めたらクリアです。</p><ul>
 <li ${mark({ k: 'dash', d: 'h', c: 0 })}><span><b>ロケット</b>：5個以上で登場。1列を消して飛ぶ</span></li><li ${mark({ k: 'yarn', c: 2 })}><span><b>爆弾</b>：7個以上。まわり1マス（3×3）を消す。爆弾どうしなら3マス先まで</span></li><li ${mark({ k: 'bell', c: 3 })}><span><b>にじ玉</b>：9個以上。ふちの色のブロックをぜんぶ消す。爆弾やロケットと合体すると、その色のブロックが全部、爆弾やロケットに変わる</span></li></ul><p>ブロックの絵がロケットなどに変わったら、押すとそれができる合図です。</p><p>必殺どうしがとなり合うと、合体してもっと派手になります。</p>
 <ul><li ${mark({ k: 'box', hp: 1 })}><span>となりで消すとこわれる。リボンつきは2回</span></li><li ${mark({ k: 'mat', n: 1 })}><span>その場所のブロックを消すとはがれる。桃色は2枚</span></li><li ${mark({ k: 'fish' })}><span>いちばん下まで落とす</span></li><li ${mark({ k: 'mouse' })}><span><b>ネズミ</b>：1手ごとに、押した所から遠くへ逃げる。すみへ追いつめて、となりで消す</span></li><li ${mark({ k: 'web' })}><span><b>からまり毛糸</b>：となりで消すとほどける。1つもほどけなかった手は、1マス広がる</span></li><li ${mark({ k: 'ice', hp: 2, c: 3 })}><span><b>氷</b>：となりで2回消すととける。中のブロックは、とけるまで動かない</span></li><li ${mark({ k: 'cbox', c: 0 })}><span><b>色つき箱</b>：となりで同じ色を消すとこわれる。必殺ならどの色でもこわせる</span></li><li ${mark({ k: 'key' })}><span><b>鍵と宝箱</b>：鍵をいちばん下か、宝箱の上まで落とすと開き、ロケットになる</span></li><li ${mark({ k: 'big', mini: 1 })}><span><b>大きな箱</b>：数字の分だけ、となりで消すとこわれる。大きい塊ほど一度にへる</span></li></ul><p><b>ベルト</b>：1手ごとに、その段が矢印の向きへ1マス動く。はしのブロックは反対がわから出てくる。</p><p><b>ワープ穴</b>：穴に落ちたブロックは、同じ色の穴の下から出てくる。</p>
-<h3>セーブ</h3><p>メニューの「セーブ・引き継ぎ」で、別のブラウザや端末へ続きを移せます。</p><h3>まちづくり</h3><p>最初の画面が町です。パズルで稼いだコインで、つぎの建物を順番に建てていきます。右上の矢印で町を回せます。建てるとお話が進み、章が終わると土地が広がります。お店をタップすると、1日1回売上をもらえて、中ものぞけます。章が進むほど、パズルのコインも増えます。</p><h3>アルバイト</h3><p>「アルバイトする」では、おむかえ係の仕事でコインをかせげます。車を矢印の向きに出して、同じ色のお客さんを乗せます。</p><p>「おへや」では服・友達・家具を買えます。部屋の家具やかいぬしをタップすると、もちゃが遊びに行きます。友達は、町におうちを建てると呼べる数が増えます。</p><h3>出典</h3><p>猫「もちゃ」の元の姿：<a href="https://knoro-hue.github.io/shukkin-musou/" target="_blank" rel="noopener">出勤無双</a>。3D表示：three.js（MIT License）。BGM（CC0・OpenGameArt）：${SONGS.map((s) => `${s[5]}「${s[4]}」`).join('、')}。</p><p>もちゃの声：<a href="https://soalunashosya.jimdofree.com/" target="_blank" rel="noopener">フリーボイス素材屋すぱらんど。/すぱるな瀟洒</a></p></div>`, close);
+<h3>セーブ</h3><p>メニューの「セーブ・引き継ぎ」で、別のブラウザや端末へ続きを移せます。</p><h3>まちづくり</h3><p>最初の画面が町です。パズルで稼いだコインで、つぎの建物を順番に建てていきます。右上の矢印で町を回せます。建てるとお話が進み、章が終わると土地が広がります。お店をタップすると、1日1回売上をもらえて、中ものぞけます。章が進むほど、パズルのコインも増えます。</p><h3>アルバイト</h3><p>「アルバイトする」では、こたつ係の仕事でコインをかせげます。こたつを矢印の向きに出して、同じ色のお客さんを入れます。</p><p>「おへや」では服・友達・家具を買えます。部屋の家具やかいぬしをタップすると、もちゃが遊びに行きます。友達は、町におうちを建てると呼べる数が増えます。</p><h3>出典</h3><p>猫「もちゃ」の元の姿：<a href="https://knoro-hue.github.io/shukkin-musou/" target="_blank" rel="noopener">出勤無双</a>。3D表示：three.js（MIT License）。BGM（CC0・OpenGameArt）：${SONGS.map((s) => `${s[5]}「${s[4]}」`).join('、')}。</p><p>もちゃの声：<a href="https://soalunashosya.jimdofree.com/" target="_blank" rel="noopener">フリーボイス素材屋すぱらんど。/すぱるな瀟洒</a></p></div>`, close);
 const RANK = { 2: 'むずかしい', 3: 'ちょうムズ！' };
 const brief = (n, off = close) => {
   const lv = level(n), go = () => { close(); start(n); }, news = Object.values(DEBUT).includes(n);
@@ -709,7 +709,7 @@ const townFrame = (dt) => {
 };
 // ---- アルバイト ----
 let jobView = null, jobArt = null, jtT = 0, earned = 0;
-const JITEM = { slot: ['場所+1', '待つ場所を1つふやす', 120], lift: ['つり上げ', 'ふさがれた車も1台出す', 200], mix: ['色まぜ', '残っている車の色を入れかえる', 100] };
+const JITEM = { slot: ['場所+1', '待つ場所を1つふやす', 120], lift: ['つり上げ', 'ふさがれたこたつも1台出す', 200], mix: ['色まぜ', '残っているこたつの色を入れかえる', 100] };
 const jtip = (t, ms = 1800) => { $('jtip').textContent = t; $('jtip').classList.toggle('off', !t); clearTimeout(jtT); if (ms) jtT = setTimeout(() => $('jtip').classList.add('off'), ms); };
 const JRANK = ['のんびり', '', 'いそがしい', '大いそがし！'];
 const jobHud = () => {
@@ -720,10 +720,10 @@ const jobItem = (i) => {
   play.tap(); const v = jobView; if (v.done) return; if (!S.job.items[i]) { if (S.coins < JITEM[i][2]) return jtip(`コインが足りません（${S.coins}枚）`); S.coins -= JITEM[i][2]; S.job.items[i]++; store(); jtip(`${JITEM[i][0]}を買いました`); return jobHud(); }
   const r = v.use(i); if (r) { S.job.items[i]--; store(); } jobHud();
 };
-const jobHelp = (go) => open(`<h2>アルバイトする</h2><div class="how"><p>おむかえ係のお仕事です。お客さんを、同じ色の車に乗せて送り出します。</p><ul><li><span>車をタップすると、<b>矢印の向き</b>に出ます。前がふさがっていると出られません</span></li><li><span>出た車は、上の<b>待つ場所</b>に入り、まわってきた同じ色のお客さんが乗ります</span></li><li><span>満員になると風船で飛んでいき、<b>コイン</b>がもらえます</span></li><li><span>待つ場所が全部うまって、だれも乗れなくなると終わり。輪にいるお客さんの色を見て出そう</span></li><li><span>「？」の車は、道があくと色が分かります</span></li><li><span>下の「2倍」「3倍」は、<b>押している間だけ</b>早送り</span></li></ul></div><button class="big pop" id="ok">はじめる</button>`, go);
+const jobHelp = (go) => open(`<h2>アルバイトする</h2><div class="how"><p>こたつ係のお仕事です。お客さんを、同じ色のこたつに入れて送り出します。</p><ul><li><span>こたつをタップすると、<b>矢印の向き</b>に出ます。前がふさがっていると出られません</span></li><li><span>出たこたつは、上の<b>待つ場所</b>に入り、まわってきた同じ色のお客さんが入ります</span></li><li><span>満員になると風船で飛んでいき、<b>コイン</b>がもらえます</span></li><li><span>待つ場所が全部うまって、だれも入れなくなると終わり。輪にいるお客さんの色を見て出そう</span></li><li><span>「？」のこたつは、道があくと色が分かります</span></li><li><span>下の「2倍」「3倍」は、<b>押している間だけ</b>早送り</span></li></ul></div><button class="big pop" id="ok">はじめる</button>`, go);
 const goJob = async (n = S.job.n) => {
   play.tap(); wake(); if (!jobView) { try { const { Job, jobIcon } = await import('./job.js'); jobArt = jobIcon; jobView = new Job($('jview'), jobOn, lite()); } catch (e) { console.error(e); return open('<h2>ひらけませんでした</h2><p>この端末では3D表示が使えないようです。</p><button class="big pop" id="ok">もどる</button>', close), ($('ok').onclick = close); } }
-  G = null; idleTown(); for (const i of ['home', 'room', 'play', 'fx', 'bed', 'town']) $(i).hidden = true; $('job').hidden = false; hush(); song('play'); earned = 0; jobView.start(n); jtip(n === 1 ? '矢印の向きに、車を出そう' : '', n === 1 ? 5000 : 0);
+  G = null; idleTown(); for (const i of ['home', 'room', 'play', 'fx', 'bed', 'town']) $(i).hidden = true; $('job').hidden = false; hush(); song('play'); earned = 0; jobView.start(n); jtip(n === 1 ? '矢印の向きに、こたつを出そう' : '', n === 1 ? 5000 : 0);
   if (!S.job.seen) { S.job.seen = 1; store(); jobView.lock = true; const go = () => { jobView.lock = false; close(); }; jobHelp(go); $('ok').onclick = go; }
 };
 const jobOn = {
