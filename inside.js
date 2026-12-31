@@ -1,23 +1,23 @@
 // 施設の内装。屋根はなく、手前の壁は透ける。原点は敷地の中央、+z が正面、床の高さは F
 export const F = 0.1;
 export const WH = 1.75; // 壁の高さ
-// 建物の一覧。size [横,奥] / sale 1日の売上
+// 建物の一覧。size [横,奥]
 export const SHOP = {
   hall: { name: '役場', size: [6, 5], wall: '#fff1d6', trim: '#6fa8dc', floor: '#e8cfa6' },
   house: { name: 'おうち', size: [6, 5], wall: '#ffeedd', trim: '#f28b82', floor: '#e9c08f' },
-  cafe: { name: 'カフェ', size: [6, 5], sale: 25, wall: '#f7dcc0', trim: '#8d6e63', floor: '#d9a878' },
-  bakery: { name: 'パン屋', size: [6, 5], sale: 30, wall: '#fff0cf', trim: '#e0a45c', floor: '#ecca98' },
-  flower: { name: '花屋', size: [6, 5], sale: 30, wall: '#e4f5e1', trim: '#81c784', floor: '#e6d6bd' },
-  fish: { name: 'さかな屋', size: [6, 5], sale: 35, wall: '#dcecf7', trim: '#4f8fc0', floor: '#cfdde4' },
-  ramen: { name: 'ラーメン', size: [6, 5], sale: 40, wall: '#ffe3cf', trim: '#d9534f', floor: '#c99a6a' },
-  post: { name: '郵便局', size: [6, 5], sale: 40, wall: '#fdeceb', trim: '#d9534f', floor: '#ead9bd' },
-  book: { name: '図書館', size: [6, 5], sale: 45, wall: '#ece4f7', trim: '#8e6bb8', floor: '#d6ae7c' },
+  cafe: { name: 'カフェ', size: [6, 5], wall: '#f7dcc0', trim: '#8d6e63', floor: '#d9a878' },
+  bakery: { name: 'パン屋', size: [6, 5], wall: '#fff0cf', trim: '#e0a45c', floor: '#ecca98' },
+  flower: { name: '花屋', size: [6, 5], wall: '#e4f5e1', trim: '#81c784', floor: '#e6d6bd' },
+  fish: { name: 'さかな屋', size: [6, 5], wall: '#dcecf7', trim: '#4f8fc0', floor: '#cfdde4' },
+  ramen: { name: 'ラーメン', size: [6, 5], wall: '#ffe3cf', trim: '#d9534f', floor: '#c99a6a' },
+  post: { name: '郵便局', size: [6, 5], wall: '#fdeceb', trim: '#d9534f', floor: '#ead9bd' },
+  book: { name: '図書館', size: [6, 5], wall: '#ece4f7', trim: '#8e6bb8', floor: '#d6ae7c' },
   school: { name: '学校', size: [6, 5], wall: '#f4f0dc', trim: '#7fae8a', floor: '#e0b781' },
   clinic: { name: '病院', size: [6, 5], wall: '#eef8f6', trim: '#74c2b4', floor: '#dfeae6' },
-  bath: { name: '銭湯', size: [6, 6], sale: 60, wall: '#e3f1f5', trim: '#54788c', floor: '#d5e3e4' },
-  salon: { name: '美容室', size: [6, 5], sale: 60, wall: '#fdeaf1', trim: '#e88aa8', floor: '#f0e2da' },
-  arcade: { name: 'ゲーセン', size: [6, 5], sale: 70, wall: '#4c4676', trim: '#f2b134', floor: '#6a5f96' },
-  cinema: { name: '映画館', size: [6, 5], sale: 80, wall: '#5a3440', trim: '#d9534f', floor: '#7c4550' },
+  bath: { name: '銭湯', size: [6, 6], wall: '#e3f1f5', trim: '#54788c', floor: '#d5e3e4' },
+  salon: { name: '美容室', size: [6, 5], wall: '#fdeaf1', trim: '#e88aa8', floor: '#f0e2da' },
+  arcade: { name: 'ゲーセン', size: [6, 5], wall: '#4c4676', trim: '#f2b134', floor: '#6a5f96' },
+  cinema: { name: '映画館', size: [6, 5], wall: '#5a3440', trim: '#d9534f', floor: '#7c4550' },
 };
 // いられる場所。[横, 奥, 向き, 姿勢, 高さ, 持ち物]。姿勢 sit すわる stand 立つ lie ねる soak つかる
 const P = Math.PI;

@@ -6,15 +6,15 @@ import { SHOP, SPOT, INSIDE, room, kit, F, WH } from './inside.js';
 import { SHOP2, SPOT2, INSIDE2, OUTDOOR, OUT } from './inside2.js';
 Object.assign(INSIDE, INSIDE2); Object.assign(SPOT, SPOT2);
 export { N };
-// 建物と飾り。size [横,奥] / sale 1日の売上 / scale 元の形を何倍にして置くか
+// 建物と飾り。size [横,奥] / scale 元の形を何倍にして置くか
 export const BUILD = {
   ...SHOP, ...SHOP2, ...OUTDOOR,
   fountain: { name: 'ふんすい', size: [3, 3], fountain: 1, scale: [1.5, 1.35, 1.5] },
   park: { name: '公園', size: [6, 6], park: 1 },
   run: { name: 'ドッグラン', size: [6, 6], run: 1, scale: [2, 1.3, 2] },
   clock: { name: '時計台', size: [3, 3], clock: 1, tall: 5, trim: '#c96f5a', scale: [1.5, 1.5, 1.5] },
-  stage: { name: 'ステージ', size: [6, 6], stage: 1, sale: 80 },
-  wheel: { name: 'かんらん車', size: [6, 4], wheel: 1, tall: 7, sale: 100, scale: [1.9, 1.9, 1.9] },
+  stage: { name: 'ステージ', size: [6, 6], stage: 1 },
+  wheel: { name: 'かんらん車', size: [6, 4], wheel: 1, tall: 7, scale: [1.9, 1.9, 1.9] },
   statue: { name: 'もちゃ像', size: [2, 2], statue: 1, tall: 2, scale: [1.9, 1.9, 1.9] },
   tree: { name: '木', size: [1, 1], tree: ['#6fb86a', '#8bd07f'] }, sakura: { name: 'さくら', size: [1, 1], tree: ['#f7a8c0', '#ffd0dd'] },
   bed: { name: '花だん', size: [1, 1], bed: 1 }, lamp: { name: '街灯', size: [1, 1], lamp: 1 }, bench: { name: 'ベンチ', size: [1, 1], bench: 1 },
