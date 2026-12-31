@@ -12,8 +12,8 @@ export const MAX_SLOTS = 7, VIP = 7; // スロット0..6＋特別スロット(7)
 export const SIZES = { S: { len: 3, wid: 2, cap: 12 }, M: { len: 4, wid: 2, cap: 16 }, L: { len: 5, wid: 2, cap: 24 } };
 export const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]];      // 右・下(手前)・左・上(奥)
 export const NCOLORS = 9;
-// 輪。N個の正方形のマスが、すき間なくつながって回る。1マスに同じ色の4匹（2×2）が入る
-export const LOOP = { cx: 0, cz: -12.05, hx: 2.46, r: 1.3, lanes: 4, N: 18, speed: 3.9 }; // speed=1秒に進むマス数
+// 輪。4列の道を、N個のマスがすき間なくつながって回る。1マスは、横一列にならんだ同じ色の4匹
+export const LOOP = { cx: 0, cz: -13.1, hx: 1.85, r: 1.7, lanes: 4, N: 35, speed: 7 }; // speed=1秒に進むマス数
 LOOP.P = 4 * LOOP.hx + 2 * Math.PI * LOOP.r;
 LOOP.sp = LOOP.P / LOOP.N; // マスの大きさは、1周をちょうど等分した長さ（余りが出ると、すき間と、1周ごとの飛びになる）
 LOOP.gateU = 3 * LOOP.hx + Math.PI * LOOP.r;
@@ -238,7 +238,7 @@ export function buildPassengers(vs, order, window, rnd) {
 export const jobRank = (n) => (n < 6 ? 0 : [1, 1, 1, 2, 0, 1, 1, 2, 1, 3][(n - 1) % 10]);
 export function params(n) {
   const k = jobRank(n), t = Math.min(1, n / 60);
-  return { rank: k, count: n < 6 ? 25 + n : Math.round(31 + t * 13 + k * 2), colors: n < 12 ? 7 : n < 30 ? 8 : 9, slots: n < 8 ? 5 : k > 1 ? 4 - (k === 3 && n > 40 ? 1 : 0) : n % 3 ? 5 : 4, window: [2, 3, 3, 4][k], pL: n < 3 ? 0.1 : 0.2, pM: 0.36, shape: n < 4 ? n - 1 : n % SHAPES.length, hidden: n < 8 ? 0 : 0.08 + k * 0.06 };
+  return { rank: k, count: n < 6 ? 25 + n : Math.round(31 + t * 13 + k * 2), colors: n < 12 ? 7 : n < 30 ? 8 : 9, slots: n < 8 ? 5 : k === 3 ? (n > 40 ? 2 : 3) : k === 2 ? (n > 40 ? 3 : 4) : n % 3 ? 5 : 4, window: [2, 3, 3, 3][k], pL: n < 3 ? 0.1 : 0.2, pM: 0.36, shape: n < 4 ? n - 1 : n % SHAPES.length, hidden: n < 8 ? 0 : 0.08 + k * 0.06 };
 }
 
 // ---------- 生成 ----------
