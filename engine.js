@@ -1,5 +1,5 @@
 // もちゃポン！ ルール部分。画面には一切触れない（Node でもそのまま動く）
-// マスの中身 p: {k:'cat',c} 猫 / {k:'dash',d:'h'|'v',c} / {k:'yarn',c} / {k:'bell',c} / {k:'box',hp} / {k:'balloon',c} / {k:'fish'}
+// マスの中身 p: {k:'cat',c} 猫 / {k:'dash',d:'h'|'v',c} / {k:'yarn',c} / {k:'bell',c} / {k:'box',hp} / {k:'balloon',c} / {k:'fish'} / {k:'mouse'} ネズミ（1手ごとに逃げる）/ {k:'web'} からまり毛糸（ほうっておくと広がる）
 // grid[y][x] は中身か null。hole[y][x] は盤の外。mat[y][x] は敷かれた布団の枚数
 export const rng = (seed) => {
   let a = seed >>> 0;
@@ -16,7 +16,9 @@ export const MIN = 3; // 何個つながれば消えるか
 export const NEED = { dash: 5, yarn: 7, bell: 9 };
 export const giftFor = (n) => (n >= NEED.bell ? 'bell' : n >= NEED.yarn ? 'yarn' : n >= NEED.dash ? 'dash' : null);
 const isSp = (p) => !!p && (p.k === 'dash' || p.k === 'yarn' || p.k === 'bell');
-const falls = (p) => !!p && p.k !== 'box';
+const falls = (p) => !!p && p.k !== 'box' && p.k !== 'web';
+const BREAK = new Set(['box', 'balloon', 'mouse', 'web']); // となりを消すと、こわれるもの
+const WEBMAX = 0.4; // 毛糸が広がるのは、盤のこの割合まで
 const SIDE = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 // 演出の時間（ms）。必殺は「溜め→変化→動作」。CHARGE は溜めと変化の合計。動作は、はじめゆっくり、だんだん速く
 const CHARGE = { dash: 840, yarn: 1250, bell: 1100 }, JOIN = 1150, CALL = 620;
@@ -38,7 +40,7 @@ export class Game {
         const ch = lv.map[y][x];
         this.hole[y].push(ch === '#');
         this.mat[y].push(ch === 'm' ? 1 : ch === 'M' ? 2 : 0);
-        this.grid[y].push(ch === '#' ? null : ch === 'b' ? { k: 'box', hp: 1 } : ch === 'B' ? { k: 'box', hp: 2 } : ch === 'o' ? { k: 'balloon' } : ch === 'f' ? { k: 'fish' } : this.cat());
+        this.grid[y].push(ch === '#' ? null : ch === 'b' ? { k: 'box', hp: 1 } : ch === 'B' ? { k: 'box', hp: 2 } : ch === 'o' ? { k: 'balloon' } : ch === 'f' ? { k: 'fish' } : ch === 'n' ? { k: 'mouse' } : ch === 'w' ? { k: 'web' } : this.cat());
       }
     }
     this.fishLeft -= this.lv.map.join('').split('f').length - 1;
@@ -89,8 +91,9 @@ export class Game {
     if (p.k === 'box') { if (!q.boxes.has(p)) { q.boxes.add(p); this.box(ev, x, y, t); } return; }
     this.grid[y][x] = null;
     ev.push({ t, e: 'pop', x, y, p });
-    if (p.k === 'cat') { this.popped++; this.got(ev, t, x, y, 'c' + p.c, p); } else this.got(ev, t, x, y, 'balloon', p);
+    if (p.k === 'cat') { this.popped++; this.got(ev, t, x, y, 'c' + p.c, p); } else this.lose(ev, t, x, y, p);
   }
+  lose(ev, t, x, y, p) { if (p.k === 'web') this.cut = true; this.got(ev, t, x, y, p.k, p); }
   box(ev, x, y, t) {
     const p = this.grid[y][x];
     p.hp--; ev.push({ t, e: 'box', x, y, p, hp: p.hp });
@@ -142,6 +145,7 @@ export class Game {
   tap(x, y) {
     const p = this.at(x, y);
     if (!p || this.moves <= 0) return null;
+    this.cut = false;
     const g = this.group(x, y), ev = [], q = this.fresh();
     if (p.k === 'cat') {
       if (g.length < MIN) return null;
@@ -153,9 +157,9 @@ export class Game {
         ev.push({ t, e: 'pop', x: a, y: b, p: o, to: gift ? [x, y] : null });
         this.popped++; this.got(ev, t, a, b, 'c' + o.c, o);
         if (this.mat[b][a]) this.unmat(ev, a, b, t);
-        for (const [i, j] of SIDE) { const n = this.at(a + i, b + j); if (n && (n.k === 'box' || n.k === 'balloon')) near.add((b + j) * 16 + a + i); }
+        for (const [i, j] of SIDE) { const n = this.at(a + i, b + j); if (n && BREAK.has(n.k)) near.add((b + j) * 16 + a + i); }
       }
-      for (const k of near) { const a = k % 16, b = k >> 4; if (this.grid[b][a].k === 'box') this.box(ev, a, b, 50); else { const o = this.grid[b][a]; this.grid[b][a] = null; ev.push({ t: 50, e: 'pop', x: a, y: b, p: o }); this.got(ev, 50, a, b, 'balloon', o); } }
+      for (const k of near) { const a = k % 16, b = k >> 4; if (this.grid[b][a].k === 'box') this.box(ev, a, b, 50); else { const o = this.grid[b][a]; this.grid[b][a] = null; ev.push({ t: 50, e: 'pop', x: a, y: b, p: o }); this.lose(ev, 50, a, b, o); } }
       if (gift) {
         const s = gift === 'dash' ? { k: 'dash', d: this.r() < 0.5 ? 'h' : 'v', c: p.c } : { k: gift, c: p.c };
         this.grid[y][x] = s; ev.push({ t: 170, e: 'make', x, y, p: s });
@@ -174,8 +178,27 @@ export class Game {
       } else { q.fired.add(p); q.list.push({ p, x, y, t: 0 }); }
       this.fire(ev, q);
     } else return null;
-    this.moves--; this.used++;
+    this.moves--; this.used++; this.due = [x, y];
     return ev.sort((a, b) => a.t - b.t);
+  }
+  // 1手の終わり。落下と補充がすんだ後に1度だけ呼ぶ。ネズミは押した所から遠ざかり、毛糸は1つもほどけなかった手だけ広がる
+  after() {
+    const ev = [], from = this.due; this.due = null;
+    if (!from || this.moves <= 0 || this.won()) return ev;
+    const mice = [], webs = []; let size = 0;
+    for (let y = 0; y < this.h; y++) for (let x = 0; x < this.w; x++) { if (!this.hole[y][x]) size++; const p = this.grid[y][x]; if (p?.k === 'mouse') mice.push([x, y, p]); else if (p?.k === 'web') webs.push([x, y]); }
+    const far = (x, y) => Math.abs(x - from[0]) + Math.abs(y - from[1]);
+    for (const [x, y, p] of mice) {
+      const way = SIDE.map(([i, j]) => [x + i, y + j]).filter(([a, b]) => this.at(a, b)?.k === 'cat' && far(a, b) > far(x, y));
+      if (!way.length) continue; // すみに追いつめられたら、動けない
+      const [a, b] = way[Math.floor(this.r() * way.length)], o = this.grid[b][a];
+      this.grid[b][a] = p; this.grid[y][x] = o; ev.push({ t: 0, e: 'flee', p, o, x, y, to: [a, b] });
+    }
+    if (webs.length && !this.cut && webs.length < size * WEBMAX) {
+      const way = webs.flatMap(([x, y]) => SIDE.map(([i, j]) => [x + i, y + j])).filter(([a, b]) => this.at(a, b)?.k === 'cat');
+      if (way.length) { const [a, b] = way[Math.floor(this.r() * way.length)], old = this.grid[b][a], p = { k: 'web' }; this.grid[b][a] = p; this.goals.web = (this.goals.web || 0) + 1; ev.push({ t: ev.length ? 260 : 0, e: 'grow', x: a, y: b, p, old }); }
+    }
+    return ev;
   }
   // 道具。手数は減らない
   tool(kind, x, y) {

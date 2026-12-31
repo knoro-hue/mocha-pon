@@ -1,9 +1,10 @@
 // ステージの設計。形と仕掛けはここ、手数は moves.js（tools/tune.mjs が自動プレイで決める）
 import { rng } from './engine.js';
 import { MOVES } from './moves.js';
+import { FIRST, STAGE } from './stages.js'; // tools/make.mjs が作って選んだ面
 export const COUNT = 60;
 // 盤の形。# は盤の外
-const SHAPE = {
+export const SHAPE = {
   full: () => false,
   round: (x, y, w, h) => (x === 0 || x === w - 1) && (y === 0 || y === h - 1),
   oct: (x, y, w, h) => Math.min(x, w - 1 - x) + Math.min(y, h - 1 - y) < 2,
@@ -58,6 +59,11 @@ const recipe = (n) => {
 };
 const SIGN = { box: 'b', Box: 'B', mat: 'm', Mat: 'M', balloon: 'o' };
 export function level(n, force) {
+  const s = STAGE[base(n) - FIRST];
+  if (s) { const map = s.map.split('/'), num = (re) => (s.map.match(re) || []).length, goals = { ...s.want };
+    for (const [k, re] of [['box', /b/gi], ['mat', /m/gi], ['balloon', /o/g], ['mouse', /n/g], ['web', /w/g]]) if (num(re)) goals[k] = num(re);
+    if (s.fish) goals.fish = s.fish;
+    return { n, v: 2, w: map[0].length, h: map.length, colors: s.colors, shift: s.shift, map, goals, fish: s.fish || 0, moves: s.moves + (n > COUNT ? 1 : 0), rank: s.rank, hard: s.rank > 1, aim: s.aim }; }
   const [w, h, hue, form, put, want, fish] = recipe(base(n)), colors = force ?? MOVES[base(n) - 1]?.[1] ?? hue, map = [], goals = {}, r = rng(n * 31 + 5);
   for (let y = 0; y < h; y++) {
     let s = '';
@@ -76,5 +82,5 @@ export function level(n, force) {
   if (num(/o/g)) goals.balloon = num(/o/g);
   if (want) { const c = Array.from({ length: colors }, (_, i) => (i + n) % 5); // 使う毛色はステージごとにずらす
     for (let i = 0; i < want[0]; i++) goals['c' + c.splice(Math.floor(r() * c.length), 1)[0]] = want[1]; }
-  return { n, w, h, colors, shift: n % 5, map, goals, fish: fish || 0, moves: (MOVES[base(n) - 1]?.[0] ?? 25) + (n > COUNT ? 1 : 0), hard: n > 9 && n % 10 === 0 };
+  return { n, v: 1, rank: n > 9 && n % 10 === 0 ? 2 : 1, w, h, colors, shift: n % 5, map, goals, fish: fish || 0, moves: (MOVES[base(n) - 1]?.[0] ?? 25) + (n > COUNT ? 1 : 0), hard: n > 9 && n % 10 === 0 };
 }

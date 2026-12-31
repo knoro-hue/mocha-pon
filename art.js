@@ -281,6 +281,21 @@ const DRAW = {
     g.strokeStyle = INK; g.lineWidth = 0.04; g.lineJoin = 'round'; g.fillStyle = '#fffaf1'; g.beginPath(); g.ellipse(0, 0.2, 0.45, 0.19, 0, 0, 7); g.fill(); g.stroke();
     g.fillStyle = '#ff9d7e'; g.beginPath(); g.moveTo(-0.4, 0.0); g.bezierCurveTo(-0.24, -0.33, 0.1, -0.29, 0.22, -0.05); g.quadraticCurveTo(0.32, -0.24, 0.42, -0.22); g.quadraticCurveTo(0.35, 0.0, 0.42, 0.2); g.quadraticCurveTo(0.32, 0.2, 0.22, 0.05); g.bezierCurveTo(0.06, 0.29, -0.26, 0.27, -0.4, 0); g.fill(); g.stroke(); oval(g, -0.22, -0.04, 0.045, 0.055, '#47322a'); oval(g, -0.12, 0.07, 0.055, 0.032, '#ff7a7a');
   },
+  mouse(g) { // ネズミ。右向きでチーズをかかえる
+    g.lineJoin = g.lineCap = 'round'; const pen = () => { g.strokeStyle = INK; g.lineWidth = 0.04; };
+    oval(g, 0, 0.36, 0.36, 0.07, 'rgba(95,70,59,.18)');
+    line(g, INK, 0.1, () => { g.moveTo(-0.26, 0.24); g.bezierCurveTo(-0.56, 0.26, -0.48, -0.1, -0.34, -0.12); }); line(g, '#ffb3bd', 0.045, () => { g.moveTo(-0.26, 0.24); g.bezierCurveTo(-0.56, 0.26, -0.48, -0.1, -0.34, -0.12); });
+    for (const k of [-0.21, 0.25]) { oval(g, k, -0.24, 0.17, 0.17, '#aebbd0'); pen(); g.beginPath(); g.arc(k, -0.24, 0.17, 0, 7); g.stroke(); oval(g, k, -0.23, 0.095, 0.095, '#ffc2cb'); }
+    g.fillStyle = '#c6d0e0'; g.beginPath(); g.ellipse(0.02, 0.08, 0.36, 0.3, 0, 0, 7); g.fill(); pen(); g.stroke(); oval(g, 0.02, 0.22, 0.2, 0.13, '#f4f6fb');
+    for (const k of [-0.12, 0.16]) { oval(g, k, 0.0, 0.045, 0.06, '#47322a'); oval(g, k + 0.015, -0.02, 0.016, 0.02, '#fff'); } for (const k of [-0.22, 0.26]) oval(g, k, 0.09, 0.05, 0.03, '#ffb3bd');
+    oval(g, 0.02, 0.07, 0.04, 0.03, '#ff8597'); g.fillStyle = '#ffd65c'; g.beginPath(); g.moveTo(-0.13, 0.36); g.lineTo(0.17, 0.36); g.lineTo(0.17, 0.24); g.lineTo(-0.13, 0.3); g.closePath(); g.fill(); g.lineWidth = 0.03; g.stroke();
+  },
+  web(g) { // からまり毛糸
+    g.lineJoin = g.lineCap = 'round'; g.fillStyle = '#f6a5bd'; rr(g, -0.45, -0.45, 0.9, 0.9, 0.3); g.fill(); g.save(); rr(g, -0.45, -0.45, 0.9, 0.9, 0.3); g.clip();
+    for (const [w, c] of [[0.1, '#d9708f'], [0.055, '#ffd3de']]) { g.strokeStyle = c; g.lineWidth = w; for (let i = -3; i < 4; i++) { g.beginPath(); g.moveTo(-0.55, i * 0.24 - 0.1); g.bezierCurveTo(-0.2, i * 0.24 - 0.34, 0.2, i * 0.24 + 0.34, 0.55, i * 0.24 + 0.1); g.stroke(); } for (const x of [-0.24, 0.05, 0.3]) { g.beginPath(); g.moveTo(x - 0.1, -0.55); g.bezierCurveTo(x + 0.22, -0.2, x - 0.22, 0.2, x + 0.1, 0.55); g.stroke(); } }
+    g.restore(); g.strokeStyle = INK; g.lineWidth = 0.045; rr(g, -0.45, -0.45, 0.9, 0.9, 0.3); g.stroke();
+    for (const [x, y, a] of [[0.43, -0.3, -0.6], [-0.43, 0.32, 2.5]]) { g.save(); g.translate(x, y); g.rotate(a); line(g, INK, 0.1, () => { g.moveTo(-0.08, 0); g.quadraticCurveTo(0.03, -0.1, 0.07, 0.04); }); line(g, '#ffd3de', 0.05, () => { g.moveTo(-0.08, 0); g.quadraticCurveTo(0.03, -0.1, 0.07, 0.04); }); g.restore(); }
+  },
   mat(g, p) {
     const two = (p.n ?? 1) > 1, top = two ? -0.04 : 0.1; g.fillStyle = two ? '#f58aa0' : '#8fd8cd'; g.strokeStyle = INK; g.lineWidth = 0.035; g.lineJoin = 'round'; rr(g, -0.48, top, 0.96, 0.46 - top, 0.12); g.fill(); g.stroke(); g.fillStyle = '#fffaf1'; rr(g, -0.48, top, 0.96, 0.13, 0.065); g.fill(); g.stroke(); for (const x of [-0.27, 0, 0.27]) oval(g, x, 0.34, 0.045, 0.045, 'rgba(255,255,255,.85)');
   },

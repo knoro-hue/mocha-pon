@@ -48,7 +48,7 @@ const close = () => { veil.hidden = true; shut = null; last?.focus?.({ preventSc
 veil.onclick = (e) => { if (e.target === veil && shut) shut(); };
 const mark = (p) => `data-i='${JSON.stringify(p)}'`;
 const goalPiece = (k) => (k[0] === 'c' && k.length === 2 ? { k: 'cat', c: +k[1] } : { k, hp: 1, n: 1 });
-const goalName = (k) => (k[0] === 'c' && k.length === 2 ? COLOR[+k[1]].name : { box: '段ボール', mat: '布団', balloon: '風船', fish: 'おさかな' }[k]);
+const goalName = (k) => (k[0] === 'c' && k.length === 2 ? COLOR[+k[1]].name : { box: '段ボール', mat: '布団', balloon: '風船', fish: 'おさかな', mouse: 'ネズミ', web: 'からまり毛糸' }[k]);
 const starSvg = (n, go) => `<div class="stars${go && !calm ? ' go' : ''}">` + [0, 1, 2].map((i) => `<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 3l5.2 10.8 11.8 1.6-8.6 8.2 2.1 11.8L20 29.7 9.5 35.4l2.1-11.8L3 15.400l11.800-1.600z" fill="${i < n ? '#ffdb70' : '#f3e9d9'}" stroke="${i < n ? INK : '#cbb9a5'}" stroke-width="2.500" stroke-linejoin="round"/></svg>`).join('') + '</div>';
 
 // ---- 題名の画面 ----
@@ -105,11 +105,12 @@ let toastT = 0; const toast = (t) => { const e = $('toast'); e.textContent = t; 
 $('daily').onclick = daily; $('quest').onclick = () => { play.tap(); daily(); };
 $('about').onclick = () => open(`<h2>遊び方</h2><div class="how"><p>同じ色が3個以上つながった所をタップ。目標を集めたらクリアです。</p><ul>
 <li ${mark({ k: 'dash', d: 'h', c: 0 })}><span><b>ロケット</b>：5個以上で登場。1列を消して飛ぶ</span></li><li ${mark({ k: 'yarn', c: 2 })}><span><b>爆弾</b>：7個以上。まわり1マス（3×3）を消す。爆弾どうしなら3マス先まで</span></li><li ${mark({ k: 'bell', c: 3 })}><span><b>にじ玉</b>：9個以上。ふちの色のブロックをぜんぶ消す。爆弾やロケットと合体すると、その色のブロックが全部、爆弾やロケットに変わる</span></li></ul><p>ブロックの絵がロケットなどに変わったら、押すとそれができる合図です。</p><p>必殺どうしがとなり合うと、合体してもっと派手になります。</p>
-<ul><li ${mark({ k: 'box', hp: 1 })}><span>となりで消すとこわれる。リボンつきは2回</span></li><li ${mark({ k: 'mat', n: 1 })}><span>その場所のブロックを消すとはがれる。桃色は2枚</span></li><li ${mark({ k: 'fish' })}><span>いちばん下まで落とす</span></li></ul>
+<ul><li ${mark({ k: 'box', hp: 1 })}><span>となりで消すとこわれる。リボンつきは2回</span></li><li ${mark({ k: 'mat', n: 1 })}><span>その場所のブロックを消すとはがれる。桃色は2枚</span></li><li ${mark({ k: 'fish' })}><span>いちばん下まで落とす</span></li><li ${mark({ k: 'mouse' })}><span><b>ネズミ</b>：1手ごとに、押した所から遠くへ逃げる。すみへ追いつめて、となりで消す</span></li><li ${mark({ k: 'web' })}><span><b>からまり毛糸</b>：となりで消すとほどける。1つもほどけなかった手は、1マス広がる</span></li></ul>
 <h3>セーブ</h3><p>メニューの「セーブ・引き継ぎ」で、別のブラウザや端末へ続きを移せます。</p><h3>まちづくり</h3><p>最初の画面が町です。パズルで稼いだコインで、つぎの建物を順番に建てていきます。右上の矢印で町を回せます。建てるとお話が進み、章が終わると土地が広がります。お店をタップすると、1日1回売上をもらえて、中ものぞけます。章が進むほど、パズルのコインも増えます。</p><p>「おへや」では服・友達・家具を買えます。部屋の家具やかいぬしをタップすると、もちゃが遊びに行きます。友達は、町におうちを建てると呼べる数が増えます。</p><h3>出典</h3><p>猫「もちゃ」の元の姿：<a href="https://knoro-hue.github.io/shukkin-musou/" target="_blank" rel="noopener">出勤無双</a>。3D表示：three.js（MIT License）。BGM（CC0・OpenGameArt）：${SONGS.map((s) => `${s[5]}「${s[4]}」`).join('、')}。</p><p>もちゃの声：<a href="https://soalunashosya.jimdofree.com/" target="_blank" rel="noopener">フリーボイス素材屋すぱらんど。/すぱるな瀟洒</a></p></div>`, close);
-const brief = (n) => {
+const RANK = { 2: 'むずかしい', 3: 'ちょうムズ！' };
+const brief = (n, off = close) => {
   const lv = level(n), go = () => { close(); start(n); };
-  open(`<h2>ステージ ${n}</h2>${lv.hard ? '<p>むずかしい</p>' : ''}${starSvg(S.stars[n] || 0)}<div class="want">${Object.entries(lv.goals).map(([k, v]) => `<span ${mark(goalPiece(k))}>${v}</span>`).join('')}</div><p>${lv.moves}手以内に集めよう</p>${S.run ? '<p>途中のステージは消えます。</p>' : ''}<button class="big pop" id="ok">スタート</button>`, close);
+  open(`<h2>ステージ ${n}</h2>${RANK[lv.rank] ? `<p class="rank r${lv.rank}">${RANK[lv.rank]}<small>コイン ${lv.rank}倍</small></p>` : ''}${starSvg(S.stars[n] || 0)}<div class="want">${Object.entries(lv.goals).map(([k, v]) => `<span ${mark(goalPiece(k))}>${v}</span>`).join('')}</div><p>${lv.moves}手以内に集めよう</p>${S.run ? '<p>途中のステージは消えます。</p>' : ''}<button class="big pop" id="ok">スタート</button>`, off);
   $('ok').onclick = () => { play.tap(); go(); };
 };
 
@@ -159,22 +160,23 @@ const hud = () => {
 };
 const goals = () => { $('goals').innerHTML = ''; for (const k in shown) { const d = document.createElement('div'); d.className = 'goal pop'; d.id = 'g-' + k; d.title = goalName(k); const t = document.createElement('span'); d.append(icon(goalPiece(k)), t); $('goals').append(d); tick(k); } };
 const tick = (k) => { const d = $('g-' + k); if (!d) return; d.lastChild.textContent = shown[k] > 0 ? shown[k] : 'OK'; d.classList.toggle('done', shown[k] <= 0); };
-const LESSON = { 1: '同じ色が3個以上つながった所をタップ！', 2: '5個以上でロケットができるよ', 3: '7個で爆弾、9個でにじ玉！', 4: '段ボールは、となりを消すとこわれるよ', 6: '必殺どうしをくっつけてタップ！', 7: '布団は、その場所を消すとはがれるよ', 11: 'おさかなは、いちばん下まで落とそう', 12: '風船は、となりを消すと割れるよ' };
+const LESSON = { 1: '同じ色が3個以上つながった所をタップ！', 2: '5個以上でロケットができるよ', 3: '7個で爆弾、9個でにじ玉！', 4: '段ボールは、となりを消すとこわれるよ', 6: '必殺どうしをくっつけてタップ！', 7: '布団は、その場所を消すとはがれるよ', 11: 'おさかなは、いちばん下まで落とそう', 12: '風船は、となりを消すと割れるよ', 21: 'ネズミは逃げるよ、となりを消そう', 36: '毛糸は広がるよ、となりを消そう' };
 const start = (n, saved) => {
-  token++; wake(); const lv = level(n);
+  token++; wake(); const lv = level(n); if (saved && (saved.v || 1) !== lv.v) saved = null; // 面の中身が変わっていたら、はじめから
   try { G = saved ? Game.load(lv, saved.g) : new Game(lv, (Math.random() * 2 ** 32) >>> 0); } catch { G = new Game(lv, Date.now() >>> 0); }
   V = new Map(); line = []; bits = []; runs = []; flies = []; rings = []; glow = []; words = []; booms = []; orb = null; stomps = []; debris = []; shards = []; nova = null; tilt = 0; bed.style.transform = ''; flash = null; dim = dimTo = slow = 0; tool = null; busy = over = false; cur = null; idle = now; shake = 0; nag = 0; lesson = ''; bubble = quiet = 0;
   shown = { ...G.goals }; mats = G.mat.map((r) => [...r]);
   G.grid.forEach((r, y) => r.forEach((p, x) => { if (p) see(p, x, saved ? y : y - G.h - 1, { ty: y, wait: saved ? 0 : x * 0.03 + (G.h - 1 - y) * 0.035 }); }));
   dress(); $('home').hidden = $('town').hidden = true; $('play').hidden = fx.hidden = bed.hidden = false; $('lvname').textContent = `ステージ ${n}`; song('play');
   goals(); hud(); fit(); hints(); mood('sit', 0); text(''); tip(LESSON[n] && !S.stars[n] ? LESSON[n] : '');
-  S.run = { n, g: G.save() }; store(); if (saved) check();
+  S.run = { n, v: lv.v, g: G.save() }; store(); if (saved) check();
 };
 const hints = (off) => { for (const v of V.values()) v.was = v.h, v.h = null; if (!off) for (const q of G.groups()) { const f = !q.sp && giftFor(q.cells.length); if (f) for (const [x, y] of q.cells) V.get(G.grid[y][x]).h = f; } for (const v of V.values()) if (v.h && v.h !== v.was) v.sv += 2.2; };
 const mood = (p, s) => { const m = p === 'sit' ? 'idle' : p === 'swipe' ? 'point' : p; if (pet.mood === m) { pet.until = s ? pet.t + s : 0; return; } pet.set(m, s); }; // 同じポーズ中は、やり直さない
 const wait = (ms) => new Promise((r) => line.push({ at: now + ms / 1000, f: r }));
 const puff = (x, y, c, n = 7) => { if (calm) n = 2; for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, v = 2 + Math.random() * 5; spark(thick(), { x: px(x), y: py(y), z: Math.random() < 0.3 && tilt > 0.1 ? 1.6 : 0, vx: Math.cos(a) * v * cell, vy: Math.sin(a) * v * cell - cell * 2, t: 0, l: 0.45 + Math.random() * 0.25, c, r: (0.06 + Math.random() * 0.08) * cell, k: i % 3, a: Math.random() * 6 }); } };
 const word = (s, x, y, size, c, l = 0.95) => words.push({ s, x: Math.max(size * 1.4, Math.min(innerWidth - size * 1.4, px(x))), y: py(y), size, c, t: 0, l, r: (Math.random() - 0.5) * 0.2 });
+const PUFF = { balloon: '#ffb27c', mouse: '#c6d0e0', web: '#f6a5bd' };
 // できごとを、時刻どおりに画面へ出す
 const show = (ev) => {
   let end = 0, pops = 0;
@@ -183,7 +185,7 @@ const show = (ev) => {
     line.push({ at: now + e.t / 1000, f: () => {
       const v = e.p && V.get(e.p);
       switch (e.e) {
-        case 'pop': if (v) { if (e.to) Object.assign(v, { go: e.to, gt: 0 }); else if (nova && !calm) { shatter(e.p, v.x, v.y); V.delete(e.p); } else { v.pop = 0; const q = runs.filter((r) => (r.d === 'h' ? r.y === v.y && (v.x - r.x) * r.k >= 0 : r.x === v.x && (v.y - r.y) * r.k >= 0)).pop(), w = booms[booms.length - 1]; const near = Math.random() < 0.22, fling = (vx, vy) => { debris.push({ p: e.p, x: px(v.x), y: py(v.y), vx: vx * cell, vy: vy * cell, vz: (near ? 17 : 8 + Math.random() * 5) * cell, h: thick(), t: 0, r: 0, w: (Math.random() - 0.5) * 9, f: Math.random() * 1.5, s: 7 + Math.random() * 8 }); V.delete(e.p); }, R = () => (Math.random() - 0.5) * 2.5; if (!calm) { if (q) q.d === 'h' ? fling(q.k * 3.2, R()) : fling(R(), q.k * 3.2); else if (w && w.t < 0.5) { const l = Math.hypot(v.x - w.x, v.y - w.y) || 1; fling(((v.x - w.x) / l) * 4.5 + R(), ((v.y - w.y) / l) * 4.5 + R()); } else if (dimTo) fling(R(), R()); }  puff(v.x, v.y, e.p.k === 'balloon' ? '#ffb27c' : COLOR[e.p.c].bg, 5); } } if (nova) play.crush(nova.n++); else play.pop(pops++); break;
+        case 'pop': if (v) { if (e.to) Object.assign(v, { go: e.to, gt: 0 }); else if (nova && !calm) { shatter(e.p, v.x, v.y); V.delete(e.p); } else { v.pop = 0; const q = runs.filter((r) => (r.d === 'h' ? r.y === v.y && (v.x - r.x) * r.k >= 0 : r.x === v.x && (v.y - r.y) * r.k >= 0)).pop(), w = booms[booms.length - 1]; const near = Math.random() < 0.22, fling = (vx, vy) => { debris.push({ p: e.p, x: px(v.x), y: py(v.y), vx: vx * cell, vy: vy * cell, vz: (near ? 17 : 8 + Math.random() * 5) * cell, h: thick(), t: 0, r: 0, w: (Math.random() - 0.5) * 9, f: Math.random() * 1.5, s: 7 + Math.random() * 8 }); V.delete(e.p); }, R = () => (Math.random() - 0.5) * 2.5; if (!calm) { if (q) q.d === 'h' ? fling(q.k * 3.2, R()) : fling(R(), q.k * 3.2); else if (w && w.t < 0.5) { const l = Math.hypot(v.x - w.x, v.y - w.y) || 1; fling(((v.x - w.x) / l) * 4.5 + R(), ((v.y - w.y) / l) * 4.5 + R()); } else if (dimTo) fling(R(), R()); }  puff(v.x, v.y, PUFF[e.p.k] || COLOR[e.p.c].bg, 5); } } if (nova) play.crush(nova.n++); else play.pop(pops++); break;
         case 'make': see(e.p, e.x, e.y, { s: 0.1 }); play.make(); rings.push({ x: e.x, y: e.y, t: 0, l: 0.4, R: 1.4, c: '#fff' }); mood('wow', 1.2); break;
         case 'merge': if (v) Object.assign(v, { go: e.to, gt: 0, slow: 1 }); dimTo = 1; if (!orb) orb = { x: e.to[0], y: e.to[1], t: 0, l: 1.15 }; break;
         case 'turn': V.delete(e.old); see(e.p, e.x, e.y, { s: 0.3 }); play.pop(pops++); puff(e.x, e.y, '#fff', 3); break;
@@ -196,6 +198,8 @@ const show = (ev) => {
         case 'ring': see({ k: 'bell', c: e.c, tmp: 1 }, e.x, e.y, { life: e.all + 0.35, all: e.all + 0.35, ring: 1 }); e.cells.forEach(([x, y], n) => glow.push({ x: e.x, y: e.y, a: x, b: y, t: -(e.when[n] - 0.42), c: RAINBOW[n % 6], bend: n % 2 ? 1 : -1 })); play.ring(); flash = { t: 0, l: 0.4, c: '#fff' }; if (!words.some((w) => w.c === '#ffe066')) word('みーんな集まれ！', G.w / 2 - 0.5, e.y - 1.2, 34, '#d9c2ff', 1.5); break;
         case 'box': puff(e.x, e.y, '#d99b58', 8); play.box(); if (e.hp <= 0) { if (nova && !calm) shatter(e.p, e.x, e.y); V.delete(e.p); } else if (v) v.sv += 5; break;
         case 'mat': mats[e.y][e.x] = e.n; puff(e.x, e.y, '#fff6e4', 6); break;
+        case 'flee': { const o = V.get(e.o), [a, b] = e.to; if (v) Object.assign(v, { fx: v.x, fy: v.y, ft: 0, x: a, y: b, ty: b }); if (o) Object.assign(o, { fx: o.x, fy: o.y, ft: 0, x: e.x, y: e.y, ty: e.y }); play.flee(); break; }
+        case 'grow': V.delete(e.old); see(e.p, e.x, e.y, { s: 0.2 }); shown.web = (shown.web || 0) + 1; tick('web'); puff(e.x, e.y, '#f6a5bd', 5); play.grow(); break;
         case 'catch': if (v) V.delete(e.p); play.ring(); break;
         case 'goal': if (e.key[0] === 'c' && e.key.length === 2) count('cat'); if (e.hit && $('g-' + e.key)) { const r = $('g-' + e.key).firstChild.getBoundingClientRect(); const s = proj(px(e.x), py(e.y)); flies.push({ x: s[0], y: s[1], a: r.left + r.width / 2, b: r.top + r.height / 2, t: 0, key: e.key, p: goalPiece(e.key), side: Math.random() - 0.5, star: nova && !calm ? RAINBOW[Math.floor(Math.random() * 6)] : null }); } break;
       }
@@ -216,10 +220,11 @@ const drop = async (id) => { dimTo = 0; // 落下と補充。魚が取れたら�
   }
 };
 const turn = async (ev, extra = 20) => {
-  const id = token, low = G.moves; busy = true; idle = now; nag = 0; hints(true); hud(); S.run = { n: G.lv.n, g: null };
+  const id = token, low = G.moves; busy = true; idle = now; nag = 0; hints(true); hud(); S.run = { n: G.lv.n, v: G.lv.v, g: null };
   await wait(show(ev) + extra); dimTo = 0; if (id !== token) return;
   await drop(id); if (id !== token) return;
-  S.run = { n: G.lv.n, g: G.save() }; store();
+  const more = G.after(); if (more.length) { await wait(show(more) + 300); if (id !== token) return; } // ネズミが逃げ、毛糸が広がる
+  S.run = { n: G.lv.n, v: G.lv.v, g: G.save() }; store();
   if (!G.won()) { if (low === 5) { mood('worry', 1.8); } else if (low === 1) { mood('worry', 3); } }
   await check(id);
 };
@@ -227,7 +232,7 @@ const check = async (id = token) => {
   if (G.won()) return finish(id);
   if (G.moves <= 0) { over = true; await wait(500); if (id === token) failed(); return; }
   if (!G.trio()) { busy = true; const had = G.anyMove(); await wait(250); if (id !== token) return; if (G.shuffle() || !had) { fresh(); remix(); await wait(KNEAD * 1000 + 60); } }
-  if (id !== token) return; S.run = { n: G.lv.n, g: G.save() }; hints(); busy = false; hud();
+  if (id !== token) return; S.run = { n: G.lv.n, v: G.lv.v, g: G.save() }; hints(); busy = false; hud();
 };
 const fresh = () => G.grid.forEach((r, y) => r.forEach((p, x) => { if (p && !V.has(p)) see(p, x, y); })) || V.forEach((v, p) => { if (!G.grid.some((r) => r.includes(p))) V.delete(p); }); // シャッフルで入れかわったもの
 // ふみふみ。たくさんの肉球が左右交互にふみ、ひとふみごとにブロックが動く
@@ -241,13 +246,13 @@ const remix = () => {
 const pressed = (x, y) => { let s = 0; for (const e of stomps) { const u = e.t - 0.13; if (u < 0 || u > 0.24) continue; const d = Math.hypot(e.x - x, e.y - y); if (d < 1.15) s = Math.max(s, (1 - d / 1.15) * Math.sin((1 - u / 0.24) * 1.57)); } return s; };
 const goalLine = () => { const p = S.town?.v === 3 && STORY.upNext(S.town.step); return p ? `<p class="goal">${S.coins >= p.price ? `${bname(p)}${p.rank ? `を ★${p.rank} にできるよ！` : 'が建てられるよ！'}` : `${bname(p)}${p.rank ? ` ★${p.rank}` : ''}まで、あと${p.price - S.coins}枚`}</p>` : ''; };
 const finish = async (id) => {
-  over = busy = true; const n = G.lv.n, left = G.moves, st = left / G.lv.moves >= 0.3 ? 3 : left / G.lv.moves >= 0.1 ? 2 : 1, first = !S.stars[n], pay = (first ? 80 : 20) + left * 3 + S.team.length * 3 + (S.townLv || 1) * 5;
+  over = busy = true; const n = G.lv.n, left = G.moves, st = left / G.lv.moves >= 0.3 ? 3 : left / G.lv.moves >= 0.1 ? 2 : 1, first = !S.stars[n], pay = ((first ? 80 : 20) + left * 3 + S.team.length * 3 + (S.townLv || 1) * 5) * Math.max(1, G.lv.rank);
   S.stars[n] = Math.max(S.stars[n] || 0, st); S.coins += pay; S.run = null; count('win'); store(); // 演出の途中で閉じても結果は残る
   tip(''); play.win(); mood('cheer', 0); say('win', 9); await wait(700); if (id !== token) return;
   const ev = G.finale(); if (ev.length) { G.moves = 0; $('mvn').textContent = 0; await wait(show(ev) + 200); if (id !== token) return; await drop(id); if (id !== token) return; }
   await wait(450); if (id !== token) return; store();
   open(`<div class="hero" data-pet="${['mocha', 'tora', 'mocha', 'kuro', 'mocha', 'shiro', 'mocha', 'blue'][n % 8]} cheer"></div><h2>クリア！</h2>${starSvg(st, 1)}<p>コイン +${pay}</p>${goalLine()}<button class="big pop" id="ok">つぎへ</button><button class="sub" id="again">もう一度</button><button class="sub" id="top">まちへ</button><p>もってるコイン ${S.coins}枚</p>`);
-  $('ok').onclick = () => { close(); start(n + 1); }; $('again').onclick = () => { close(); start(n); }; $('top').onclick = () => { close(); goTown(); };
+  $('ok').onclick = () => { close(); if (level(n + 1).rank > 1) brief(n + 1, () => { close(); home(); }); else start(n + 1); }; $('again').onclick = () => { close(); start(n); }; $('top').onclick = () => { close(); goTown(); };
 };
 const failed = () => {
   const n = G.lv.n, can = S.coins >= 150; play.lose(); mood('sad', 0);
@@ -286,7 +291,7 @@ board.addEventListener('pointerdown', (e) => { e.preventDefault(); wake(); cur =
 board.addEventListener('pointermove', (e) => { if (e.pointerId === finger && G && !busy) aimTo(e); });
 for (const k of ['pointerup', 'pointercancel']) board.addEventListener(k, (e) => { if (e.pointerId !== finger) return; finger = null; const a = aim; aim = null; if (k === 'pointerup' && a && G) act(a.x, a.y); });
 board.addEventListener('keydown', (e) => { const m = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (m) { e.preventDefault(); cur = cur ? [Math.max(0, Math.min(G.w - 1, cur[0] + m[0])), Math.max(0, Math.min(G.h - 1, cur[1] + m[1]))] : [G.w >> 1, G.h >> 1]; } else if ((e.key === 'Enter' || e.key === ' ') && cur) { e.preventDefault(); wake(); act(...cur); } });
-$('back').onclick = () => { if (over) return; token++; if (busy && S.run && !S.run.g) { while (G.settle().ev.length); S.run.g = G.save(); if (G.won() || G.moves <= 0) S.run = G.won() ? { n: G.lv.n, g: S.run.g } : null; } store(); home(); };
+$('back').onclick = () => { if (over) return; token++; if (busy && S.run && !S.run.g) { while (G.settle().ev.length); G.after(); S.run.g = G.save(); if (G.won() || G.moves <= 0) S.run = G.won() ? { n: G.lv.n, v: G.lv.v, g: S.run.g } : null; } store(); home(); };
 document.addEventListener('pointerdown', wake, true);
 
 // ---- 毎コマ ----
@@ -314,7 +319,7 @@ const dusks = new WeakMap(), dusk = (p) => { const c = sprite(p); let d = dusks.
 const putDark = (p, sx, sy) => { const c = dusk(p), w = (c.width / dpr) * sx, h = (c.height / dpr) * sy; g.drawImage(c, -w / 2, -h / 2 + (sx - sy) * cell * 0.46, w, h); };
 const thick = () => cell * 0.3 * Math.min(1, tilt / 0.3);
 const solid = (p, x, y, sx, sy, al = 1, h = 0) => {
-  if (al < 1) g.globalAlpha = al; if (p.k === 'cat' || p.k === 'box') { const H = thick(); for (let i = 0; i < 4; i++) on(x, y, h + (H * i) / 4, 1, () => { g.translate(x, y); putDark(p, sx, sy); }); on(x, y, h + H, 1, () => put(p, x, y, sx, sy)); }
+  if (al < 1) g.globalAlpha = al; if (p.k === 'cat' || p.k === 'box' || p.k === 'web') { const H = thick(); for (let i = 0; i < 4; i++) on(x, y, h + (H * i) / 4, 1, () => { g.translate(x, y); putDark(p, sx, sy); }); on(x, y, h + H, 1, () => put(p, x, y, sx, sy)); }
   else { const up = cell * 0.22 * Math.min(1, tilt / 0.3); shade(x, y, cell * 0.42 * sx, up); if (al < 1) g.globalAlpha = al; on(x, y, h + up, 0, () => { if (p.k === 'bell') { g.translate(x, y); g.rotate(now * 0.7); put(p, 0, 0, sx, sx); } else put(p, x, y, sx, sy); }); } g.globalAlpha = 1;
 };
 // ---- 粉砕。ブロックの絵を、ひび割れの形に7つへ切り分けておく ----
@@ -420,7 +425,7 @@ const frame = (ms) => {
     if (v.s !== 1 || v.sv) { for (let i = 0; i < 2; i++) { v.sv += ((1 - v.s) * 420 - v.sv * 19) * h3; v.s += v.sv * h3; } if (Math.abs(1 - v.s) < 0.002 && Math.abs(v.sv) < 0.02) { v.s = 1; v.sv = 0; } }
     if (v.wait > 0) v.wait = Math.max(0, v.wait - dt);
     else if (v.y < v.ty) { const a = 62, u = Math.min(22, v.vy + a * dt); v.y += ((v.vy + u) / 2) * dt; v.vy = u; if (v.y >= v.ty) { v.y = v.ty; v.amp = Math.min(0.17, v.vy * 0.0105); v.lt = 0; v.vy = 0; } }
-    if (v.lt < 0.7) v.lt += dt; if (v.no > 0) v.no -= dt; if (v.mt !== undefined && (v.mt += dt / KNEAD) >= 1) v.mt = undefined;
+    if (v.lt < 0.7) v.lt += dt; if (v.no > 0) v.no -= dt; if (v.mt !== undefined && (v.mt += dt / KNEAD) >= 1) v.mt = undefined; if (v.ft !== undefined && (v.ft += dt / 0.28) >= 1) v.ft = undefined;
     list.push(v);
   }
   list.sort((a, b) => a.y - b.y || a.x - b.x);
@@ -434,12 +439,13 @@ const frame = (ms) => {
     if (v.go && v.slow) { const t = v.gt ** 2.4, X = px(v.go[0]), Y = py(v.go[1]), a = t * 4.2, dx = (x - X) * (1 - t), dy = (y - Y) * (1 - t), lift = Math.sin(Math.min(1, v.gt * 2.2) * 1.57) * cell * 0.12; x = X + dx * Math.cos(a) - dy * Math.sin(a); y = Y + dx * Math.sin(a) + dy * Math.cos(a) - lift * (1 - t); sx *= 1 + Math.sin(v.gt * 3.14) * 0.22 - t * 0.5; } else if (v.go) { const t = ease(v.gt); x += (px(v.go[0]) - x) * t; y += (py(v.go[1]) - y) * t; sx *= 1 - t * 0.55; }
     if (v.pop !== undefined) { const t = v.pop; sx *= t < 0.35 ? 1 + 0.16 * Math.sin((t / 0.35) * 1.57) : 1.16 * (1 - ease((t - 0.35) / 0.65)); al = 1 - t * t * 0.6; }
     if (v.mt !== undefined) { const n = Math.min(BEATS - 0.001, v.mt * BEATS), t = (Math.floor(n) + ease(n % 1)) / BEATS, w = Math.sin(t * 3.14) * v.bend * 0.32, dx = v.x - v.mx, dy = v.y - v.my; x = px(v.mx + dx * t - dy * w); y = py(v.my + dy * t + dx * w); x = Math.max(ox + cell / 2, Math.min(ox + (G.w - 0.5) * cell, x)); y = Math.max(oy + cell / 2, Math.min(oy + (G.h - 0.5) * cell, y)); }
+    if (v.ft !== undefined) { const t = ease(v.ft); x = px(v.fx + (v.x - v.fx) * t); y = py(v.fy + (v.y - v.fy) * t) - (k === 'mouse' ? Math.sin(v.ft * 3.14) * cell * 0.28 : 0); }
     if (v.no > 0) x += Math.sin(v.no * 45) * cell * 0.09 * (v.no / 0.35);
     if (calling && k === 'cat' && calling.c === v.p.c) { const t = calling.t; y -= Math.abs(Math.sin(now * (7 + t * 9) + v.x)) * cell * 0.13 * t; sx *= 1 + 0.07 * t; }
     if (hard?.has(v.p) && !calm) sx *= 1 + 0.045 * Math.sin((now - idle - 6) * 6);
     let sy = sx; if (v.vy > 3) { const e = Math.min(0.07, v.vy * 0.0035); sy += e; sx -= e; } if (v.lt < 0.7) { const e = v.amp * Math.exp(-v.lt * 8) * Math.sin(v.lt * 21 + 0.5); sy -= e; sx += e * 0.6; }
     if (stomps.length) { const s = pressed((x - ox) / cell - 0.5, (y - oy) / cell - 0.5); sy -= s * 0.3; sx += s * 0.16; }
-    if (!calm && (k === 'dash' || k === 'yarn' || k === 'bell' || k === 'balloon')) { const e = Math.sin(now * 4.4 + v.x * 1.3); if (k === 'dash') { if (v.p.d === 'h') x += e * cell * 0.03; else y += e * cell * 0.03; } else { sx *= 1 + e * 0.025; sy *= 1 - e * 0.025; } }
+    if (!calm && (k === 'dash' || k === 'yarn' || k === 'bell' || k === 'balloon' || k === 'mouse')) { const e = Math.sin(now * 4.4 + v.x * 1.3); if (k === 'dash') { if (v.p.d === 'h') x += e * cell * 0.03; else y += e * cell * 0.03; } else { sx *= 1 + e * 0.025; sy *= 1 - e * 0.025; } }
     if (tilt) { let h = 0; if (v.go && v.slow) h = Math.sin(Math.min(1, v.gt * 1.15) * 1.57) * cell * 1.1; else if (calling && k === 'cat' && calling.c === v.p.c) h = Math.abs(Math.sin(now * (7 + calling.t * 9) + v.x)) * cell * 0.35 * calling.t; solid(v.h && k === 'cat' ? { k: 'cat', c: v.p.c, h: v.h } : v.p, x, y, sx, sy, al, h); continue; }
     if (k === 'bell') { g.save(); g.translate(x, y); g.rotate(now * 0.7); put(v.p, 0, 0, sx, sx); g.restore(); continue; }
     put(v.h && k === 'cat' ? { k: 'cat', c: v.p.c, h: v.h } : v.p, x, y, sx, sy, al);

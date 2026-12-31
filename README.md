@@ -21,6 +21,9 @@
 | `story.js` | 町づくりのお話（全10章・46施設の順番と、その後ずっと続くランクアップ、せりふ、値段、場所）と、町の設計図 |
 | `inside.js` / `inside2.js` | 施設の内装と、住民がいられる場所（席・カウンター・ベッドなど） |
 | `town.js` / `lib/three.js` | まち（主画面。斜め見下ろしの3D、アニメ塗り。住民は二足歩行で、行き先を自分で選ぶ） / 3D表示のライブラリ（three.js r188 から必要分を抜粋、MIT License） |
+| `stages.js` | 21〜50面の盤・目標・手数・難しさ（`tools/make.mjs` が書き出す） |
+| `tools/make.mjs` / `tools/bots.mjs` / `tools/report.json` | 面の自動生成と選別（`node tools/make.mjs 21 50`、約7分。3つ目に `24,31` と書くとその面だけ作り直す） / 上手なAIと大きい塊を押すだけのAI / 面ごとの勝率の一覧 |
+| `tools/test.mjs` | ルールの自動テスト |
 | `tools/tune.mjs` | 自動プレイで `moves.js` を作り直す（`node tools/tune.mjs`、数分） |
 
 進行は、遊んだ端末のブラウザに保存されます。

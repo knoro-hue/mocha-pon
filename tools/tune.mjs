@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import { Game, giftFor } from '../engine.js';
 import { level, COUNT } from '../levels.js';
+import { MOVES } from '../moves.js';
 const clone = (g) => Game.load(g.lv, structuredClone(g.save()));
 const need = (g) => { let s = 0; for (const [k, v] of Object.entries(g.goals)) s += v * (k[0] === 'c' ? 1 : k === 'fish' ? 6 : 3); return s; };
 const deep = (g) => { let s = 0; g.grid.forEach((r, y) => r.forEach((p) => { if (p?.k === 'fish') s += (g.h - 1 - y) * 0.8; if (p?.k === 'box') s += p.hp; })); g.mat.forEach((r) => r.forEach((m) => (s += m))); return s; };
@@ -35,7 +36,7 @@ export function play(lv, seed, cap = 90) {
 }
 const RUNS = 50, out = [];
 for (let n = 1; n <= COUNT; n++) {
-  let base = level(n), line;
+  let base = level(n), line; if (base.v === 2) { out.push(MOVES[n - 1]); continue; } // この面の手数は make.mjs が決める
   for (let c = n <= 3 ? base.colors : 4 + (n > 24); c >= 3; c--) {
     const lv = level(n, c), a = Array.from({ length: RUNS }, (_, i) => play(lv, n * 1000 + i)).sort((p, q) => p - q), at = (f) => a[Math.min(RUNS - 1, Math.floor(RUNS * f))];
     const m = Math.max(12, n <= 5 ? at(0.95) + 4 : lv.hard ? at(0.6) + 1 : n <= 20 ? at(0.9) + 3 : at(0.8) + 2);
