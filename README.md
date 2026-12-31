@@ -16,7 +16,8 @@
 | `art.js` / `sound.js` | 絵（すべてコードで描画） / 音 |
 | `voice.js` / `snd/voice.mp3` | もちゃのせりふと口の動き / 声（まとめたとき） |
 | `tools/voice.py` | せりふの表と、書き出した声をまとめる |
-| `wear.js` / `room.js` | 着せ替えの服 / おへや・友達・家具 |
+| `wear.js` / `room.js` | 着せ替えの服 / 友達・家具の一覧と、3Dが使えない端末用の平らな部屋 |
+| `room3.js` / `owner.js` | 3Dのおへや（もちゃのひとり遊び） / かいぬしの3Dモデル |
 | `town.js` / `lib/three.js` | まち（主画面。斜め見下ろしの3D、アニメ塗り） / 3D表示のライブラリ（three.js r188 から必要分を抜粋、MIT License） |
 | `tools/tune.mjs` | 自動プレイで `moves.js` を作り直す（`node tools/tune.mjs`、数分） |
 

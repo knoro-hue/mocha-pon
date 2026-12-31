@@ -58,7 +58,7 @@ const SKIN = { // やわらかい貼り絵。細かいざらつきは入れな�
 const MATS = {}; let glowMat, glassMat;
 let ramp;
 const toon = (o) => new T.MeshToonMaterial({ gradientMap: ramp, ...o });
-const setup = () => { ramp = new T.DataTexture(new Uint8Array([120, 120, 205, 255]), 4, 1, T.RedFormat); ramp.minFilter = ramp.magFilter = T.NearestFilter; ramp.needsUpdate = true; for (const k in SKIN) MATS[k] = toon({ map: tex(cv(128, 128, SKIN[k]), 1), vertexColors: true }); glowMat = toon({ vertexColors: true, emissive: 0xffd58a, emissiveIntensity: 0 }); glassMat = toon({ color: 0x9fd6ea, emissive: 0xffbf5e, emissiveIntensity: 0 }); };
+const setup = () => { if (ramp) return; ramp = new T.DataTexture(new Uint8Array([120, 120, 205, 255]), 4, 1, T.RedFormat); ramp.minFilter = ramp.magFilter = T.NearestFilter; ramp.needsUpdate = true; for (const k in SKIN) MATS[k] = toon({ map: tex(cv(128, 128, SKIN[k]), 1), vertexColors: true }); glowMat = toon({ vertexColors: true, emissive: 0xffd58a, emissiveIntensity: 0 }); glassMat = toon({ color: 0x9fd6ea, emissive: 0xffbf5e, emissiveIntensity: 0 }); };
 // 面を集めて、材質ごとに1つの形にする
 class Kit {
   constructor() { this.p = {}; }
@@ -220,7 +220,7 @@ const dots = (n, fn) => { const out = []; for (let i = 0; i < n; i++) { const y 
 const headFur = (pic, hr, hy) => { const at = picker(pic); return plant(dots(1500, (x, y, z, r, q) => { if (z > 0.52 - Math.max(0, y) * 0.1) return; const front = z >= -0.02, side = Math.max(0, 1 - Math.abs(y + 0.25) * 1.1) * Math.max(0, 1 - Math.max(0, z) * 1.2); return [[x * hr * 0.97, y * hy * 0.97, z * 0.281], [x, y, z], [x * 0.62 + (r - 0.5) * 0.22, y > 0.45 ? y * 0.75 - 0.25 + (q - 0.5) * 0.3 : y * 0.25 - 0.8 + (q - 0.5) * 0.2, z * 0.4 - 0.35], (y > 0.45 ? 0.075 : 0.05 + side * 0.12) * (0.7 + r * 0.6), 0.0125, at(front ? 0.25 + x * 0.2325 : 0.75 - x * 0.2325, 0.5 + y * 0.465, 0.88 + q * 0.2)]; })); };
 const bodyFur = (pic, bw, bh, bl, by, dressed) => { const at = picker(pic); return plant(dots(1700, (x, y, z, r, q) => { if ((dressed && z > -0.72) || (y < -0.8 && r > 0.4)) return; const chest = z > 0.35 && y > -0.5; return [[x * bw * 0.97, by + y * bh * 0.97, -0.14 + z * bl * 0.97], [x, y, z], [x * 0.42 + (r - 0.5) * 0.2, y * 0.2 - 0.75, chest ? z * 0.42 : -0.6 + (q - 0.5) * 0.2], (chest ? 0.15 : y < 0.3 ? 0.12 : 0.075) * (0.7 + r * 0.6), 0.0135, at(0.5 + z * 0.49, 0.5 + y * 0.49, 0.86 + q * 0.22)]; })); };
 // 住民。頭・胴・4本の足・しっぽ。長毛は毛の房が広がり、短毛はほっそり
-const pet3 = (id, wear = {}) => {
+const pet3 = (id, wear = {}, four) => { // four=足を1本ずつ動かせる形（部屋用）
   G3.ball ??= new T.SphereGeometry(1, 20, 14); G3.cone ??= new T.ConeGeometry(1, 1, 20); G3.tube ??= new T.CylinderGeometry(1, 1, 1, 24); G3.body ??= BALL(); G3.trunk ??= TRUNK(); const pics = [skin(id, wear, { open: 1 }), skin(id, wear, { open: 0 }), skin(id, wear, { eye: 'joy' })]; G3.bead ??= new T.SphereGeometry(1, 9, 7); G3.ear ??= (() => { const g = new T.ConeGeometry(1, 1, 12); g.translate(0, 0.5, 0); return g; })();
   const C = coatOf(id), L = !!C.long, P = part, white = C.solid ? C.base : '#fffdf8', root = new T.Group(), G = new T.Group(), H = new T.Group(), maps = pics.map((c) => tex(c)), mat = toon({ map: maps[0] });
   // 胴
@@ -230,7 +230,7 @@ const pet3 = (id, wear = {}) => {
   if (wear.body === 'scarf') { const c = P(G3.muffler ??= new T.TorusGeometry(1, 0.3, 10, 24), '#ff9d7e', 0, 0.44, 0.07, 0.21, 0.19, 0.21); c.rotation.x = Math.PI / 2 + 0.25; G.add(c, P(G3.ball, '#ff9d7e', 0.13, 0.31, chestZ + 0.1, 0.055, 0.13, 0.035)); }
   if (wear.body === 'cape') G.add(P(G3.ball, '#ffd65c', 0, 0.38, chestZ + 0.13, 0.05));
   // 足。対角の2本ずつを組にして歩かせる
-  const legs = [new T.Group(), new T.Group()], lr = L ? 0.078 : 0.062; for (const [x, z, n] of [[-1, 0.08, 0], [1, 0.08, 1], [-1, -0.36, 1], [1, -0.36, 0]]) legs[n].add(P(G3.tube, z > 0 || !C.solid ? white : C.patch, x * bw * 0.6, 0.14, z, lr, 0.24, lr), P(G3.ball, white, x * bw * 0.6, 0.05, z + 0.035, lr * 1.2, 0.055, lr * 1.5)); G.add(...legs);
+  const legs = Array.from({ length: four ? 4 : 2 }, () => new T.Group()), lr = L ? 0.078 : 0.062; for (const [x, z, n] of [[-1, 0.08, 0], [1, 0.08, 1], [-1, -0.36, four ? 2 : 1], [1, -0.36, four ? 3 : 0]]) legs[n].add(P(G3.tube, z > 0 || !C.solid ? white : C.patch, x * bw * 0.6, 0.14, z, lr, 0.24, lr), P(G3.ball, white, x * bw * 0.6, 0.05, z + 0.035, lr * 1.2, 0.055, lr * 1.5)); G.add(...legs);
   // 頭
   const hr = L ? 0.335 : 0.315, hy = L ? 0.285 : 0.285, top = P(G3.body, mat, 0, 0, 0, hr, hy, 0.29); H.add(top); H.position.set(0, L ? 0.68 : 0.67, 0.17); H.rotation.order = 'YXZ'; if (L) furs.push([H, headFur(pics[0], hr, hy)]); const earC = C.ear || C.patch, R = [];
   for (const k of [-1, 1]) { const e = new T.Group(); if (C.dog === 'flop') { e.add(P(G3.ball, C.ear || C.dark, k * 0.05, -0.12, 0, 0.085, 0.17, 0.1)); e.position.set(k * 0.29, 0.16, 0.02); e.rotation.z = k * 0.28; } else { const s = (C.big ? 1.2 : 1) * (C.dog ? 0.95 : L ? 1 : 1.08); e.add(P(G3.ear, earC, 0, 0, 0, 0.115 * s, 0.24 * s, 0.075 * s), P(G3.ear, '#ffb9c0', 0, 0.015, 0.036 * s, 0.068 * s, 0.15 * s, 0.05 * s)); e.position.set(k * 0.185, 0.18, 0.0); e.rotation.z = -k * 0.32; } H.add(e); R.push(e); }
@@ -247,10 +247,28 @@ const pet3 = (id, wear = {}) => {
   fuse(G, keep); fuse(H, [top]); fuse(t); legs.forEach((e) => fuse(e)); R.forEach((e) => fuse(e)); furs.forEach(([g, m]) => g.add(m)); root.add(G); return { root, G, H, legs, mat, maps, ears: R, tail: t };
 };
 
+// 3Dの画面の土台（輪郭線つきの仕上げ、飛びちる粒、指の位置）。街と部屋で使う
+export class Stage {
+  dust() { this.bits = []; const m = new T.CircleGeometry(0.06, 12); this.bm = { petal: new T.MeshBasicMaterial({ color: 0xffc6d4, side: T.DoubleSide }), fly: new T.MeshBasicMaterial({ color: 0xfff3a0 }), smoke: new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8, depthWrite: false }), drop: new T.MeshBasicMaterial({ color: 0xd4f4ff }) }; for (let i = 0; i < 90; i++) { const q = new T.Mesh(m, this.bm.petal); q.visible = false; this.scene.add(q); this.bits.push({ q, l: 0 }); } }
+  spark(k, x, y, z, v, l, s = 1) { const b = this.bits.find((e) => e.l <= 0); if (!b) return; b.q.material = this.bm[k]; b.q.visible = true; b.q.position.set(x, y, z); b.v = v; b.l = b.L = l; b.k = k; b.s = s; }
+  post() { const mat = (f, u) => new T.ShaderMaterial({ vertexShader: POST.v, fragmentShader: f, uniforms: u, depthTest: false, depthWrite: false }); this.blur = mat(POST.blur, { m: { value: null }, d: { value: new T.Vector2() } }); this.mix = mat(POST.mix, { a: { value: null }, b: { value: null }, z: { value: null }, px: { value: new T.Vector2() }, near: { value: 4 }, far: { value: 140 }, night: { value: 0 }, tilt: { value: 1 } }); this.fs = new T.Mesh(new T.PlaneGeometry(2, 2), this.mix); this.fs.frustumCulled = false; this.fscene = new T.Scene(); this.fscene.add(this.fs); this.fcam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1); }
+  ray(x, y) { const r = this.cv.getBoundingClientRect(); (this.rc ??= new T.Raycaster()).setFromCamera((this.v2 ??= new T.Vector2()).set(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1), this.cam); return this.rc; }
+  screen(x, y, z) { const v = (this.v3 ??= new T.Vector3()).set(x, y, z).project(this.cam); return [((v.x + 1) / 2) * this.w, ((1 - v.y) / 2) * this.h]; }
+  fit() {
+    const r = this.cv.getBoundingClientRect(); if (!r.width) return; const D = devicePixelRatio || 1, d = [1, Math.max(1, Math.min(1.5, D)), Math.min(2, Math.max(1.5, D))][this.q]; this.w = r.width; this.h = r.height; this.r.setPixelRatio(d); this.r.setSize(r.width, r.height, false); for (const k of ['A', 'B', 'C']) this[k]?.dispose();
+    const W = Math.round(r.width * d), H = Math.round(r.height * d), o = { type: T.HalfFloatType, minFilter: T.LinearFilter, magFilter: T.LinearFilter }; this.A = new T.WebGLRenderTarget(W, H, { ...o, depthTexture: new T.DepthTexture(W, H, T.UnsignedIntType) }); this.B = new T.WebGLRenderTarget(W >> 2, H >> 2, { ...o, depthBuffer: false }); this.C = new T.WebGLRenderTarget(W >> 2, H >> 2, { ...o, depthBuffer: false }); this.cam.aspect = r.width / r.height; this.cam.updateProjectionMatrix();
+  }
+  drift(dt, t) {
+    for (const b of this.bits) if (b.l > 0) { b.l -= dt; const q = b.q, u = 1 - b.l / b.L; q.position.x += (b.v[0] + (b.k === 'petal' || b.k === 'fly' ? Math.sin(t * 2.4 + b.L * 9 + q.id) * 0.4 : 0)) * dt; q.position.y += b.v[1] * dt; q.position.z += b.v[2] * dt; if (b.k === 'drop') b.v[1] -= 6 * dt; q.quaternion.copy(this.cam.quaternion); if (b.k === 'petal') q.rotateZ(t * 2 + q.id); const s = b.s * (b.k === 'smoke' ? 1 + u * 1.7 : 1) * Math.min(1, b.l * 3); q.scale.setScalar(s); if (b.l <= 0 || (q.position.y < 0.03 && b.k !== 'smoke')) { b.l = 0; q.visible = false; } }
+  }
+  draw() {
+    const r = this.r; r.info.reset(); r.setRenderTarget(this.A); r.render(this.scene, this.cam); this.fs.material = this.blur; const u = this.blur.uniforms, W = this.B.width, H = this.B.height; let src = this.A; for (const [x, y] of [[1, 0], [0, 1], [2, 0], [0, 2]]) { const to = src === this.B ? this.C : this.B; u.m.value = src.texture; u.d.value.set(x / W, y / H); r.setRenderTarget(to); r.render(this.fscene, this.fcam); src = to; } this.fs.material = this.mix; this.mix.uniforms.a.value = this.A.texture; this.mix.uniforms.b.value = src.texture; this.mix.uniforms.z.value = this.A.depthTexture; this.mix.uniforms.px.value.set(1 / this.A.width, 1 / this.A.height); this.mix.uniforms.tilt.value = this.sd; r.setRenderTarget(null); r.render(this.fscene, this.fcam);
+  }
+}
 // ---- まち ----
-export class Town {
+export class Town extends Stage {
   constructor(canvas, st, hooks) {
-    setup(); this.cv = canvas; this.st = st; this.on = hooks;
+    super(); setup(); this.cv = canvas; this.st = st; this.on = hooks;
     const r = (this.r = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' })); r.info.autoReset = false; this.q = 2; r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap; r.shadowMap.autoUpdate = false; // 影は、町や時間が変わったときだけ描き直す
     this.scene = new T.Scene(); this.cam = new T.PerspectiveCamera(22, 1, 4, 140); this.at = new T.Vector3(0.6, 0, 1.6); this.dist = 38; this.turn = 0; this.yaw = Math.PI / 4; this.goal = null; this.time = 0; this.clock = null; this.night = 0;
     this.hemi = new T.HemisphereLight(0xffffff, 0xb8c89a, 1.6); this.sun = new T.DirectionalLight(0xffffff, 2.6); const s = this.sun; s.castShadow = true; s.shadow.mapSize.set(2048, 2048); Object.assign(s.shadow.camera, { left: -15, right: 15, top: 15, bottom: -15, near: 1, far: 60 }); s.shadow.bias = -0.0008; s.shadow.normalBias = 0.03; this.scene.add(this.hemi, s, s.target);
@@ -260,13 +278,6 @@ export class Town {
     this.pond = waterMat(0); this.things = new T.Group(); this.scene.add(this.things); this.tiles = new T.Group(); this.scene.add(this.tiles); this.folk = new Map(); this.crowd = new T.Group(); this.scene.add(this.crowd);
     this.lights = Array.from({ length: 5 }, () => { const l = new T.PointLight(0xffcf8f, 0, 6, 1.6); this.scene.add(l); return l; });
     this.dust(); this.post(); this.redo(); this.input();
-  }
-  dust() { this.bits = []; const m = new T.CircleGeometry(0.06, 12); this.bm = { petal: new T.MeshBasicMaterial({ color: 0xffc6d4, side: T.DoubleSide }), fly: new T.MeshBasicMaterial({ color: 0xfff3a0 }), smoke: new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8, depthWrite: false }), drop: new T.MeshBasicMaterial({ color: 0xd4f4ff }) }; for (let i = 0; i < 90; i++) { const q = new T.Mesh(m, this.bm.petal); q.visible = false; this.scene.add(q); this.bits.push({ q, l: 0 }); } }
-  spark(k, x, y, z, v, l, s = 1) { const b = this.bits.find((e) => e.l <= 0); if (!b) return; b.q.material = this.bm[k]; b.q.visible = true; b.q.position.set(x, y, z); b.v = v; b.l = b.L = l; b.k = k; b.s = s; }
-  post() { const mat = (f, u) => new T.ShaderMaterial({ vertexShader: POST.v, fragmentShader: f, uniforms: u, depthTest: false, depthWrite: false }); this.blur = mat(POST.blur, { m: { value: null }, d: { value: new T.Vector2() } }); this.mix = mat(POST.mix, { a: { value: null }, b: { value: null }, z: { value: null }, px: { value: new T.Vector2() }, near: { value: 4 }, far: { value: 140 }, night: { value: 0 }, tilt: { value: 1 } }); this.fs = new T.Mesh(new T.PlaneGeometry(2, 2), this.mix); this.fs.frustumCulled = false; this.fscene = new T.Scene(); this.fscene.add(this.fs); this.fcam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1); }
-  fit() {
-    const r = this.cv.getBoundingClientRect(); if (!r.width) return; const D = devicePixelRatio || 1, d = [1, Math.max(1, Math.min(1.5, D)), Math.min(2, Math.max(1.5, D))][this.q]; this.w = r.width; this.h = r.height; this.r.setPixelRatio(d); this.r.setSize(r.width, r.height, false); for (const k of ['A', 'B', 'C']) this[k]?.dispose();
-    const W = Math.round(r.width * d), H = Math.round(r.height * d), o = { type: T.HalfFloatType, minFilter: T.LinearFilter, magFilter: T.LinearFilter }; this.A = new T.WebGLRenderTarget(W, H, { ...o, depthTexture: new T.DepthTexture(W, H, T.UnsignedIntType) }); this.B = new T.WebGLRenderTarget(W >> 2, H >> 2, { ...o, depthBuffer: false }); this.C = new T.WebGLRenderTarget(W >> 2, H >> 2, { ...o, depthBuffer: false }); this.cam.aspect = r.width / r.height; this.cam.updateProjectionMatrix();
   }
   // 画質。2=きれい 1=ふつう 0=かるい
   quality(q) { if (q === this.q) return; this.q = q; const m = this.sun.shadow; m.mapSize.set(q ? 2048 : 1024, q ? 2048 : 1024); m.map?.dispose(); m.map = null; this.r.shadowMap.needsUpdate = true; this.fit(); }
@@ -310,7 +321,6 @@ export class Town {
   spot(i) { const road = Object.keys(this.st.map).filter((k) => !['pond', 'fence'].includes(this.st.map[k])).map((k) => k.split(',').map(Number)).filter(([x, y]) => this.walk(x, y)); if (road.length) return road[(i * 5 + 2) % road.length]; for (let n = 0; n < 200; n++) { const p = [Math.floor(rnd() * N), Math.floor(rnd() * N)]; if (this.walk(...p)) return p; } return [9, 12]; }
   // ---- 指 ----
   onGhost(x, y) { return this.ghost && this.ray(x, y).intersectObject(this.ghost.G, true).length > 0; }
-  ray(x, y) { const r = this.cv.getBoundingClientRect(); (this.rc ??= new T.Raycaster()).setFromCamera((this.v2 ??= new T.Vector2()).set(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1), this.cam); return this.rc; }
   tileAt(x, y) { const p = this.ray(x, y).ray.intersectPlane((this.pl ??= new T.Plane(new T.Vector3(0, 1, 0), 0)), new T.Vector3()); return p && [Math.floor(p.x + N / 2), Math.floor(p.z + N / 2), p]; }
   input() {
     const c = this.cv, P = new Map(); let gap = 0, moved = 0, from = null;
@@ -344,7 +354,6 @@ export class Town {
   aim(x, y) { const g = this.ghost, [w, l] = sizeOf(g.k, g.r); this.pad.scale.set(w, l, 1); g.x = Math.max(0, Math.min(N - w, x)); g.y = Math.max(0, Math.min(N - l, y)); g.ok = this.free(g.x, g.y, w, l, g.b); this.place(g.G, g.k, g.x, g.y, g.r); this.pad.position.set(g.G.position.x, 0.05, g.G.position.z); this.pad.material.color.set(g.ok ? 0x8fe39a : 0xff7a7a); this.on.aim?.(g.ok); }
   stop() { if (this.ghost) { this.scene.remove(this.ghost.G, this.pad); this.things.children.forEach((o) => (o.visible = true)); this.ghost = null; } this.brush = null; }
   // 頭の上など、街の中の場所を画面の位置に直す
-  screen(x, y, z) { const v = (this.v3 ??= new T.Vector3()).set(x, y, z).project(this.cam); return [((v.x + 1) / 2) * this.w, ((1 - v.y) / 2) * this.h]; }
   head(id) { const f = this.folk.get(id); return f && this.screen(f.x + 0.5 - N / 2, 1.2, f.y + 0.5 - N / 2); }
   hour() { const d = new Date(); return this.clock ?? d.getHours() + d.getMinutes() / 60; }
   sky() {
@@ -360,7 +369,7 @@ export class Town {
     this.split(!!this.ghost || this.things.children.some((G) => G.userData.pop > 0));
     for (const [G, d, k] of this.live) { const p = G.position; if (d.wheel) spin(G, t * 0.16); if (d.fountain && Math.random() < dt * 34) { const a = Math.random() * 6.28; this.spark('drop', p.x, 1.0, p.z, [Math.cos(a) * 0.55, 2.1, Math.sin(a) * 0.55], 0.75); } if ((d.chimney || d.stack) && Math.random() < dt * 1.6) { const a = G.rotation.y, ox = d.stack ? 1.05 : 0.49, oz = -0.36; this.spark('smoke', p.x + ox * Math.cos(a) + oz * Math.sin(a), d.stack ? 3.1 : 2.4, p.z - ox * Math.sin(a) + oz * Math.cos(a), [0.12, 0.42, 0], 2.6, 1.2); } if (k === 'sakura' && Math.random() < dt * 0.9) this.spark('petal', p.x + Math.random() - 0.5, 1.4, p.z + Math.random() - 0.5, [0.35, -0.3, 0.1], 3.4, 0.9); }
     if (this.night > 0.5 && Math.random() < dt * 3) this.spark('fly', (Math.random() - 0.5) * N, 0.4 + Math.random(), (Math.random() - 0.5) * N, [0.2, 0.1, 0], 3, 0.8);
-    for (const b of this.bits) if (b.l > 0) { b.l -= dt; const q = b.q, u = 1 - b.l / b.L; q.position.x += (b.v[0] + (b.k === 'petal' || b.k === 'fly' ? Math.sin(t * 2.4 + b.L * 9 + q.id) * 0.4 : 0)) * dt; q.position.y += b.v[1] * dt; q.position.z += b.v[2] * dt; if (b.k === 'drop') b.v[1] -= 6 * dt; q.quaternion.copy(this.cam.quaternion); if (b.k === 'petal') q.rotateZ(t * 2 + q.id); const s = b.s * (b.k === 'smoke' ? 1 + u * 1.7 : 1) * Math.min(1, b.l * 3); q.scale.setScalar(s); if (b.l <= 0 || (q.position.y < 0.03 && b.k !== 'smoke')) { b.l = 0; q.visible = false; } }
+    this.drift(dt, t);
     const near = this.lamps.slice().sort((a, b) => Math.hypot(a[0] - this.at.x, a[2] - this.at.z) - Math.hypot(b[0] - this.at.x, b[2] - this.at.z)); this.lights.forEach((l, i) => { const p = near[i]; l.intensity = p ? this.night * 2.6 : 0; if (p) l.position.set(...p); });
     for (const f of this.folk.values()) {
       f.t += dt; f.wait -= dt; f.joy -= dt; const dx = f.tx - f.x, dy = f.ty - f.y, l = Math.hypot(dx, dy); let hop = 0;
@@ -369,6 +378,8 @@ export class Town {
       const { m } = f, q = m.maps[f.joy > 0 ? 2 : f.t % 3.4 < 0.13 ? 1 : 0]; if (m.mat.map !== q) m.mat.map = q; const X = f.x + 0.5 - N / 2, Z = f.y + 0.5 - N / 2, z = f.id === 'mocha' ? 1.14 : 0.92, b = Math.sin(f.t * 2.6) * 0.015 + (hop ? 0.05 * Math.cos(f.t * 17) : 0); m.root.position.set(X, hop, Z); m.root.rotation.y = f.a; m.root.scale.set(z * (1 - b), z * (1 + b), z * (1 - b)); m.G.rotation.z = moving ? Math.sin(f.t * 8.5) * 0.035 : 0; const look = Math.max(-0.95, Math.min(0.95, Math.atan2(Math.sin(this.yaw - f.a), Math.cos(this.yaw - f.a)))) * (moving ? 0.45 : 0.9); f.look = (f.look ?? look) + (look - (f.look ?? look)) * (1 - Math.exp(-dt * 6)); m.H.rotation.set(-0.3 + (moving ? Math.sin(f.t * 17) * 0.03 : 0), f.look, 0); m.legs.forEach((e, n) => { const w = moving ? Math.sin(f.t * 8.5 + n * Math.PI) : 0; e.position.set(0, Math.max(0, w) * 0.045, moving ? Math.cos(f.t * 8.5 + n * Math.PI) * 0.06 : 0); }); m.tail.rotation.z = Math.sin(f.t * (f.joy > 0 ? 14 : 3)) * 0.35; m.ears.forEach((e, n) => { e.rotation.x = f.t % 5 < 0.2 && n ? Math.sin(f.t * 40) * 0.12 : 0; }); f.s.position.set(X, 0.045, Z); f.s.scale.setScalar(z * (1 - hop));
     }
     if (this.fog0 !== this.sd && this.scene.fog) { this.fog0 = this.sd; this.scene.fog.near = this.sd + 18; this.scene.fog.far = this.sd + 60; }
-    const r = this.r; r.info.reset(); r.setRenderTarget(this.A); r.render(this.scene, this.cam); this.fs.material = this.blur; const u = this.blur.uniforms, W = this.B.width, H = this.B.height; let src = this.A; for (const [x, y] of [[1, 0], [0, 1], [2, 0], [0, 2]]) { const to = src === this.B ? this.C : this.B; u.m.value = src.texture; u.d.value.set(x / W, y / H); r.setRenderTarget(to); r.render(this.fscene, this.fcam); src = to; } this.fs.material = this.mix; this.mix.uniforms.a.value = this.A.texture; this.mix.uniforms.b.value = src.texture; this.mix.uniforms.z.value = this.A.depthTexture; this.mix.uniforms.px.value.set(1 / this.A.width, 1 / this.A.height); this.mix.uniforms.tilt.value = this.sd; r.setRenderTarget(null); r.render(this.fscene, this.fcam);
+    this.draw();
   }
 }
+const discard = (m) => { m.root.traverse((o) => { if (o.isMesh && (o.material === paintMat || o.material === hairMat)) o.geometry.dispose(); }); m.maps.forEach((q) => q.dispose()); };
+export { Kit, toon, tex, cv, setup, pet3, part, fuse, discard };

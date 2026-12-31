@@ -92,7 +92,7 @@ h1 b{font-weight:400;color:#ffc2cb}h1 i{font-style:normal;color:#ffe48d}
 .tabs{display:flex;gap:6px}.tabs button{flex:1;min-height:44px;border-radius:17px;border:var(--line);background:var(--milk);padding:0 4px}.tabs button[aria-selected=true]{background:var(--coral)}
 .who{display:flex;gap:6px;overflow-x:auto;flex:none;padding-bottom:2px}.who button{flex:none;min-height:44px;padding:0 13px;border-radius:99px;border:2px solid #cbb9a5;background:#fff}.who button[aria-pressed=true]{border:var(--line);background:var(--gold)}
 #goods{height:35dvh;overflow-y:auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;align-content:start;padding:4px 2px 8px}
-#goods button{border-radius:18px;border:2px solid #dccbb5;background:#fff;padding:4px 2px 6px;font-size:13px;line-height:1.2;display:grid;justify-items:center;align-content:start;position:relative}
+#goods button{white-space:pre-line;border-radius:18px;border:2px solid #dccbb5;background:#fff;padding:4px 2px 6px;font-size:13px;line-height:1.2;display:grid;justify-items:center;align-content:start;position:relative}
 #goods canvas{width:58px;height:58px;object-fit:contain}
 #goods .on{border:var(--line);background:#fff2bd}#goods .sel{border:var(--line);background:#ffe3e8}#goods .far canvas{opacity:.28}
 #goods small{font-size:13px;color:#7a5f50}
@@ -101,7 +101,7 @@ h1 b{font-weight:400;color:#ffc2cb}h1 i{font-style:normal;color:#ffe48d}
 </style>
 <main id="room" class="screen" hidden>
   <div class="bar"><button class="ico" id="denback" aria-label="もどる"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4 7 12l8 8"/></svg></button><b class="pop">もちゃのおへや</b><div class="coin"><span id="coinface2" style="display:contents"></span><span id="coins2">0</span></div></div>
-  <canvas id="denview" role="img" aria-label="もちゃと友達の部屋。家具は指で動かせる"></canvas>
+  <canvas id="denview" role="img" aria-label="もちゃの部屋。家具はタップで遊び、つまむと動かせる"></canvas>
   <div class="tabs" role="tablist" id="tabs"></div>
   <div class="who" id="who"></div>
   <div id="goods"></div>
