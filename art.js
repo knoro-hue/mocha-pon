@@ -158,6 +158,8 @@ const face = (g, coat, o) => {
 // 立体の頭に貼る絵。前（顔）と後ろを左右に並べる
 const HEADBOX = [-1.18, -1.94, 2.36, 1.8];
 export const coatOf = (coat) => COAT[coat];
+// 毛色だけを変えた猫。f の中で drawCat(g, 'dye') と描くと、その色になる
+export const dyed = (coat, f) => { COAT.dye = coat; f(); for (const k of ['b', 't', 'e']) layer.delete(k + 'dye'); delete COAT.dye; };
 export const skin = (coat, wear = {}, o = {}) => {
   const S = 256, c = document.createElement('canvas'), g = c.getContext('2d'), C = COAT[coat], [x, y, w, h] = HEADBOX; c.width = S * 2; c.height = S; g.fillStyle = C.patch; g.fillRect(0, 0, S * 2, S);
   g.save(); g.beginPath(); g.rect(0, 0, S, S); g.clip(); g.scale(S / w, S / h); g.translate(-x, -y); g.fillStyle = C.base; g.fillRect(x, y, w, h); marks(g, coat); face(g, coat, o); g.lineCap = g.lineJoin = 'round'; WEAR[wear.face]?.draw(g, 0); g.restore();

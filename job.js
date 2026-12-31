@@ -3,6 +3,7 @@
 import * as T from './lib/three.js';
 import { Game, LOT, LOOP, VIP, SIZES, GRID, TURN, spin, unspin, getJob, loopPoint, DIRS } from './jam.js';
 import { play } from './sound.js';
+import { drawCat, dyed } from './art.js';
 export const HUE = ['#ff5fae', '#ffd02b', '#3fcf4a', '#2f86ff', '#9b55f5', '#ff8f2a', '#f0403c', '#35d5ea', '#a5643a'];
 const INK = '#4a3340', ROAD = -LOT.Z - 1.25, PARK = ROAD - 2.0, SIDE = 5.75, LEAN = 0.2;
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches, ease = (t) => t * t * (3 - 2 * t), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -54,34 +55,18 @@ const W = 0.8, carShape = (size, col) => {
 // 屋根の矢印（白＋こい縁）と「？」
 const mark = (hidden) => texture(canvas(256, 128, (g) => { g.lineJoin = g.lineCap = 'round'; if (hidden) { g.font = '900 118px "Zen Maru Gothic",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 16; g.strokeStyle = '#2b2233'; g.strokeText('?', 128, 68); g.fillStyle = '#fff'; g.fillText('?', 128, 68); return; } const p = () => { g.beginPath(); g.moveTo(28, 46); g.lineTo(138, 46); g.lineTo(138, 14); g.lineTo(232, 64); g.lineTo(138, 114); g.lineTo(138, 82); g.lineTo(28, 82); g.closePath(); }; p(); g.lineWidth = 20; g.strokeStyle = 'rgba(60,36,56,.6)'; g.stroke(); g.lineWidth = 8; g.strokeStyle = '#fff'; g.stroke(); g.fillStyle = '#fff'; g.fill(); }));
 
-// ---- お客さんの猫（セル画）。色ごとに歩き2コマ ----
-const CW = 128, CH = 164, COLS = 7;
-const drawCat = (g, col, step) => {
-  const dark = mix(col, '#3a1838', 0.58), sh = mix(col, '#5a2a78', 0.28), hi = mix(col, '#ffffff', 0.45), cream = '#fffaf1', O = 5, k = step ? 1 : -1; g.lineJoin = g.lineCap = 'round'; g.strokeStyle = dark; g.lineWidth = O;
-  const cell = (path, base = col) => { path(); g.fillStyle = base; g.fill(); g.save(); g.clip(); g.fillStyle = sh; g.beginPath(); g.rect(0, 0, 200, 200); g.translate(-8, -7); path(true); g.fill('evenodd'); g.restore(); path(); g.strokeStyle = dark; g.lineWidth = O; g.stroke(); }, E = (x, y, a, b, r = 0) => (keep) => { if (!keep) g.beginPath(); else g.moveTo(x + a, y); g.ellipse(x, y, a, b, r, 0, 6.2832); };
-  // 長いしっぽ。先は白く、ぴんと立てる
-  const tail = () => { g.beginPath(); g.moveTo(82, 142); g.bezierCurveTo(114, 146, 122, 118, 111 + k * 2, 98); }; tail(); g.lineWidth = 18; g.stroke(); tail(); g.strokeStyle = col; g.lineWidth = 9; g.stroke(); g.strokeStyle = cream; g.beginPath(); g.moveTo(113 + k * 2, 103); g.lineTo(111 + k * 2, 98); g.stroke();
-  // ほっそりした体と、前あし
-  cell((keep) => { if (!keep) g.beginPath(); g.moveTo(47, 92); g.bezierCurveTo(38, 116, 34, 134, 40, 153); g.lineTo(86, 153); g.bezierCurveTo(92, 134, 88, 116, 79, 92); g.closePath(); }); g.fillStyle = cream; g.beginPath(); g.moveTo(52, 96); g.quadraticCurveTo(63, 134, 74, 96); g.fill();
-  for (const s of [-1, 1]) { const y = 152 - (s === k ? 6 : 0); cell(E(63 + s * 13, y, 11, 7.5), cream); } g.strokeStyle = dark; g.lineWidth = 3.5; g.beginPath(); g.moveTo(63, 124); g.lineTo(63, 147); g.stroke();
-  // 大きな三角の耳
-  for (const s of [-1, 1]) { const x = 63 + s * 30; cell((keep) => { if (!keep) g.beginPath(); g.moveTo(63 + s * 7, 30); g.lineTo(x + s * 9, 0 + O); g.quadraticCurveTo(x + s * 13, O - 2, x + s * 14, 9); g.lineTo(x + s * 19, 58); g.closePath(); }); g.fillStyle = '#ffaec1'; g.beginPath(); g.moveTo(63 + s * 20, 30); g.lineTo(x + s * 8, 14); g.lineTo(x + s * 12, 43); g.closePath(); g.fill(); }
-  // 横に広く、ほっぺの毛がとがった顔
-  cell((keep) => { if (!keep) g.beginPath(); g.moveTo(63, 25); g.bezierCurveTo(90, 25, 108, 40, 110, 60); g.lineTo(121, 67); g.lineTo(110, 72); g.lineTo(116, 82); g.lineTo(103, 83); g.bezierCurveTo(92, 97, 78, 101, 63, 101); g.bezierCurveTo(48, 101, 34, 97, 23, 83); g.lineTo(10, 82); g.lineTo(16, 72); g.lineTo(5, 67); g.lineTo(16, 60); g.bezierCurveTo(18, 40, 36, 25, 63, 25); g.closePath(); });
-  g.fillStyle = dark; for (const [x, y, w, h] of [[63, 26, 4.2, 17], [50, 28, 3.6, 13], [76, 28, 3.6, 13]]) { g.beginPath(); g.moveTo(x - w, y); g.lineTo(x + w, y); g.lineTo(x + (63 - x) * 0.12, y + h); g.closePath(); g.fill(); } // ひたいのしま
-  g.fillStyle = hi; g.beginPath(); g.ellipse(33, 45, 8, 5, -0.7, 0, 7); g.fill();
-  g.fillStyle = cream; g.beginPath(); g.moveTo(63, 60); g.bezierCurveTo(74, 66, 88, 76, 82, 88); g.bezierCurveTo(76, 98, 50, 98, 44, 88); g.bezierCurveTo(38, 76, 52, 66, 63, 60); g.fill();
-  // つり目ぎみの猫目。たての瞳
-  for (const s of [-1, 1]) { const x = 63 + s * 24; g.save(); g.translate(x, 62); g.rotate(s * -0.2); g.fillStyle = '#ffe873'; g.strokeStyle = '#3a2430'; g.lineWidth = 4; g.beginPath(); g.ellipse(0, 0, 11, 10.5, 0, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#2b1a26'; g.beginPath(); g.ellipse(0, 0, 5.6, 9.2, 0, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(-2.4, -4, 3.1, 0, 7); g.fill(); g.restore(); }
-  g.fillStyle = '#ff6f8c'; g.beginPath(); g.moveTo(57.5, 74); g.lineTo(68.5, 74); g.lineTo(63, 80); g.closePath(); g.fill(); g.strokeStyle = '#3a2430'; g.lineWidth = 3.2; g.beginPath(); g.moveTo(63, 80); g.lineTo(63, 83); g.moveTo(52, 83); g.quadraticCurveTo(57, 91, 63, 83); g.quadraticCurveTo(69, 91, 74, 83); g.stroke();
-  for (const s of [-1, 1]) for (const [a, b] of [[76, 73], [84, 87]]) for (const [w, c] of [[4.6, cream], [2.4, '#3a2430']]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(63 + s * 29, a); g.lineTo(63 + s * 57, b); g.stroke(); } // ひげ
+// ---- お客さんの猫。パズルや町と同じ猫の絵（art.js の drawCat）を、毛色だけ染めて使う。色ごとに2コマ ----
+const CW = 160, CH = 144, COLS = 7;
+const catArt = (hue) => {
+  const out = []; dyed({ eye: '#c9b04e', base: mix(hue, '#ffffff', 0.66), patch: hue, dark: mix(hue, '#4a1f3c', 0.3), shade: mix(hue, '#ffffff', 0.45), tail: hue, ear: hue }, () => { for (const k of [-1, 1]) out.push(canvas(CW, CH, (g) => { g.translate(76, 134); g.scale(50, 50); drawCat(g, 'dye', { squash: k * 0.025, tail: k, tilt: k * 0.03 }); })); });
+  return out.map((c) => canvas(CW, CH, (g) => { const m = canvas(CW, CH, (q) => { q.drawImage(c, 0, 0); q.globalCompositeOperation = 'source-in'; q.fillStyle = '#41322d'; q.fillRect(0, 0, CW, CH); }); for (let i = 0; i < 12; i++) g.drawImage(m, Math.cos(i * 0.5236) * 2.6, Math.sin(i * 0.5236) * 2.6); g.drawImage(c, 0, 0); })); // 群れでも見分けられるよう、外の線を太くする
 };
 const atlas = () => canvas(CW * COLS, CH * 3, (g) => {
   const at = (i, f) => { g.save(); g.beginPath(); g.rect((i % COLS) * CW, Math.floor(i / COLS) * CH, CW, CH); g.clip(); g.translate((i % COLS) * CW, Math.floor(i / COLS) * CH); f(); g.restore(); };
-  HUE.forEach((c, i) => [0, 1].forEach((s) => at(i * 2 + s, () => drawCat(g, c, s))));
-  at(18, () => { g.fillStyle = '#fff'; g.strokeStyle = '#b9a9c6'; g.lineWidth = 5; for (const p of [1, 0]) for (const [x, y, r] of [[44, 92, 26], [82, 96, 24], [64, 70, 28]]) { g.beginPath(); g.arc(x, y, r, 0, 7); p ? g.stroke() : g.fill(); } }); // けむり
-  at(19, () => { g.translate(64, 82); g.beginPath(); for (let i = 0; i < 10; i++) { const a = i * 0.6283 - 1.571, r = i % 2 ? 24 : 54; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.closePath(); g.lineJoin = 'round'; g.lineWidth = 9; g.strokeStyle = '#c77a1e'; g.stroke(); g.fillStyle = '#ffe14f'; g.fill(); g.fillStyle = '#fffbd6'; g.beginPath(); g.ellipse(-12, -12, 9, 6, -0.6, 0, 7); g.fill(); }); // 星
-  at(20, () => { g.fillStyle = 'rgba(70,45,90,.34)'; g.beginPath(); g.ellipse(64, 82, 60, 60, 0, 0, 7); g.fill(); }); // 影
+  HUE.forEach((c, i) => catArt(c).forEach((v, s) => at(i * 2 + s, () => g.drawImage(v, 0, 0))));
+  at(18, () => { g.translate(16, -10); g.fillStyle = '#fff'; g.strokeStyle = '#b9a9c6'; g.lineWidth = 5; for (const p of [1, 0]) for (const [x, y, r] of [[44, 92, 26], [82, 96, 24], [64, 70, 28]]) { g.beginPath(); g.arc(x, y, r, 0, 7); p ? g.stroke() : g.fill(); } }); // けむり
+  at(19, () => { g.translate(80, 72); g.beginPath(); for (let i = 0; i < 10; i++) { const a = i * 0.6283 - 1.571, r = i % 2 ? 24 : 54; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.closePath(); g.lineJoin = 'round'; g.lineWidth = 9; g.strokeStyle = '#c77a1e'; g.stroke(); g.fillStyle = '#ffe14f'; g.fill(); g.fillStyle = '#fffbd6'; g.beginPath(); g.ellipse(-12, -12, 9, 6, -0.6, 0, 7); g.fill(); }); // 星
+  at(20, () => { g.fillStyle = 'rgba(70,45,90,.34)'; g.beginPath(); g.ellipse(80, 72, 76, 68, 0, 0, 7); g.fill(); }); // 影
 });
 
 // ---- 地面の絵（駅前広場） ----
@@ -136,7 +121,7 @@ export class Job {
   put(i, x, y, z, s = 1, sx = 1, a = 0) { this.list.push([i, x, y, z, s, sx, a]); }
   flush() {
     const L = this.list, P = this.cp, U = this.cu, c = this.cam, sn = Math.sin(this.pitch), cs = Math.cos(this.pitch); L.sort((a, b) => (a[0] === 20) - (b[0] === 20) && (a[0] === 20 ? -1 : 1) || a[3] - b[3]); const n = Math.min(L.length, this.cmax); void c;
-    for (let i = 0; i < n; i++) { const [k, x, y, z, s, q, rot] = L[i], flat = k === 20, w = (flat ? 0.27 : 0.335) * s * q, h = (flat ? 0.27 : 0.86) * s, uy = flat ? 0 : cs, uz = flat ? 1 : -sn, C = Math.cos(rot), S = Math.sin(rot), V = (a, b, o) => { const A = a * C - (b - h / 2) * S * (flat ? 0 : 1), B = flat ? b - h / 2 : (a * S + (b - h / 2) * C) + h / 2; P[o] = x + A; P[o + 1] = y + B * uy + (flat ? 0.02 : 0); P[o + 2] = z + (flat ? -B * 1.4 : B * uz); }, u0 = (k % COLS) / COLS + 0.002, u1 = u0 + 1 / COLS - 0.004, v1 = 1 - Math.floor(k / COLS) / 3 - 0.002, v0 = v1 - 1 / 3 + 0.004, o = i * 18, e = i * 12; V(-w, 0, o); V(w, 0, o + 3); V(w, h, o + 6); V(-w, 0, o + 9); V(w, h, o + 12); V(-w, h, o + 15); U.set([u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1], e); }
+    for (let i = 0; i < n; i++) { const [k, x, y, z, s, q, rot] = L[i], flat = k === 20, w = (flat ? 0.27 : 0.4) * s * q, h = (flat ? 0.27 : 0.72) * s, uy = flat ? 0 : cs, uz = flat ? 1 : -sn, C = Math.cos(rot), S = Math.sin(rot), V = (a, b, o) => { const A = a * C - (b - h / 2) * S * (flat ? 0 : 1), B = flat ? b - h / 2 : (a * S + (b - h / 2) * C) + h / 2; P[o] = x + A; P[o + 1] = y + B * uy + (flat ? 0.02 : 0); P[o + 2] = z + (flat ? -B * 1.4 : B * uz); }, u0 = (k % COLS) / COLS + 0.002, u1 = u0 + 1 / COLS - 0.004, v1 = 1 - Math.floor(k / COLS) / 3 - 0.002, v0 = v1 - 1 / 3 + 0.004, o = i * 18, e = i * 12; V(-w, 0, o); V(w, 0, o + 3); V(w, h, o + 6); V(-w, 0, o + 9); V(w, h, o + 12); V(-w, h, o + 15); U.set([u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1], e); }
     this.cg.setDrawRange(0, n * 6); this.cg.attributes.position.needsUpdate = this.cg.attributes.uv.needsUpdate = true; this.list = [];
   }
   fit() {
