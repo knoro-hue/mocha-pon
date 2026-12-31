@@ -96,12 +96,12 @@ const judge = (n, s) => {
 };
 if (isMainThread) {
   const from = +(process.argv[2] ?? 21), to = +(process.argv[3] ?? 50), done = new Map(), redo = (process.argv[4] || '').split(',').filter(Boolean).map(Number), queue = redo.length ? redo : Array.from({ length: to - from + 1 }, (_, i) => from + i);
-  if (redo.length) { const { STAGE } = await import('../stages.js'); JSON.parse(fs.readFileSync(new URL('./report.json', import.meta.url))).forEach((e, i) => { if (!redo.includes(e.n)) done.set(e.n, { ...STAGE[i], name: e.種類, form: e.形, win: e.上手なAI, lazy: e.大きい塊AI, left: e.平均の残り }); }); }
+  if (redo.length) { const { STAGE } = await import('../stages.js'); JSON.parse(fs.readFileSync(new URL('./report.json', import.meta.url))).forEach((e, i) => { done.set(e.n, { ...STAGE[i], name: e.種類, form: e.形, win: e.上手なAI, lazy: e.大きい塊AI, left: e.平均の残り }); }); }
   // 形が直前10面と重ならないよう、先に順番を決めて配る
   const forms = Object.keys(SHAPE).filter((f) => f !== 'full'), r = rng(77), order = []; for (let n = from; n <= to; n++) { const near = order.slice(-10), a = forms.filter((f) => !near.includes(f)); order.push(a[Math.floor(r() * a.length)]); }
   await Promise.all(Array.from({ length: Math.max(1, os.cpus().length) }, () => new Promise((end, bad) => {
-    const w = new Worker(new URL(import.meta.url), { workerData: 1 }), give = () => { if (!queue.length) { w.terminate(); end(); } else { const n = queue.shift(), near = [...done].filter(([k, s]) => s && Math.abs(k - n) < 7).map(([, s]) => s.form); w.postMessage([n, near.includes(order[n - from]) ? null : order[n - from], near, redo.length]); } };
-    w.on('message', ([n, s, why]) => { done.set(n, s); console.log(n, s ? `${s.name} ${s.form} 色${s.colors} ${s.moves}手 上手${Math.round(s.win * 100)}% 大塊${Math.round(s.lazy * 100)}% 余り${s.left.toFixed(1)} ${s.aim}` : '見つからず', JSON.stringify(why)); give(); }); w.on('error', bad); give();
+    const w = new Worker(new URL(import.meta.url), { workerData: 1 }), give = () => { if (!queue.length) { w.terminate(); end(); } else { const n = queue.shift(), near = [...done].filter(([k, s]) => s && !queue.includes(k) && Math.abs(k - n) < 7).map(([, s]) => s.form); w.postMessage([n, near.includes(order[n - from]) ? null : order[n - from], near, redo.length]); } };
+    w.on('message', ([n, s, why]) => { if (s || !done.has(n)) done.set(n, s); console.log(n, s ? `${s.name} ${s.form} 色${s.colors} ${s.moves}手 上手${Math.round(s.win * 100)}% 大塊${Math.round(s.lazy * 100)}% 余り${s.left.toFixed(1)} ${s.aim}` : '見つからず', JSON.stringify(why)); give(); }); w.on('error', bad); give();
   })));
   const a = []; for (let n = from; n <= to; n++) { const s = done.get(n); if (!s) throw Error(n + '面が決まらない'); a.push({ map: s.map, colors: s.colors, shift: s.shift, ...(s.want && { want: s.want }), ...(s.fish && { fish: s.fish }), moves: s.moves, rank: s.rank, aim: s.aim }); }
   fs.writeFileSync(new URL('../stages.js', import.meta.url), `// tools/make.mjs が書き出す。map は上から / 区切り（# 盤の外、b/B 箱、m/M 布団、o 風船、n ネズミ、w 毛糸、f 魚）\nexport const FIRST = ${from}, STAGE = [\n${a.map((s) => '  ' + JSON.stringify(s)).join(',\n')},\n];\n`);
