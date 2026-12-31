@@ -12,11 +12,12 @@ export const MAX_SLOTS = 7, VIP = 7; // スロット0..6＋特別スロット(7)
 export const SIZES = { S: { len: 3, wid: 2, cap: 12 }, M: { len: 4, wid: 2, cap: 16 }, L: { len: 5, wid: 2, cap: 24 } };
 export const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]];      // 右・下(手前)・左・上(奥)
 export const NCOLORS = 9;
-export const LOOP = { cx: 0, cz: -11.9, hx: 1.75, r: 1.4, lanes: 4, laneW: 0.43, sp: 0.66, speed: 5.4 };
+// 輪。N個の正方形のマスが、すき間なくつながって回る。1マスに同じ色の4匹（2×2）が入る
+export const LOOP = { cx: 0, cz: -12.05, hx: 2.46, r: 1.3, lanes: 4, N: 18, speed: 3.9 }; // speed=1秒に進むマス数
 LOOP.P = 4 * LOOP.hx + 2 * Math.PI * LOOP.r;
-LOOP.N = Math.floor(LOOP.P / LOOP.sp);
+LOOP.sp = LOOP.P / LOOP.N; // マスの大きさは、1周をちょうど等分した長さ（余りが出ると、すき間と、1周ごとの飛びになる）
 LOOP.gateU = 3 * LOOP.hx + Math.PI * LOOP.r;
-LOOP.entry = [4 * LOOP.hx + 1.55 * Math.PI * LOOP.r, 2 * LOOP.hx + 0.45 * Math.PI * LOOP.r]; // 左の列・右の列が入る所
+LOOP.entry = [4 * LOOP.hx + 1.7 * Math.PI * LOOP.r, 2 * LOOP.hx + 0.3 * Math.PI * LOOP.r]; // 左の列・右の列が入る所
 export function loopPoint(u) {
   const { cx, cz, hx, r, P } = LOOP;
   u = ((u % P) + P) % P;

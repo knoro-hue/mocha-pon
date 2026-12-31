@@ -4,14 +4,15 @@ import * as T from './lib/three.js';
 import { MAX_SLOTS, Game, LOT, LOOP as RULE, VIP, SIZES, GRID, TURN, spin, unspin, getJob, DIRS } from './jam.js';
 import { play } from './sound.js';
 export const HUE = ['#ff5fae', '#ffd02b', '#3fcf4a', '#2f86ff', '#9b55f5', '#ff8f2a', '#f0403c', '#35d5ea', '#a5643a'];
-// 見せる時の輪。ルールの輪（jam.js）より曲がり角を大きくして、内側の猫どうしがぶつからないようにする
-const LOOP = { ...RULE, hx: 1.25, r: 1.55, cz: -12.95, laneW: 0.42 };
+const LOOP = RULE, PIT = 0.5; // PIT=猫と猫の間隔。たても横も同じ
+// マスの中の4匹の場所。l=0,1 が前の2匹、2,3 が後ろの2匹。[進む向き, 横]
+const seat = (l) => [l < 2 ? PIT / 2 : -PIT / 2, l & 1 ? PIT / 2 : -PIT / 2];
 const loopPoint = (u) => { // のりばを基準に、1周を同じ割合でうつす。だから角でも直線でも間隔が同じ
   const { hx, r, cz, P } = LOOP, a = 2 * hx, b = Math.PI * r, H = a + b; u = ((u - RULE.gateU) / P) * 2 * H + hx; u = ((u % (2 * H)) + 2 * H) % (2 * H); const far = u >= H, k = far ? 1 : -1; if (far) u -= H; // u=0 は下の直線の右はし
   if (u < a) return { x: k * (-hx + u), z: cz - k * r, tx: k, tz: 0 }; const t = (u - a) / r; return { x: k * (hx + Math.sin(t) * r), z: cz - k * Math.cos(t) * r, tx: k * Math.cos(t), tz: k * Math.sin(t) };
 };
-const ROWS = [['m0', 0], ['m1', 1], ['m2', 2]], zig = (l) => (l & 1 ? 0.165 : -0.165); // となりの列とは互い違いに並べる
-const INK = '#4a3340', ROAD = -LOT.Z - 1.25, PARK = ROAD - 2.35, EDGE = PARK - 1.7, REST = -Math.PI / 2, DEEP = { S: 1.72, M: 2, L: 2.3 }, CAT = 1.25; // CAT=お客さんの大きさ DEEP=止まっている時の奥行き
+const ROWS = [['m0', 0], ['m1', 1], ['m2', 2]];
+const INK = '#4a3340', ROAD = -LOT.Z - 1.25, PARK = ROAD - 2.35, EDGE = PARK - 1.7, REST = -Math.PI / 2, DEEP = { S: 1.72, M: 2, L: 2.3 }, CAT = 1.22; // CAT=お客さんの大きさ DEEP=止まっている時の奥行き
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches, ease = (t) => t * t * (3 - 2 * t), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255), mix = (a, b, t) => { const A = rgb(a), B = rgb(b); return '#' + A.map((v, i) => Math.round((v + (B[i] - v) * t) * 255).toString(16).padStart(2, '0')).join(''); };
 const canvas = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; if (f) f(c.getContext('2d'), w, h); return c; };
@@ -116,8 +117,10 @@ const atlas = () => canvas(CW * COLS, CH, (g) => {
 const GX = 18, GZ0 = -27, GZ1 = 12; let PX = 72;
 const loopPath = (g, out) => { const { hx, r, cz } = LOOP, R = r + out; g.beginPath(); g.moveTo(-hx, cz - R); g.lineTo(hx, cz - R); g.arc(hx, cz, R, -Math.PI / 2, Math.PI / 2); g.lineTo(-hx, cz + R); g.arc(-hx, cz, R, Math.PI / 2, Math.PI * 1.5); g.closePath(); };
 // 行列の道。輪の入口から外へ出て、画面の両はしを上へのぼる
-const LANE = [-1, 1].map((k) => { const P = [], e = loopPoint(LOOP.entry[k < 0 ? 0 : 1]), a = [e.x, e.z], b = [k * 4.55, LOOP.cz - 0.35], c = [k * 4.6, LOOP.cz - 3.2], d = [k * 4.35, -30]; for (let i = 0; i <= 24; i++) { const t = i / 24, u = 1 - t; P.push([u * u * a[0] + 2 * u * t * b[0] + t * t * c[0], u * u * a[1] + 2 * u * t * b[1] + t * t * c[1]]); } for (let i = 1; i <= 20; i++) P.push([c[0] + ((d[0] - c[0]) * i) / 20, c[1] + ((d[1] - c[1]) * i) / 20]); const L = [0]; for (let i = 1; i < P.length; i++) L.push(L[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])); return { P, L }; });
+const QX = 4.62, FRONT = LOOP.cz - 1.95; // 列の横の位置と、先頭の列が待つ所
+const LANE = [-1, 1].map((k) => { const P = [], e = loopPoint(LOOP.entry[k < 0 ? 0 : 1]), a = [e.x, e.z], b = [k * QX, a[1] - 0.25], c = [k * QX, FRONT + 0.3]; for (let i = 0; i <= 24; i++) { const t = i / 24, u = 1 - t; P.push([u * u * a[0] + 2 * u * t * b[0] + t * t * c[0], u * u * a[1] + 2 * u * t * b[1] + t * t * c[1]]); } P.push([k * QX, -30]); const L = [0]; for (let i = 1; i < P.length; i++) L.push(L[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])); return { P, L }; });
 const lanePoint = (s, d) => { const { P, L } = LANE[s]; let i = 1; while (i < L.length - 1 && L[i] < d) i++; const u = (d - L[i - 1]) / (L[i] - L[i - 1]), a = P[i - 1], b = P[i], l = L[i] - L[i - 1]; return { x: a[0] + (b[0] - a[0]) * u, z: a[1] + (b[1] - a[1]) * u, nx: -(b[1] - a[1]) / l, nz: (b[0] - a[0]) / l, fx: (a[0] - b[0]) / l, fz: (a[1] - b[1]) / l }; };
+const START = LANE[0].L[24] + 0.3; // 輪の入口から、先頭の列までの道のり
 const ground = () => canvas(GX * PX, (GZ1 - GZ0) * PX, (g) => {
   g.scale(PX, PX); g.translate(GX / 2, -GZ0); g.lineJoin = g.lineCap = 'round'; let seed = 7; const R = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   g.fillStyle = '#f7e3c6'; g.fillRect(-9, GZ0, 18, 39); for (let z = GZ0; z < ROAD; z++) for (let x = -9; x < 9; x++) { const v = R(); g.fillStyle = (x + z) & 1 ? '#f3dab8' : v > 0.8 ? '#fbeed6' : '#f8e6cb'; g.beginPath(); g.roundRect(x + 0.03, z + 0.03, 0.94, 0.94, 0.1); g.fill(); g.strokeStyle = 'rgba(196,146,104,.32)'; g.lineWidth = 0.035; g.beginPath(); g.moveTo(x + 0.08, z + 0.97); g.lineTo(x + 0.97, z + 0.97); g.lineTo(x + 0.97, z + 0.08); g.stroke(); }
@@ -130,8 +133,8 @@ const ground = () => canvas(GX * PX, (GZ1 - GZ0) * PX, (g) => {
   // 肉球もよう
   for (const [x, z, s] of [[-2.6, -19, 1.1], [2.2, -17.4, 0.8], [0.3, -21, 1.3], [-0.6, -16.3, 0.6]]) { g.fillStyle = 'rgba(255,158,146,.4)'; g.beginPath(); g.ellipse(x, z + 0.25 * s, 0.42 * s, 0.34 * s, 0, 0, 7); for (const [a, b] of [[-0.46, -0.12], [-0.17, -0.38], [0.17, -0.38], [0.46, -0.12]]) { g.moveTo(x + a * s, z + b * s); g.ellipse(x + a * s, z + b * s, 0.14 * s, 0.19 * s, 0, 0, 7); } g.fill(); }
   // 行列の道と輪
-  const lanes = (w, c) => { g.strokeStyle = c; g.lineWidth = w; for (const { P } of LANE) { g.beginPath(); P.forEach(([x, z], i) => g[i ? 'lineTo' : 'moveTo'](x, z)); g.stroke(); } loopPath(g, 0); g.stroke(); }; g.save(); g.translate(0.1, 0.16); lanes(2.55, 'rgba(120,70,90,.28)'); g.restore(); lanes(2.46, INK); lanes(2.32, '#fffaf3'); lanes(2.04, '#e79a86'); lanes(1.92, '#ffc9a8');
-  loopPath(g, -0.98); g.fillStyle = '#8ed06f'; g.fill(); g.strokeStyle = INK; g.lineWidth = 0.2; g.stroke(); g.strokeStyle = '#fffaf3'; g.lineWidth = 0.13; g.stroke(); g.save(); g.clip(); g.fillStyle = '#76bd5f'; for (let i = 0; i < 40; i++) { g.beginPath(); g.ellipse(-3 + R() * 6, LOOP.cz - 0.6 + R() * 1.2, 0.16, 0.05, 0, 0, 7); g.fill(); } g.restore();
+  const lanes = (w, c, v) => { g.strokeStyle = c; g.lineWidth = w; for (const { P } of LANE) { g.beginPath(); P.forEach(([x, z], i) => g[i ? 'lineTo' : 'moveTo'](x, z)); g.stroke(); } g.lineWidth = v; loopPath(g, 0); g.stroke(); }; g.save(); g.translate(0.1, 0.16); lanes(2.71, 'rgba(120,70,90,.28)', 1.73); g.restore(); lanes(2.62, INK, 1.64); lanes(2.48, '#fffaf3', 1.5); lanes(2.2, '#e79a86', 1.22 + 0.06); lanes(2.1, '#ffc9a8', 1.18);
+  loopPath(g, -0.76); g.fillStyle = '#8ed06f'; g.fill(); g.strokeStyle = INK; g.lineWidth = 0.2; g.stroke(); g.strokeStyle = '#fffaf3'; g.lineWidth = 0.13; g.stroke(); g.save(); g.clip(); g.fillStyle = '#76bd5f'; for (let i = 0; i < 40; i++) { g.beginPath(); g.ellipse(-3 + R() * 6, LOOP.cz - 0.6 + R() * 1.2, 0.16, 0.05, 0, 0, 7); g.fill(); } g.restore();
 });
 const sideMark = { slot: (g) => { g.fillStyle = '#7d779c'; g.strokeStyle = '#fff'; g.lineWidth = 5; g.beginPath(); g.roundRect(24, 14, 40, 60, 10); g.fill(); g.stroke(); g.strokeStyle = '#8df07a'; g.lineWidth = 11; g.lineCap = 'round'; g.beginPath(); g.moveTo(44, 30); g.lineTo(44, 58); g.moveTo(30, 44); g.lineTo(58, 44); g.stroke(); },
   lift: (g) => { g.lineCap = g.lineJoin = 'round'; g.strokeStyle = '#fff'; g.lineWidth = 5; g.beginPath(); g.moveTo(44, 6); g.lineTo(44, 26); g.moveTo(44, 26); g.lineTo(20, 44); g.moveTo(44, 26); g.lineTo(68, 44); g.stroke(); g.fillStyle = '#ff6fae'; g.strokeStyle = INK; g.lineWidth = 4; g.beginPath(); g.roundRect(16, 38, 56, 36, 11); g.fill(); g.stroke(); g.fillStyle = '#fff6e6'; g.beginPath(); g.roundRect(26, 48, 24, 17, 5); g.fill(); g.stroke(); g.fillStyle = INK; for (const x of [28, 60]) { g.beginPath(); g.arc(x, 77, 5, 0, 7); g.fill(); } },
@@ -154,7 +157,7 @@ export class Job {
   props() {
     const cz = LOOP.cz, leaf = (x, z, s) => [[tube(0.09 * s, 0.4 * s), '#a5643a', x, 0.2 * s, z], [ball(0.42 * s, 1, 0.92, 1), '#5fbf58', x, 0.68 * s, z, 0.2], [ball(0.3 * s, 1, 0.9, 1), '#7ed46a', x - 0.12 * s, 0.98 * s, z, 0.3]];
     // 輪の中：猫の噴水と木
-    this.model([[tube(0.5, 0.2, 24), '#f4e6ee', 0, 0.1, cz, 0.3], [tube(0.41, 0.22, 24), '#66cdf0', 0, 0.11, cz, 0.8], [tube(0.13, 0.5), '#f4e6ee', 0, 0.3, cz], [ball(0.25, 1.1, 0.95, 1), '#ffd45c', 0, 0.74, cz, 1], ...[-1, 1].map((k) => [cone(0.1, 0.22), '#ffd45c', k * 0.15, 0.99, cz, 0.6]), ...leaf(-1.45, cz + 0.02, 0.92), ...leaf(1.45, cz + 0.02, 0.92)], 0, 0);
+    this.model([[tube(0.5, 0.2, 24), '#f4e6ee', 0, 0.1, cz, 0.3], [tube(0.41, 0.22, 24), '#66cdf0', 0, 0.11, cz, 0.8], [tube(0.13, 0.5), '#f4e6ee', 0, 0.3, cz], [ball(0.25, 1.1, 0.95, 1), '#ffd45c', 0, 0.74, cz, 1], ...[-1, 1].map((k) => [cone(0.1, 0.22), '#ffd45c', k * 0.15, 0.99, cz, 0.6]), ...leaf(-1.9, cz + 0.02, 0.86), ...leaf(1.9, cz + 0.02, 0.86)], 0, 0);
     // 街灯と植木
     for (const k of [-1, 1]) { const x = k * 5.35, z = PARK - 2.35; this.model([[tube(0.34, 0.34), '#f4e6ee', 0, 0.17, 0, 0.3], [ball(0.38, 1, 0.95, 1), '#5fbf58', 0, 0.58, 0, 0.2], [ball(0.25, 1, 0.9, 1), '#86da70', -0.08, 0.82, 0.05, 0.3], ...[[0.2, 0.62, 0.3, '#ff8fb0'], [-0.24, 0.55, 0.27, '#ffe066'], [0.02, 0.78, 0.33, '#ffffff']].map(([a, b, c, h]) => [ball(0.065, 1, 1, 1, 1), h, a, b, c])], x, z); }
   }
@@ -194,7 +197,7 @@ export class Job {
   fit() {
     const b = this.cv.getBoundingClientRect(); if (!b.width || !b.height) return; this.r.setPixelRatio(Math.min([2, 1.6, 1.5][this.lite] * (this.res ??= 1), devicePixelRatio || 1)); this.r.setSize(b.width, b.height, false); const c = this.cam; c.aspect = b.width / b.height; this.pitch = 0.98;
     // 下はボタンの上に駐車場の手前のはし、横は駐車場の幅。はみ出す分は行列の奥が見える
-    const t = Math.tan((c.fov * Math.PI) / 360), low = LOT.Z + 0.35, high = -16.4, pad = (b.height < 600 ? 70 : 98) / b.height; let d = 5.75 / (t * c.aspect), z = 0; const set = () => { c.position.set(0, Math.sin(this.pitch) * d, z + Math.cos(this.pitch) * d); c.lookAt(0, 0, z); c.updateProjectionMatrix(); c.updateMatrixWorld(); }, Y = (w) => (1 - new T.Vector3(0, 0, w).project(c).y) / 2;
+    const t = Math.tan((c.fov * Math.PI) / 360), low = LOT.Z + 0.35, high = -15.5, pad = (b.height < 600 ? 70 : 98) / b.height; let d = 5.75 / (t * c.aspect), z = 0; const set = () => { c.position.set(0, Math.sin(this.pitch) * d, z + Math.cos(this.pitch) * d); c.lookAt(0, 0, z); c.updateProjectionMatrix(); c.updateMatrixWorld(); }, Y = (w) => (1 - new T.Vector3(0, 0, w).project(c).y) / 2;
     for (let k = 0; k < 6; k++) { for (let i = 0; i < 12; i++) { set(); z += (Y(low) - (1 - pad)) * d * 0.42; } set(); if (Y(high) < (b.height < 600 ? 40 : 62) / b.height) d *= 1.05; else break; }
     this.far = -12; while (this.far > -29 && Y(this.far) > -0.02) this.far -= 0.5; // これより奥の猫は見えないので描かない
   }
@@ -257,7 +260,7 @@ export class Job {
   watch(dt) { if (this.lock || this.done || dt <= 0) return; this.late = dt > 0.0235 ? this.late + dt : Math.max(0, this.late - dt * 0.7); if (this.late > 1.2 && this.res > 0.6) { this.late = -1; this.res *= 0.84; this.fit(); } }
   frame(dt) {
     const g = this.g; if (!g) return; this.watch(dt); this.lay(1 - Math.exp(-dt * 9)); if (!this.done && !this.lock) dt *= this.fast || 1; this.time += dt; this.idle += dt; const t = this.time;
-    if (!this.done && !this.lock) for (const e of g.update(dt)) { if (e.type === 'feed') { this.shift[e.side]++; this.join[e.k] = { s: e.side, t: 0 }; continue; } const p = loopPoint(e.u + zig(e.lane)), w = (e.lane - 1.5) * LOOP.laneW; this.fly.push({ c: e.color, id: e.id, x: p.x - p.tz * w, z: p.z + p.tx * w, lane: e.lane, t: -0.07 * e.lane }); }
+    if (!this.done && !this.lock) for (const e of g.update(dt)) { if (e.type === 'feed') { this.shift[e.side]++; this.join[e.k] = { s: e.side, t: 0 }; continue; } const [f, w] = seat(e.lane), p = loopPoint(e.u + f); this.fly.push({ c: e.color, id: e.id, x: p.x - p.tz * w, z: p.z + p.tx * w, lane: e.lane, t: -0.07 * e.lane }); }
     for (const o of this.v) {
       const v = o.v; if (o.gone) continue; const G = o.G; let hop = 0, sx = 1, sy = 1, tilt = 0;
       if (v.hidden && v.state === 'board' && g.canExit(v.id)) { this.dye(o); play.pop(3); for (let i = 0; i < 5; i++) this.bit(19, o.x, 0.7, o.z, 0.5); }
@@ -273,11 +276,11 @@ export class Job {
       if (this.tool === 'lift' && v.state === 'board') o.body.position.y += Math.abs(Math.sin(t * 6 + v.id)) * 0.1; else if (this.idle > 7 && !this.done && v.state === 'board' && g.canExit(v.id) && g.ring.includes(v.color)) o.body.position.y += Math.abs(Math.sin(t * 6)) * 0.16;
     }
     // お客さん：輪と、左右の行列
-    const { lanes: K, N, sp, laneW } = LOOP, go = this.done ? 0 : 1, START = 1.78, show = (c, x, z, yaw, a, w, D) => this.cat(c, x, 0, z, yaw, a, w, CAT, 0, D);
+    const { lanes: K, N, sp } = LOOP, go = this.done ? 0 : 1, show = (c, x, z, yaw, a, w, D) => this.cat(c, x, 0, z, yaw, a, w, CAT, 0, D);
     // 輪の猫は、自分のマスの真ん中にいるだけ。マスごと回る
-    for (let k = 0; k < N; k++) { const c = g.ring[k], J = this.join[k]; if (J && (J.t += dt / 0.34) >= 1) delete this.join[k]; if (c < 0) continue; for (let l = 0; l < K; l++) { const p = loopPoint((k + g.offset) * sp + zig(l)), q = J && J.t < 1 ? lanePoint(J.s, START - zig(l) * (J.s ? -1 : 1)) : null, u = q ? ease(J.t) : 1, w = (l - 1.5) * laneW; let x = p.x - p.tz * w, z = p.z + p.tx * w, yaw = Math.atan2(p.tx, p.tz); if (q) { const y0 = Math.atan2(q.fx, q.fz), dy = yaw - y0; yaw = y0 + Math.atan2(Math.sin(dy), Math.cos(dy)) * u; const e = J.s ? -w : w; x = q.x + q.nx * e + (x - q.x - q.nx * e) * u; z = q.z + q.nz * e + (z - q.z - q.nz * e) * u; } show(c, x, z, yaw, t * 13 + k * 1.9 + l * 0.8, go); } }
+    for (let k = 0; k < N; k++) { const c = g.ring[k], J = this.join[k]; if (J && (J.t += dt / 0.34) >= 1) delete this.join[k]; if (c < 0) continue; for (let l = 0; l < K; l++) { const [f, w] = seat(l), p = loopPoint((k + g.offset) * sp + f), q = J && J.t < 1 ? lanePoint(J.s, START) : null, u = q ? ease(J.t) : 1; let x = p.x - p.tz * w, z = p.z + p.tx * w, yaw = Math.atan2(p.tx, p.tz); if (q) { const y0 = Math.atan2(q.fx, q.fz), dy = yaw - y0; yaw = y0 + Math.atan2(Math.sin(dy), Math.cos(dy)) * u; const e = [-0.5, 0.5, -1.5, 1.5][l] * PIT * (J.s ? -1 : 1); x = q.x + q.nx * e + (x - q.x - q.nx * e) * u; z = q.z + q.nz * e + (z - q.z - q.nz * e) * u; } show(c, x, z, yaw, t * 13 + (l < 2 ? 0 : 3.14), go); } }
     // 左右の行列。1列＝同じ色の4匹
-    for (const s of [0, 1]) { this.shift[s] = Math.max(0, this.shift[s] - dt * Math.max(5, this.shift[s] * 7)); const Q = g.side[s], from = g.fed[s], n = Math.min(24, Q.length - from), walk = this.shift[s] > 0.02; for (let j = 0; j < n; j++) { for (let l = 0; l < K; l++) { const p = lanePoint(s, START + (j + this.shift[s]) * sp - zig(l)), w = (l - 1.5) * laneW; show(Q[from + j], p.x + p.nx * w, p.z + p.nz * w, Math.atan2(p.fx, p.fz), t * (walk ? 13 : 2.4) + j * 1.7 + l * 0.9, walk ? 1 : 0.16, j > 2 ? this.D2 : this.D); } } }
+    for (const s of [0, 1]) { this.shift[s] = Math.max(0, this.shift[s] - dt * Math.max(5, this.shift[s] * 7)); const Q = g.side[s], from = g.fed[s], n = Math.min(32, Q.length - from), walk = this.shift[s] > 0.02; for (let j = 0; j < n; j++) { for (let l = 0; l < K; l++) { const p = lanePoint(s, START + (j + this.shift[s]) * PIT * 1.06), w = (l - 1.5) * PIT; show(Q[from + j], p.x + p.nx * w, p.z + p.nz * w, Math.atan2(p.fx, p.fz), t * (walk ? 13 : 2.4) + (j & 1) * 3.14, walk ? 1 : 0.16, j > 2 ? this.D2 : this.D); } } }
     // バッグへ：手前へ跳ぶ → 着地して振り向く → たおれたふたを上って、入口から入る
     for (const f of this.fly) {
       f.t += dt / 1.05; const o = this.v[f.id], P = o.G.position, u = f.t, s = o.sz, lat = (f.lane - 1.5) * 0.36, back = f.lane & 1 ? 0.24 : 0, z0 = P.z + s.d / 2 + 0.62 + back, ax = P.x + lat;
