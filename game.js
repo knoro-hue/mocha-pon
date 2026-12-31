@@ -727,22 +727,27 @@ const jobItem = (i) => {
   play.tap(); const v = jobView; if (v.done) return; if (!S.job.items[i]) { if (S.coins < JITEM[i][2]) return jtip(`コインが足りません（${S.coins}枚）`); S.coins -= JITEM[i][2]; S.job.items[i]++; store(); jtip(`${JITEM[i][0]}を買いました`); return jobHud(); }
   const r = v.use(i); if (r) { S.job.items[i]--; store(); } jobHud();
 };
-const jobHelp = (go) => open(`<h2>アルバイトする</h2><div class="how"><p>おむかえ係のお仕事です。お客さんを、同じ色のキャリーバッグに入れて送り出します。</p><ul><li><span>バッグをタップすると、<b>矢印の向き</b>に出ます。前がふさがっていると出られません</span></li><li><span>出たバッグは、上の<b>待つ場所</b>に入り、まわってきた同じ色のお客さんが入ります</span></li><li><span>満員になると風船で飛んでいき、<b>コイン</b>がもらえます</span></li><li><span>待つ場所が全部うまって、だれも入れなくなると終わり。輪にいるお客さんの色を見て出そう</span></li><li><span>「？」のバッグは、道があくと色が分かります</span></li><li><span>下の「2倍」「3倍」は、<b>押している間だけ</b>早送り</span></li></ul></div><button class="big pop" id="ok">はじめる</button>`, go);
+const jobHelp = (go) => open(`<h2>アルバイトする</h2><div class="how"><p>おむかえ係のお仕事です。お客さんを、同じ色のキャリーバッグに入れて送り出します。</p><ul><li><span>バッグをタップすると、<b>矢印の向き</b>に出ます。前がふさがっていると出られません</span></li><li><span>出たバッグは、上の<b>待つ場所</b>に入り、まわってきた同じ色のお客さんが入ります</span></li><li><span>満員になると風船で飛んでいき、<b>コイン</b>がもらえます</span></li><li><span>待つ場所が全部うまって、だれも入れなくなると止まります。<b>「＋」の枠</b>を解放すると続けられます。輪にいるお客さんの色を見て出そう</span></li><li><span>「？」のバッグは、道があくと色が分かります</span></li><li><span>下の「2倍」「3倍」は、<b>押している間だけ</b>早送り</span></li></ul></div><button class="big pop" id="ok">はじめる</button>`, go);
 const goJob = async (n = S.job.n) => {
   play.tap(); wake(); if (!jobView) { try { const { Job, jobIcon } = await import('./job.js'); jobArt = jobIcon; jobView = new Job($('jview'), jobOn, lite()); } catch (e) { console.error(e); return open('<h2>ひらけませんでした</h2><p>この端末では3D表示が使えないようです。</p><button class="big pop" id="ok">もどる</button>', close), ($('ok').onclick = close); } }
   G = null; idleTown(); for (const i of ['home', 'room', 'play', 'fx', 'bed', 'town']) $(i).hidden = true; $('job').hidden = false; hush(); song('play'); earned = 0; jobView.start(n); jtip(n === 1 ? '矢印の向きに、バッグを出そう' : '', n === 1 ? 5000 : 0);
   if (!S.job.seen) { S.job.seen = 1; store(); jobView.lock = true; const go = () => { jobView.lock = false; close(); }; jobHelp(go); $('ok').onclick = go; }
 };
 const jobOn = {
-  hud: () => jobHud(), tip: (t) => { jtip(t); jobHud(); }, used: (i) => { S.job.items[i]--; store(); jobHud(); }, more: () => jobItem('slot'),
+  hud: () => jobHud(), tip: (t) => { jtip(t); jobHud(); }, used: (i) => { S.job.items[i]--; store(); jobHud(); }, more: () => { // ＋の枠。アイテムがあれば使い、なければコインでその場で解放
+    if (S.job.items.slot) return jobItem('slot'); const c = JITEM.slot[2]; if (S.coins < c) return jtip(`枠の解放はコイン${c}枚（いま${S.coins}枚）`); play.tap(); jobView.lock = true; const off = () => { jobView.lock = false; close(); };
+    open(`<h2>待つ場所をふやす</h2><p>コイン${c}枚で、枠を1つ解放します。</p><button class="big pop" id="ok">解放する<small>コイン${c}枚</small></button><button class="sub" id="top">やめる</button><p>もってるコイン ${money()}枚</p>`, off); $('ok').onclick = () => { off(); if (jobView.use('slot')) { S.coins -= c; store(); } jobHud(); }; $('top').onclick = off;
+  },
   coin: (x, y) => { const c = 4; S.coins += c; earned += c; soon(); jobHud(); const b = document.createElement('b'); b.className = 'tipc'; b.textContent = `+${c}`; b.style.left = x + 'px'; b.style.top = y + 'px'; document.body.append(b); setTimeout(() => b.remove(), 1150); },
   win: async (rank, cars) => {
     const n = jobView.n, pay = (90 + cars * 2 + (S.townLv || 1) * 5) * [1, 1, 2, 3][rank]; S.coins += pay; S.job.n = Math.max(S.job.n, n + 1); store(); play.win(); await new Promise((f) => setTimeout(f, 500)); if ($('job').hidden) return;
     open(`<div class="hero" data-pet="mocha cheer"></div><h2>おつかれさま！</h2><p>バイト代 +${pay}枚${[1, 1, 2, 3][rank] > 1 ? `（${JRANK[rank]} ${[1, 1, 2, 3][rank]}倍）` : ''}<br>送り出したお礼 +${earned}枚</p>${goalLine()}<button class="big pop" id="ok">つぎの仕事</button><button class="sub" id="top">まちへ</button><p>もってるコイン ${money()}枚</p>`); $('ok').onclick = () => { close(); goJob(n + 1); }; $('top').onclick = () => { close(); home(); };
   },
   lose: (left) => {
-    const n = jobView.n, can = S.coins >= 150 && jobView.g.open < 7; play.lose(); open(`<div class="hero" data-pet="mocha sad"></div><h2>いっぱいになっちゃった</h2><p>お客さんは、あと${left}匹</p><button class="big pop" id="ok">${can ? '場所をふやして続ける<small>コイン150枚</small>' : 'もう一度'}</button>${can ? '<button class="sub" id="again">もう一度</button>' : ''}<button class="sub" id="top">まちへ</button><p>コイン ${money()}枚</p>`);
-    const again = () => { close(); goJob(n); }; $('ok').onclick = can ? () => { S.coins -= 150; store(); close(); jobView.g.addSlot(); jobView.resume(); jobHud(); } : again; if (can) $('again').onclick = again; $('top').onclick = () => { close(); home(); };
+    // 枠が残っていれば、解放してそのまま続けられる。1つの仕事につき最初の1回は無料、次からはアイテムかコイン
+    const v = jobView, n = v.n, room = v.g.open < 7, free = room && !v.saved, item = room && !free && S.job.items.slot > 0, coin = room && !free && !item && S.coins >= 150, can = free || item || coin;
+    play.lose(); open(`<div class="hero" data-pet="mocha sad"></div><h2>いっぱいだにゃ…</h2><p>お客さんは、あと${left}匹${can ? '<br>枠を1つ解放して、続きからできます' : ''}</p><button class="big pop" id="ok">${can ? `枠を解放して続ける<small>${free ? '1回目は無料' : item ? `場所+1を1つ使う（のこり${S.job.items.slot}）` : 'コイン150枚'}</small>` : 'もう一度'}</button>${can ? '<button class="sub" id="again">はじめからやり直す</button>' : ''}<button class="sub" id="top">まちへ</button><p>コイン ${money()}枚</p>`);
+    const again = () => { close(); goJob(n); }; $('ok').onclick = can ? () => { if (free) v.saved = true; else if (item) S.job.items.slot--; else S.coins -= 150; store(); close(); v.g.addSlot(); play.make(); v.resume(); jobHud(); } : again; if (can) $('again').onclick = again; $('top').onclick = () => { close(); home(); };
   },
 };
 // 押している間だけ早送り

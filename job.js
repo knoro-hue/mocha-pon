@@ -1,7 +1,7 @@
 // アルバイト「おむかえ係」の画面。ルールは jam.js。
 // キャリーバッグ・小物・お客さんの猫は、3Dの形にセル画ふうの色を塗る。猫もバッグも、同じ形を1回でまとめて描くので軽い。地面は1枚の絵
 import * as T from './lib/three.js';
-import { Game, LOT, LOOP as RULE, VIP, SIZES, GRID, TURN, spin, unspin, getJob, DIRS } from './jam.js';
+import { MAX_SLOTS, Game, LOT, LOOP as RULE, VIP, SIZES, GRID, TURN, spin, unspin, getJob, DIRS } from './jam.js';
 import { play } from './sound.js';
 export const HUE = ['#ff5fae', '#ffd02b', '#3fcf4a', '#2f86ff', '#9b55f5', '#ff8f2a', '#f0403c', '#35d5ea', '#a5643a'];
 // 見せる時の輪。ルールの輪（jam.js）より曲がり角を大きくして、内側の猫どうしがぶつからないようにする
@@ -199,7 +199,7 @@ export class Job {
   }
   level(n) { this.lite = n; this.fit(); }
   start(n) {
-    this.n = n; this.stage = getJob(n); const g = (this.g = new Game(this.stage)); Object.assign(this, { done: false, tool: null, fast: 1, fly: [], bits: [], shift: [0, 0], join: {}, train: null, idle: 0, late: 0 }); this.world.clear();
+    this.n = n; this.stage = getJob(n); const g = (this.g = new Game(this.stage)); Object.assign(this, { done: false, tool: null, fast: 1, fly: [], bits: [], shift: [0, 0], join: {}, train: null, idle: 0, late: 0, saved: false }); this.world.clear();
     // バッグの少ない面では、画面いっぱいまで近づける
     let a = 9, b = -9, c = 9, d = -9; for (const v of g.vehicles) { const [x, z] = spin(v.x, v.z), q = v.ang + TURN, C = Math.abs(Math.cos(q)), S = Math.abs(Math.sin(q)), X = (v.len / 2) * C + 0.43 * S, Z = (v.len / 2) * S + 0.43 * C; a = Math.min(a, x - X); b = Math.max(b, x + X); c = Math.min(c, z - Z); d = Math.max(d, z + Z); }
     this.zo = { k: Math.min(1.75, 11 / (b - a), 9.8 / (d - c)), x: (a + b) / 2, z: (c + d) / 2, at: 0.02 }; this.gap = 0; this.sx = null; this.v = g.vehicles.map((v) => this.car(v)); this.pads = Array.from({ length: 8 }, (_, s) => this.pad(s)); this.lay(1); this.fit(); this.on.hud();
@@ -209,24 +209,25 @@ export class Job {
     if (v.hidden) { o.q = new T.Mesh(this.sq, this.what); o.q.scale.set(0.66, 1, 0.66); o.q.position.y = 0.87; o.q.rotation.y = -o.yaw; o.q.renderOrder = 2; body.add(o.q); } return o;
   }
   dye(o) { if (o.q) { o.body.remove(o.q); o.q = null; } o.v.hidden = false; o.pop = 1; }
-  // 待つ場所。使える所だけを横いっぱいに並べるので、数が少ないほど大きい
+  // 待つ場所。使える所は広く、まだ使えない所は細い「＋」の枠にして、右に並べる
   lay(u) {
-    const g = this.g, L = []; if (g.slots[VIP] >= 0) L.push(VIP); for (let s = 0; s < g.open; s++) L.push(s); const gap = Math.min(2.18, 11.1 / L.length), first = !this.sx; this.sx ??= Array(8).fill(null); this.tx ??= []; this.tx.length = 0; L.forEach((s, i) => { this.tx[s] = (i - (L.length - 1) / 2) * gap; }); this.gap += (gap - this.gap) * (first ? 1 : u);
+    const g = this.g, L = []; if (g.slots[VIP] >= 0) L.push(VIP); for (let s = 0; s < MAX_SLOTS; s++) L.push(s); const more = MAX_SLOTS - g.open, PLUS = 1.08, gap = Math.min(1.78, (11.1 - more * PLUS) / (L.length - more)), first = !this.sx; this.sx ??= Array(8).fill(null); this.tx ??= []; this.tx.length = 0; this.gap += (gap - this.gap) * (first ? 1 : u);
+    let x = -((L.length - more) * gap + more * PLUS) / 2; for (const s of L) { const w = s === VIP || s < g.open ? gap : PLUS; this.tx[s] = x + w / 2; x += w; }
     for (let s = 0; s < 8; s++) this.sx[s] = this.tx[s] === undefined ? null : this.sx[s] === null ? this.tx[s] : this.sx[s] + (this.tx[s] - this.sx[s]) * u;
   }
   size(o) { const w = (this.gap - 0.34) / 0.86, d = DEEP[o.v.size] * Math.min(1, w / 1.9); return (o.sz = { x: d / o.v.len, y: Math.min(w, 1.8), z: w, d }); } // 止まっている時の大きさ
   pad(s) {
-    const vip = s === VIP, c = canvas(128, 192, (g) => { g.lineJoin = 'round'; g.beginPath(); g.roundRect(7, 7, 114, 178, 20); g.fillStyle = vip ? '#d9a514' : '#7b5163'; g.fill(); g.lineWidth = 7; g.strokeStyle = vip ? '#ffe45e' : '#fffaf3'; g.stroke(); }), m = new T.Mesh(this.sq, paint(texture(c))); m.renderOrder = -3; m.visible = false; const lc = canvas(256, 128), lt = texture(lc), label = new T.Mesh(new T.PlaneGeometry(1.5, 0.75), paint(lt, { depthTest: false })); label.renderOrder = 9; label.visible = false; this.world.add(m, label); return { s, lc, lt, m, label, num: '' };
+    const vip = s === VIP, face = (plus) => (this.shapes[plus ? 'plus' : vip ? 'vip' : 'pad'] ??= paint(texture(canvas(plus ? 96 : 128, 224, (g, w) => { g.lineJoin = g.lineCap = 'round'; g.beginPath(); g.roundRect(7, 7, w - 14, 210, 20); g.fillStyle = plus ? 'rgba(92,54,48,.34)' : vip ? '#d9a514' : '#7b5163'; g.fill(); g.lineWidth = 7; if (plus) g.setLineDash([20, 16]); g.strokeStyle = plus ? '#fff0d8' : vip ? '#ffe45e' : '#fffaf3'; g.stroke(); g.setLineDash([]); if (plus) for (const [l, k] of [[27, '#3c5a34'], [16, '#86ee6c']]) { g.strokeStyle = k; g.lineWidth = l; g.beginPath(); g.moveTo(48, 86); g.lineTo(48, 138); g.moveTo(24, 112); g.lineTo(72, 112); g.stroke(); } })))), m = new T.Mesh(this.sq, face(false)); m.renderOrder = -3; m.visible = false; const lc = canvas(256, 128), lt = texture(lc), label = new T.Mesh(new T.PlaneGeometry(1.5, 0.75), paint(lt, { depthTest: false })); label.renderOrder = 9; label.visible = false; this.world.add(m, label); return { s, face, lc, lt, m, label, num: '' };
   }
   drawPad(p) {
-    const g = this.g, x = this.sx[p.s]; p.m.visible = x !== null; if (x === null) { p.label.visible = false; return; } p.m.position.set(x, 0.035, PARK + 0.12); p.m.scale.set(this.gap - 0.1, 1, 2.95);
+    const g = this.g, x = this.sx[p.s]; p.m.visible = x !== null; if (x === null) { p.label.visible = false; return; } p.m.position.set(x, 0.035, PARK + 0.12); const plus = p.s !== VIP && p.s >= g.open; p.m.material = p.face(plus); p.m.scale.set((plus ? 1.08 : this.gap) - 0.1, 1, 2.95); if (plus) { p.label.visible = false; return; }
     const id = g.slots[p.s], v = id >= 0 ? g.vehicles[id] : null, n = v && v.state === 'parked' ? Math.max(0, v.cap - v.count - v.incoming) : 0; p.label.visible = n > 0; if (!n) return; if (n !== p.num) { p.num = n; const c = p.lc.getContext('2d'); c.setTransform(1.6, 0, 0, 1.6, 0, 0); c.clearRect(0, 0, 160, 80); c.fillStyle = '#fffaf3'; c.strokeStyle = INK; c.lineWidth = 7; c.beginPath(); c.roundRect(32, 9, 96, 60, 29); c.fill(); c.stroke(); c.fillStyle = INK; c.font = '400 45px "Mochiy Pop One","Zen Maru Gothic",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(n, 80, 42); p.lt.needsUpdate = true; }
     const o = this.v[id], s = o.sz || this.size(o); p.label.position.set(x, s.y * 0.95, o.G.position.z - s.d * 0.36); p.label.scale.setScalar(Math.min(1, this.gap / 2)); p.label.quaternion.copy(this.cam.quaternion);
   }
   screen(x, y, z) { const v = new T.Vector3(x, y, z).project(this.cam), b = this.cv.getBoundingClientRect(); return [b.left + ((v.x + 1) / 2) * b.width, b.top + ((1 - v.y) / 2) * b.height]; }
   press(cx, cy) {
     if (!this.g || this.done || this.lock) return; const b = this.cv.getBoundingClientRect(), rc = (this.rc ??= new T.Raycaster()); rc.setFromCamera(new T.Vector2(((cx - b.left) / b.width) * 2 - 1, -((cy - b.top) / b.height) * 2 + 1), this.cam); const P = (h) => { const o = rc.ray.origin, d = rc.ray.direction, t = (h - o.y) / d.y; return [o.x + d.x * t, o.z + d.z * t]; };
-    const [x, z] = P(0.5 * this.zo.k); if (z < ROAD + 0.5) return; const { k, x: X, z: Z, at } = this.zo, v = this.g.vehicleAt(...unspin(x / k + X, (z - at) / k + Z)); if (v) this.tap(v.id);
+    const [x, z] = P(0.5 * this.zo.k); if (z < ROAD + 0.5) { const [px, pz] = P(0); if (Math.abs(pz - PARK) < 1.8 && this.g.open < MAX_SLOTS && px > this.sx[this.g.open] - 0.54) this.on.more(); return; } const { k, x: X, z: Z, at } = this.zo, v = this.g.vehicleAt(...unspin(x / k + X, (z - at) / k + Z)); if (v) this.tap(v.id);
   }
   tap(id) {
     this.idle = 0; const g = this.g, o = this.v[id]; if (this.tool === 'lift') { this.tool = null; if (!g.canLift()) return this.on.tip('待つ場所が、いっぱいだよ'); if (o.v.hidden) this.dye(o); const r = g.lift(id); this.drive(o, r.slot, true); this.on.used('lift'); return; }
