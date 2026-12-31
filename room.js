@@ -32,6 +32,10 @@ export const GOODS = {
   art: { name: 'おさかなの絵', price: 140, wall: 1, at: [0.8, 0.4], draw: (g) => { R(g, '#d99b58', -0.62, -0.45, 1.24, 0.9, 0.05); R(g, '#e6f5fb', -0.5, -0.33, 1.0, 0.66, 0.02, INK, 0.035); P(g, '#ff9d7e', () => { g.moveTo(-0.32, 0.02); g.bezierCurveTo(-0.2, -0.22, 0.06, -0.2, 0.15, 0); g.lineTo(0.34, -0.15); g.lineTo(0.32, 0.18); g.lineTo(0.15, 0.04); g.bezierCurveTo(0.04, 0.22, -0.2, 0.22, -0.32, 0.02); }, INK, 0.035); } },
   garland: { name: 'はたかざり', price: 170, wall: 1, at: [0.5, 0.08], draw: (g) => { P(g, null, () => { g.moveTo(-2.4, -0.1); g.quadraticCurveTo(0, 0.55, 2.4, -0.1); }, INK, 0.045); ['#ff8597', '#ffce4a', '#62b4f3', '#6fcb80', '#ad87ea', '#ff8597', '#ffce4a'].forEach((c, i) => { const t = (i + 0.7) / 7.4, x = -2.4 + 4.8 * t, y = -0.1 + 1.3 * t * (1 - t); P(g, c, () => { g.moveTo(x - 0.2, y - 0.03); g.lineTo(x + 0.2, y - 0.03); g.lineTo(x, y + 0.36); g.closePath(); }, INK, 0.04); }); } },
 };
+// 前の1部屋の時の置き場所を、広いリビング（手前）の中へうつす
+const move = (k, [x, y]) => (GOODS[k]?.wall ? [0.5 + (x - 0.5) * 0.883, y] : [0.5 + ((x - 0.5) * 6.5 * 1.22) / 10.1, ((-2.15 + y * 4.3) * 1.05 + 2.75 + 5.05) / 10.1]).map((v) => +v.toFixed(3));
+export const widen = (r) => { if (r.ldk) return false; r.ldk = 1; r.items = Object.fromEntries(Object.entries(r.items).map(([k, v]) => [k, move(k, v)])); r.owner = move('owner', r.owner); return true; };
+for (const k in GOODS) GOODS[k].at = move(k, GOODS[k].at);
 export const thumb = (kind, id) => { // 一覧に出す小さな絵
   const c = document.createElement('canvas'); c.width = c.height = 150; const g = c.getContext('2d'); g.lineCap = g.lineJoin = 'round';
   if (kind === 'wall') { const w = WALL[id]; g.scale(75, 75); g.save(); g.beginPath(); g.roundRect(0.15, 0.15, 1.7, 1.7, 0.3); g.clip(); paint(g, w, 2, 2, 0.6); g.restore(); R(g, null, 0.15, 0.15, 1.7, 1.7, 0.3, INK, 0.06); }

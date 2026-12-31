@@ -3,7 +3,7 @@ import * as T from './lib/three.js';
 import { Stage, Kit, toon, tex, cv, setup, pet3, part, fuse, discard } from './town.js';
 import { owner } from './owner.js';
 import { GOODS, WALL, FLOOR, paint, ground } from './room.js';
-const W = 7.4, D = 5.2, H = 3.9, Z = 1.55, PI = Math.PI, INKC = '#7a5a48';
+const W = 11, D = 11, H = 3.9, Z = 1.55, PI = Math.PI, INKC = '#7a5a48';
 const geo = {}, G3 = (k, f) => (geo[k] ??= f());
 const ball = (c, x, y, z, a, b, d) => part(G3('ball', () => new T.SphereGeometry(1, 24, 16)), c, x, y, z, a, b, d);
 const tube = (c, x, y, z, r, h, d = r) => part(G3('tube', () => new T.CylinderGeometry(1, 1, 1, 32)), c, x, y, z, r, h, d);
@@ -13,6 +13,54 @@ const pic = (w, h, k, fn, basic) => { const c = cv(w * k, h * k, (g) => { g.scal
 const put = (m, x, y, z) => { m.position.set(x, y, z); return m; };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), turnTo = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a)), rand = (a, b) => a + Math.random() * (b - a);
 const hour = () => { const d = new Date(); return d.getHours() + d.getMinutes() / 60; };
+// ---- 間取り（1LDK）。奥の左が寝室、奥の右がキッチン、手前がリビング。しきりの壁は低くして、中が見えるようにする ----
+const PX = -0.7, PZ = -0.9, DOOR = -2.9, GAP = 0.75; // しきりの位置と、寝室の戸口（横の中心と半分の幅）
+const zone = (x, z) => (z >= PZ ? 'L' : x < PX ? 'B' : 'K');
+// 壁をぬけようとしたら、ぶつかった向きを返す
+const bump = (ox, oz, x, z) => { if (Math.min(oz, z) < PZ && (ox < PX) !== (x < PX) && z < PZ + 0.05) return 'x'; if (Math.min(ox, x) < PX && (oz < PZ) !== (z < PZ) && Math.abs(x - DOOR) > GAP - 0.12) return 'z'; return null; };
+// 別の部屋へ行く時の、つぎの目印（戸口・壁の角）
+const hop = (cx, cz, x, z) => {
+  const a = zone(cx, cz), b = zone(x, z), line = Math.abs(cx - DOOR) < 0.32; if (a === b) return [x, z];
+  if (a === 'B') return line ? [DOOR, PZ + 0.9] : [DOOR, PZ - 0.85]; if (a === 'K' && (b === 'B' || x < PX + 0.4)) return [0.15, 0.1];
+  if (b === 'B') return line && cz < PZ + 1.6 ? [DOOR, PZ - 0.9] : [DOOR, PZ + 0.85]; if (b === 'K' && cx < PX + 0.4) return [0.15, 0.1]; return [x, z];
+};
+// 据えつけの家具（動かせない）。[横, 縦, よける大きさ]
+const FIXED = [[4.75, 1.8, 0.95, 'sofa'], [4.75, 3.4, 0.95, 'sofa'], [-5, 2.6, 0.75], [2.3, -2.6, 1.25], [-4.35, -4.4, 1.15, 'hbed'], [-4.35, -3.2, 1.15, 'hbed'], [-1.55, -5, 0.9]];
+// もちゃが遊べる、据えつけの場所
+const SPOT = { sofa: { x: 4.7, z: 2.6 }, hbed: { x: -4.35, z: -3.3 }, meal: { x: 0.35, z: -1.75 } };
+const home = () => {
+  const G = new T.Group(), q = new Kit(), w = '#fffaf0', oak = '#d9a878', X = W / 2, Q = D / 2, low = 0.95;
+  // 床の切りかえ：寝室はじゅうたん、キッチンはタイル
+  q.box('plain', (PX - X) / 2, 0, (PZ - Q) / 2, PX + X, 0.012, PZ + Q, '#dfe6f2'); for (let i = 0; i < 7; i++) for (let j = 0; j < 5; j++) { const a = (X - PX) / 7, b = (PZ + Q) / 5; q.box('plain', PX + a * (i + 0.5), 0, -Q + b * (j + 0.5), a, 0.012, b, (i + j) % 2 ? '#fff8ee' : '#e6ded2'); }
+  // 低いしきり壁と、戸口の柱
+  const wall = (x, z, a, b) => q.box('plain', x, 0, z, a, low, b, '#fff4e2').box('wood', x, low, z, a + 0.06, 0.07, b + 0.06, oak); wall(PX, (PZ - Q) / 2, 0.16, PZ + Q); const L = DOOR - GAP + X, R = PX - DOOR - GAP; wall(-X + L / 2, PZ, L, 0.16); wall(PX - R / 2, PZ, R, 0.16); for (const k of [-1, 1]) q.box('wood', DOOR + k * (GAP + 0.02), 0, PZ, 0.14, 1.5, 0.22, oak);
+  // 寝室：ベッド、小さな台とあかり、洋服だんす
+  q.box('wood', -4.35, 0, -3.75, 2.1, 0.34, 3.3, '#c99a6a').box('wood', -4.35, 0, -5.38, 2.1, 1.25, 0.14, '#c99a6a').box('plain', -4.35, 0.34, -3.72, 1.96, 0.26, 3.14, '#fffdf8').box('plain', -4.35, 0.5, -3.2, 2.06, 0.18, 2.1, '#9cc3e6').box('plain', -4.35, 0.52, -4.2, 2.08, 0.18, 0.3, '#fffaf0'); for (const k of [-1, 1]) q.ball('plain', -4.35 + k * 0.46, 0.68, -4.85, 0.42, '#ffffff', 0.42); for (const [x, z] of [[-4.9, -3.4], [-4.0, -2.9], [-4.6, -2.5], [-3.8, -3.6]]) q.ball('plain', x, 0.66, z, 0.1, '#dcebf8', 0.3);
+  q.box('wood', -2.95, 0, -5.1, 0.6, 0.55, 0.6, oak).box('plain', -2.95, 0.55, -5.1, 0.08, 0.3, 0.08, '#a97f5f').box('glow', -2.95, 0.82, -5.1, 0.36, 0.3, 0.36, '#ffe9b0');
+  q.box('wood', -1.55, 0, -5.05, 1.4, 2.3, 0.8, '#e0b487').box('wood', -1.55, 2.3, -5.05, 1.5, 0.08, 0.88, '#b9825a').box('plain', -1.55, 0.12, -4.64, 0.03, 2.1, 0.02, '#a8764e'); for (const k of [-1, 1]) q.ball('plain', -1.55 + k * 0.13, 1.2, -4.62, 0.055, '#fff3cf');
+  // キッチン：流し台・こんろ・つり戸棚・冷蔵庫
+  q.box('wood', 2.05, 0, -4.98, 4.3, 0.92, 0.98, '#f3dcc0').box('plain', 2.05, 0.92, -4.96, 4.4, 0.09, 1.06, '#fffdf8'); for (let i = 0; i < 5; i++) q.box('plain', 0.33 + i * 0.86, 0.14, -4.47, 0.76, 0.66, 0.02, '#ffe9cf').box('plain', 0.33 + i * 0.86, 0.72, -4.45, 0.3, 0.04, 0.04, '#b9825a');
+  q.box('plain', 0.95, 0.985, -4.95, 1.0, 0.03, 0.62, '#c6d3da').box('plain', 0.95, 0.99, -4.95, 0.86, 0.03, 0.5, '#93a7b2').box('plain', 0.95, 1.0, -5.32, 0.07, 0.5, 0.07, '#d5dde2').box('plain', 0.95, 1.46, -5.18, 0.07, 0.07, 0.34, '#d5dde2');
+  q.box('plain', 3.05, 1.0, -4.95, 1.25, 0.03, 0.7, '#5b5560'); for (const x of [2.75, 3.35]) q.box('plain', x, 1.03, -4.95, 0.4, 0.03, 0.4, '#8a8492', 0.785); q.box('plain', 2.75, 1.05, -4.95, 0.44, 0.34, 0.44, '#ff8f7d').box('plain', 2.75, 1.05, -4.95, 0.44, 0.34, 0.44, '#ff8f7d', 0.785).box('plain', 2.75, 1.39, -4.95, 0.4, 0.05, 0.4, '#ffb3a4').ball('plain', 2.75, 1.48, -4.95, 0.06, '#fff');
+  q.box('wood', 1.95, 2.95, -5.26, 2.7, 0.75, 0.46, '#f3dcc0'); for (let i = 0; i < 3; i++) q.box('plain', 1.05 + i * 0.9, 3.03, -5.02, 0.8, 0.59, 0.02, '#ffe9cf'); for (const [x, c] of [[1.75, '#ffce4a'], [1.98, '#8fd49a'], [2.18, '#ff9fb0']]) q.box('plain', x, 1.01, -5.22, 0.16, 0.26, 0.16, c);
+  q.box('plain', 4.88, 0, -4.98, 1.08, 2.35, 0.98, '#cfe7ef').box('plain', 4.88, 1.42, -4.48, 1.08, 0.03, 0.02, '#9dbecb').box('plain', 4.5, 1.55, -4.45, 0.06, 0.6, 0.06, '#fff').box('plain', 4.5, 0.8, -4.45, 0.06, 0.5, 0.06, '#fff').box('plain', 5.05, 1.85, -4.47, 0.24, 0.2, 0.02, '#ffe066').box('plain', 4.95, 1.0, -4.47, 0.2, 0.24, 0.02, '#ffb9c6');
+  // 食事のテーブルと、いす4つ
+  q.box('wood', 2.3, 0.8, -2.6, 2.1, 0.1, 1.25, '#e3b27c'); for (const a of [-1, 1]) for (const b of [-1, 1]) q.box('wood', 2.3 + a * 0.92, 0, -2.6 + b * 0.5, 0.11, 0.8, 0.11, '#b9825a'); q.box('brick', 2.3, 0.9, -2.6, 0.26, 0.26, 0.26, '#bfe3ee'); for (const [a, b, c] of [[0, 0.1, '#ff8fa3'], [0.13, -0.02, '#ffe066'], [-0.13, -0.02, '#fff']]) q.ball('plain', 2.3 + a, 1.3, -2.6 + b, 0.1, c); for (const x of [1.75, 2.85]) q.box('plain', x, 0.9, -2.4, 0.42, 0.03, 0.34, '#fffdf8');
+  for (const [x, k] of [[1.8, 1], [2.8, 1], [1.8, -1], [2.8, -1]]) { const z = -2.6 + k * 0.98; q.box('wood', x, 0.46, z, 0.56, 0.08, 0.52, '#d99b58'); for (const a of [-1, 1]) for (const b of [-1, 1]) q.box('wood', x + a * 0.22, 0, z + b * 0.2, 0.07, 0.46, 0.07, '#b9825a'); q.box('plain', x, 0.54, z, 0.46, 0.06, 0.42, k > 0 ? '#ffc2cc' : '#bfe0f2').box('wood', x, 0.54, z + k * 0.24, 0.56, 0.62, 0.07, '#d99b58'); }
+  // もちゃのごはん
+  for (const [x, c, f] of [[0.1, '#ff9fb0', '#b9825a'], [0.6, '#8cc4ea', '#c9ecf8']]) q.box('plain', x, 0.012, -1.95, 0.36, 0.13, 0.36, c).box('plain', x, 0.012, -1.95, 0.36, 0.13, 0.36, c, 0.785).box('plain', x, 0.13, -1.95, 0.27, 0.03, 0.27, f);
+  // リビング：ソファ、テレビ台、玄関のマット
+  const s = '#f6c79f', s2 = '#ffd9b8'; q.box('plain', 4.75, 0.1, 2.6, 1.35, 0.4, 3.2, s).box('plain', 5.28, 0.1, 2.6, 0.34, 1.15, 3.2, s); for (const k of [-1, 1]) q.box('plain', 4.7, 0.1, 2.6 + k * 1.68, 1.4, 0.72, 0.32, s).box('plain', 4.62, 0.5, 2.6 + k * 0.74, 1.05, 0.16, 1.42, s2).box('plain', 4.98, 0.66, 2.6 + k * 0.95, 0.2, 0.56, 0.62, k > 0 ? '#8cc4ea' : '#ffb1be', k * 0.3); for (const a of [4.2, 5.3]) for (const k of [-1, 1]) q.box('wood', a, 0, 2.6 + k * 1.5, 0.12, 0.12, 0.12, '#8d6e63');
+  q.box('wood', -5.05, 0, 2.6, 0.72, 0.5, 2.7, '#d9a878').box('wood', -4.68, 0.1, 2.6, 0.02, 0.3, 2.5, '#b9825a').box('plain', -5.1, 0.5, 2.6, 0.3, 0.08, 0.7, '#5b5560').box('plain', -5.12, 0.56, 2.6, 0.12, 1.18, 2.0, '#4b4654').box('glass', -5.05, 0.64, 2.6, 0.02, 1.02, 1.84, '#fff'); q.ball('leaf', -5.05, 0.78, 3.7, 0.2, '#7ec98a').box('brick', -5.05, 0.5, 3.7, 0.24, 0.2, 0.24, '#f2a479');
+  q.box('plain', 4.75, 0, -0.25, 1.1, 0.03, 0.8, '#c9a27e').box('plain', 4.75, 0.02, -0.25, 0.94, 0.02, 0.64, '#e2c39f'); for (const [x, z] of [[4.55, -0.3], [4.78, -0.3]]) q.box('plain', x, 0.04, z, 0.15, 0.1, 0.34, '#ff8fa3');
+  const k = q.build(); k.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = true; }); G.add(k);
+  // 横の壁：玄関とおふろのドア、ベランダの大きな窓
+  const h = hour(), night = h < 5 || h > 19, side = (m, x, y, z) => { m.position.set(x, y, z); m.rotation.y = x > 0 ? -PI / 2 : PI / 2; G.add(m); };
+  const door = (c, text) => pic(1.25, 2.4, 80, (g) => { g.fillStyle = '#b9825a'; g.fillRect(0, 0, 1.25, 2.4); g.fillStyle = c; g.beginPath(); g.roundRect(0.1, 0.1, 1.05, 2.3, 0.05); g.fill(); g.fillStyle = 'rgba(255,255,255,.55)'; g.beginPath(); g.roundRect(0.3, 0.3, 0.65, 0.7, 0.08); g.fill(); g.fillStyle = '#5f463b'; g.beginPath(); g.arc(1.02, 1.35, 0.06, 0, 7); g.fill(); g.font = '900 .22px "Zen Maru Gothic",sans-serif'; g.textAlign = 'center'; g.save(); g.translate(0.62, 0.74); g.scale(0.01, 0.01); g.font = '900 20px "Zen Maru Gothic",sans-serif'; g.fillText(text, 0, 0); g.restore(); });
+  side(door('#8fb9a0', 'げんかん'), W / 2 - 0.02, 1.2, -0.25); side(door('#a9d3ea', 'おふろ'), -W / 2 + 0.02, 1.2, 0.35);
+  side(pic(3.2, 2.7, 70, (g) => { const v = g.createLinearGradient(0, 0, 0, 2.7); v.addColorStop(0, night ? '#3b4a80' : '#9edbf4'); v.addColorStop(1, night ? '#5d6bab' : '#e2f6fc'); g.fillStyle = '#fffaf0'; g.fillRect(0, 0, 3.2, 2.7); g.fillStyle = v; g.fillRect(0.12, 0.12, 1.42, 2.46); g.fillRect(1.66, 0.12, 1.42, 2.46); g.fillStyle = night ? '#ffeeb0' : '#fff'; for (const [x, y] of [[0.6, 0.7], [2.3, 0.5], [2.7, 1.0]]) { g.beginPath(); night ? g.arc(x, y, 0.035, 0, 7) : g.ellipse(x, y, 0.3, 0.12, 0, 0, 7); g.fill(); } g.fillStyle = night ? '#4d6a66' : '#93d69b'; for (const x of [0.45, 1.1, 2.0, 2.6]) { g.beginPath(); g.ellipse(x, 2.6, 0.45, 0.35, 0, Math.PI, 0); g.fill(); } g.fillStyle = 'rgba(255,190,200,.85)'; g.fillRect(0, 0, 0.3, 2.7); g.fillRect(2.9, 0, 0.3, 2.7); }, 1), W / 2 - 0.02, 1.55, 2.6);
+  return G;
+};
 // 家具の形。r は、よけて歩くときの大きさ
 const MAKE = {
   window: (G) => {
@@ -46,12 +94,12 @@ const heart = (g) => { g.fillStyle = '#ff7f96'; g.beginPath(); g.moveTo(32, 54);
 export class Den extends Stage {
   constructor(canvas) {
     super(); setup(); this.cv = canvas; const r = (this.r = new T.WebGLRenderer({ canvas, antialias: false })); r.info.autoReset = false; r.debug.checkShaderErrors = false; r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap; r.shadowMap.autoUpdate = false; this.q = 2;
-    this.scene = new T.Scene(); this.scene.background = new T.Color('#fdeedd'); this.cam = new T.PerspectiveCamera(22, 1, 4, 140); this.time = 0; this.yaw = this.yawTo = 0.12; this.zoom = this.zoomTo = 0.94; this.look = new T.Vector3(0, 1.5, 0); this.sd = 16;
-    this.hemi = new T.HemisphereLight(0xffffff, 0xf0dcc8, 1.5); const s = (this.sun = new T.DirectionalLight(0xfff0dc, 2.2)); s.position.set(-4, 9, 8); s.castShadow = true; s.shadow.mapSize.set(1024, 1024); Object.assign(s.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6, near: 1, far: 25 }); s.shadow.bias = -0.0008; s.shadow.normalBias = 0.03; this.scene.add(this.hemi, s, s.target);
-    this.items = new Map(); this.c = { id: null, x: 0.4, y: 0, z: 1, a: 0, look: 0, sit: 0, loaf: 0, t: 0 }; this.b = { x: 0, z: 0, y: 0, vx: 0, vz: 0, vy: 0 }; this.hi = 0; this.joy = 0; this.shell = new T.Group(); this.scene.add(this.shell);
+    this.scene = new T.Scene(); this.scene.background = new T.Color('#fdeedd'); this.cam = new T.PerspectiveCamera(22, 1, 4, 140); this.time = 0; this.yaw = this.yawTo = 0.12; this.zoom = this.zoomTo = 1; this.look = new T.Vector3(0, 0.6, 0.2); this.sd = 30;
+    this.hemi = new T.HemisphereLight(0xffffff, 0xf0dcc8, 1.5); const s = (this.sun = new T.DirectionalLight(0xfff0dc, 2.2)); s.position.set(-7, 16, 12); s.castShadow = true; s.shadow.mapSize.set(2048, 2048); Object.assign(s.shadow.camera, { left: -8.5, right: 8.5, top: 8.5, bottom: -8.5, near: 4, far: 40 }); s.shadow.bias = -0.0008; s.shadow.normalBias = 0.03; this.scene.add(this.hemi, s, s.target);
+    this.items = new Map(); this.c = { id: null, x: 0.4, y: 0, z: 1, a: 0, look: 0, sit: 0, loaf: 0, t: 0 }; this.b = { x: 0, z: 0, y: 0, vx: 0, vz: 0, vy: 0 }; this.hi = 0; this.joy = 0; this.shell = new T.Group(); this.scene.add(this.shell, (this.fixed = home()));
     this.dust(); for (const [k, f] of [['heart', heart], ['zed', zed]]) this.bm[k] = new T.MeshBasicMaterial({ map: tex(cv(64, 64, f)), transparent: true, alphaTest: 0.3, depthWrite: false }); this.post(); this.input(); this.run = this.life();
   }
-  quality(q) { if (q === this.q) return; this.q = q; this.fit(); }
+  quality(q) { if (q === this.q) return; this.q = q; const m = this.sun.shadow; m.mapSize.set(q > 1 ? 2048 : 1024, q > 1 ? 2048 : 1024); m.map?.dispose(); m.map = null; this.fit(); }
   // かべ・ゆか・家具・猫を、今の状態に合わせる
   sync([id], wear, st) {
     const sk = `${st.wall}/${st.floor}`; this.state = st;
@@ -66,6 +114,8 @@ export class Den extends Stage {
     const c = this.c, sig = id + JSON.stringify(wear[id] || {}); if (c.sig !== sig) { if (c.m) { this.scene.remove(c.m.root); discard(c.m); } c.m = pet3(id, wear[id] || {}, true); c.m.root.traverse((o) => { if (o.isMesh) o.castShadow = true; }); if (c.id && c.id !== id) this.joy = 0.9; c.id = id; c.sig = sig; this.scene.add(c.m.root); }
   }
   spotOf(k) { const [x, y] = k === 'owner' ? this.state.owner : this.state.items[k], w = wallOf(k); return w ? [(x - 0.5) * (W - 0.6), 3.5 - y * 2.6, -D / 2 + 0.01] : [(x - 0.5) * (W - 0.9), 0, -D / 2 + 0.45 + y * (D - 0.9)]; }
+  // しきりの壁にめりこむ場所へ置いたら、近い方の部屋へずらす
+  clear(a) { let x = (a[0] - 0.5) * (W - 0.9), z = -D / 2 + 0.45 + a[1] * (D - 0.9); if (x < PX + 0.6 && Math.abs(z - PZ) < 0.75) z = PZ + (z < PZ ? -0.75 : 0.75); if (z < PZ && Math.abs(x - PX) < 0.7) x = PX + (x < PX ? -0.7 : 0.7); if (z < -D / 2 + 1.5 && x > PX) z = -D / 2 + 1.5; a[0] = +(x / (W - 0.9) + 0.5).toFixed(3); a[1] = +((z + D / 2 - 0.45) / (D - 0.9)).toFixed(3); }
   place(k) { const G = this.items.get(k), [x, y, z] = this.spotOf(k), key = `${x},${y},${z}`; if (G.userData.key === key) return; G.userData.key = key; G.position.set(x, y, z); if (k === 'ball') Object.assign(this.b, { x, z, y: 0, vx: 0, vz: 0, vy: 0 }); }
   cheer() { this.joy = 1.8; this.love(5); }
   love(n) { const c = this.c; for (let i = 0; i < n; i++) this.spark('heart', c.x + rand(-0.5, 0.5), c.y + rand(1.2, 1.7), c.z + 0.4, [rand(-0.2, 0.2), rand(0.5, 0.9), 0], rand(0.9, 1.4), 2.6); }
@@ -78,34 +128,35 @@ export class Den extends Stage {
       const rc = this.ray(e.clientX, e.clientY), cat = this.c.m && rc.intersectObject(this.c.m.root, true)[0], hit = rc.intersectObjects([...this.items.values()], true)[0]; if (cat && (!hit || cat.distance < hit.distance + 0.4)) { hold = { cat: 1 }; return; } if (!hit) return; let o = hit.object; while (!o.userData.id) o = o.parent; const id = o.userData.id, p = plane(e, wallOf(id)); if (p) hold = { id, dx: o.position.x - p.x, dy: o.position.y - p.y, dz: o.position.z - p.z };
     });
     c.addEventListener('pointermove', (e) => {
-      const o = P.get(e.pointerId); if (!o) return; const n = [e.clientX, e.clientY], dx = n[0] - o[0]; P.set(e.pointerId, n); if (P.size > 1) { const [a, b] = [...P.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (gap && d) this.zoomTo = clamp((this.zoomTo * gap) / d, 0.45, 1.05); gap = d; return; }
-      if (from) moved = Math.max(moved, Math.hypot(n[0] - from[0], n[1] - from[1])); if (moved < 8) return; if (!hold?.id) { this.yawTo = clamp(this.yawTo - dx * 0.006, -0.75, 0.75); return; }
-      const { id } = hold, w = wallOf(id), p = plane(e, w); if (!p) return; if (this.held !== id) { this.held = id; if (this.at === id) this.restart(); } const X = p.x + hold.dx; const at = (w ? [X / (W - 0.6) + 0.5, (3.5 - (p.y + hold.dy)) / 2.6] : [Math.min(X / (W - 0.9) + 0.5, id === 'owner' ? 0.78 : 1), (p.z + hold.dz + D / 2 - 0.45) / (D - 0.9)]).map((v) => +clamp(v, 0.02, 0.98).toFixed(3)); if (id === 'owner') this.state.owner.splice(0, 2, ...at); else this.state.items[id] = at; this.place(id);
+      const o = P.get(e.pointerId); if (!o) return; const n = [e.clientX, e.clientY], dx = n[0] - o[0]; P.set(e.pointerId, n); if (P.size > 1) { const [a, b] = [...P.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (gap && d) this.zoomTo = clamp((this.zoomTo * gap) / d, 0.28, 1.05); gap = d; return; }
+      if (from) moved = Math.max(moved, Math.hypot(n[0] - from[0], n[1] - from[1])); if (moved < 8) return; if (!hold?.id) { this.yawTo = clamp(this.yawTo - dx * 0.006, -0.62, 0.62); return; }
+      const { id } = hold, w = wallOf(id), p = plane(e, w); if (!p) return; if (this.held !== id) { this.held = id; if (this.at === id) this.restart(); } const X = p.x + hold.dx; const at = (w ? [X / (W - 0.6) + 0.5, (3.5 - (p.y + hold.dy)) / 2.6] : [Math.min(X / (W - 0.9) + 0.5, id === 'owner' ? 0.92 : 1), (p.z + hold.dz + D / 2 - 0.45) / (D - 0.9)]).map((v) => +clamp(v, 0.02, 0.98).toFixed(3)); if (id === 'owner') this.state.owner.splice(0, 2, ...at); else this.state.items[id] = at; if (!w) this.clear(id === 'owner' ? this.state.owner : at); this.place(id);
     });
-    const up = (e) => { if (!P.delete(e.pointerId) || P.size) { gap = 0; return; } const h = hold, still = moved < 8 && e.type === 'pointerup'; hold = null; if (this.held) { this.held = null; this.onMove?.(); return; } if (!still || !this.state) return; if (h?.cat) { this.joy = 1.6; this.love(4); this.onCat?.(this.c.id); } else if (h?.id && PLAY[h.id]) { if (h.id === 'owner') this.hi = 2.2; else this.items.get(h.id).userData.pop = 0.35; this.restart(h.id); this.onPlay?.(h.id); } else { const p = plane(e); if (p && Math.abs(p.x) < W / 2 && Math.abs(p.z) < D / 2) { this.goal = [clamp(p.x, -W / 2 + 0.6, W / 2 - 0.6), clamp(p.z, -D / 2 + 0.6, D / 2 - 0.5)]; this.restart('call'); } } }; c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
-    c.addEventListener('wheel', (e) => { e.preventDefault(); this.zoomTo = clamp(this.zoomTo * (e.deltaY > 0 ? 1.07 : 0.94), 0.45, 1.05); }, { passive: false });
+    const up = (e) => { if (!P.delete(e.pointerId) || P.size) { gap = 0; return; } const h = hold, still = moved < 8 && e.type === 'pointerup'; hold = null; if (this.held) { this.held = null; this.onMove?.(); return; } if (!still || !this.state) return; if (h?.cat) { this.joy = 1.6; this.love(4); this.onCat?.(this.c.id); } else if (h?.id && PLAY[h.id]) { if (h.id === 'owner') this.hi = 2.2; else this.items.get(h.id).userData.pop = 0.35; this.restart(h.id); this.onPlay?.(h.id); } else { const f = this.rc.intersectObject(this.fixed, true)[0], near = f && Object.keys(SPOT).find((k) => Math.hypot(f.point.x - SPOT[k].x, f.point.z - SPOT[k].z) < (k === 'meal' ? 0.6 : 1.7) && (k === 'meal' || f.point.y > 0.3)); if (near) { this.restart(near); this.onPlay?.(near); return; } const p = plane(e); if (p && Math.abs(p.x) < W / 2 && Math.abs(p.z) < D / 2) { this.goal = [clamp(p.x, -W / 2 + 0.6, W / 2 - 0.6), clamp(p.z, -D / 2 + 0.6, D / 2 - 0.5)]; this.restart('call'); } } }; c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
+    c.addEventListener('wheel', (e) => { e.preventDefault(); this.zoomTo = clamp(this.zoomTo * (e.deltaY > 0 ? 1.07 : 0.94), 0.28, 1.05); }, { passive: false });
   }
   // ---- もちゃの遊び。1コマごとに yield し、this.p に今の姿勢を書く ----
   restart(k = null) { this.next = k; this.at = null; this.run = this.life(); }
   *life() {
-    if (this.c.y > 0.02) yield* this.leap(this.c.x, 0, clamp(this.c.z + 1, -1.8, 2)); let last = null;
+    if (this.c.y > 0.02) yield* this.leap(this.c.x + (this.c.x > 4 ? -1.5 : this.c.x < -3.4 && this.c.z < -2 ? 1.7 : 0), 0, this.c.x > 4 || (this.c.x < -3.4 && this.c.z < -2) ? this.c.z : clamp(this.c.z + 1, -D / 2 + 1, D / 2 - 0.8)); let last = null;
     for (;;) {
-      let k = this.next; this.next = null; if (!k) { const own = [...this.items.keys()].filter((q) => PLAY[q] && q !== last), o = [...own, ...own, ...(last === 'owner' ? [] : ['owner', 'owner']), 'tail', 'wash', 'stroll', 'roll'].filter((q) => q !== last); k = o[Math.floor(Math.random() * o.length)]; }
-      last = this.at = k; yield* PLAY[k](this, this.items.get(k)?.position); this.at = null; yield* this.stay(rand(0.5, 1.4), (p) => { p.sit = 1; });
+      let k = this.next; this.next = null; if (!k) { const own = [...this.items.keys()].filter((q) => PLAY[q] && q !== last), o = [...own, ...own, ...(last === 'owner' ? [] : ['owner', 'owner']), 'tail', 'wash', 'stroll', 'stroll', 'roll', 'sofa', 'hbed', 'meal'].filter((q) => q !== last); k = o[Math.floor(Math.random() * o.length)]; }
+      last = this.at = k; yield* PLAY[k](this, this.items.get(k)?.position ?? SPOT[k]); this.at = null; yield* this.stay(rand(0.5, 1.4), (p) => { p.sit = 1; });
     }
   }
   *stay(s, fn) { for (let t = 0; t < s; ) { const dt = yield; t += dt; fn?.(this.p, t, t / s); } }
   *face(x, z) { const c = this.c, a = Math.atan2(x - c.x, z - c.z); for (let t = 0; t < 0.7 && Math.abs(turnTo(c.a, a)) > 0.08; ) { const dt = yield; t += dt; c.a += turnTo(c.a, a) * (1 - Math.exp(-dt * 11)); this.p.walk = 0.6; } }
   *go(x, z, near = 0.08, run = 1) { // 家具をよけながら歩く。長くかかったら、よけずに進む
-    const c = this.c; for (let t = 0; t < 9; ) { const dt = yield, dx = x - c.x, dz = z - c.z, l = Math.hypot(dx, dz); t += dt; if (l < near) return; let ux = dx / l, uz = dz / l;
-      if (t < 5) for (const [k, G] of this.items) { const r = SOLID[k]; if (!r || k === this.at || Math.hypot(x - G.position.x, z - G.position.z) < r + 0.25) continue; const ex = c.x - G.position.x, ez = c.z - G.position.z, e = Math.hypot(ex, ez) || 0.01, f = clamp((r + 0.75 - e) / 0.5, 0, 1.6); if (f > 0 && ux * ex + uz * ez < 0.2 * e) { const s = ux * ez - uz * ex > 0 ? -1 : 1; ux += (ex / e) * f * 0.9 + ((-ez * s) / e) * f; uz += (ez / e) * f * 0.9 + ((ex * s) / e) * f; } }
-      const n = Math.hypot(ux, uz) || 1, v = Math.min(l, dt * 1.35 * run); c.x = clamp(c.x + (ux / n) * v, -W / 2 + 0.45, W / 2 - 0.45); c.z = clamp(c.z + (uz / n) * v, -D / 2 + 0.45, D / 2 - 0.3); c.a += turnTo(c.a, Math.atan2(ux, uz)) * (1 - Math.exp(-dt * 9)); this.p.walk = run; }
+    const c = this.c; for (let t = 0; t < 26; ) { const dt = yield, l0 = Math.hypot(x - c.x, z - c.z); t += dt; if (l0 < near) return; const [gx, gz] = hop(c.x, c.z, x, z), dx = gx - c.x, dz = gz - c.z, l = Math.hypot(dx, dz) || 0.01; let ux = dx / l, uz = dz / l;
+      const dodge = (px, pz, r) => { const ex = c.x - px, ez = c.z - pz, e = Math.hypot(ex, ez) || 0.01, f = clamp((r + 0.75 - e) / 0.5, 0, 1.6); if (f > 0 && ux * ex + uz * ez < 0.2 * e) { const s = ux * ez - uz * ex > 0 ? -1 : 1; ux += (ex / e) * f * 0.9 + ((-ez * s) / e) * f; uz += (ez / e) * f * 0.9 + ((ex * s) / e) * f; } };
+      if (t < 18) { for (const [k, G] of this.items) { const r = SOLID[k], p = G.position; if (r && k !== this.at && Math.hypot(x - p.x, z - p.z) >= r + 0.25) dodge(p.x, p.z, r); } for (const [px, pz, r, k] of FIXED) if ((!k || k !== this.at) && Math.hypot(x - px, z - pz) >= r + 0.25) dodge(px, pz, r); }
+      const n = Math.hypot(ux, uz) || 1, v = Math.min(l, dt * 1.6 * run), ox = c.x, oz = c.z; c.x = clamp(ox + (ux / n) * v, -W / 2 + 0.45, W / 2 - 0.45); c.z = clamp(oz + (uz / n) * v, -D / 2 + (c.x > PX ? 1.4 : 0.45), D / 2 - 0.3); const b = t < 22 && bump(ox, oz, c.x, c.z); if (b === 'x') c.x = ox; else if (b === 'z') c.z = oz; c.a += turnTo(c.a, Math.atan2(ux, uz)) * (1 - Math.exp(-dt * 9)); this.p.walk = run; }
   }
   *leap(x, y, z, s = 0.6) { const c = this.c, X = c.x, Y = c.y, Q = c.z; yield* this.face(x, z); yield* this.stay(0.32, (p) => { p.crouch = 1; }); const top = Math.max(Y, y) + 0.45; yield* this.stay(s, (p, t, u) => { u = Math.min(1, u); c.x = X + (x - X) * u; c.z = Q + (z - Q) * u; c.y = Math.max(0, Y * (1 - u) + y * u + (top - (Y + y) / 2) * 4 * u * (1 - u) * 0.6); p.lean = (0.5 - u) * -0.9; p.fly = 1; }); c.x = x; c.y = y; c.z = z; yield* this.stay(0.18, (p) => { p.crouch = 0.7; }); }
   *front(s, fn) { yield* this.face(this.c.x + Math.sin(this.yaw + 0.35) * 2, this.c.z + Math.cos(this.yaw + 0.35) * 2); yield* this.stay(s, fn); }
   roll(dt) { // 毛糸玉のころがり
-    const G = this.items.get('ball'), b = this.b; if (!G || this.held === 'ball') return; b.vy -= 7 * dt; b.y += b.vy * dt; if (b.y < 0) { b.y = 0; b.vy = b.vy < -0.8 ? -b.vy * 0.5 : 0; } const k = Math.exp(-dt * 0.9); b.vx *= k; b.vz *= k; b.x += b.vx * dt; b.z += b.vz * dt; const X = W / 2 - 0.32, Q = D / 2 - 0.32; if (Math.abs(b.x) > X) { b.x = Math.sign(b.x) * X; b.vx *= -0.75; } if (Math.abs(b.z) > Q) { b.z = Math.sign(b.z) * Q; b.vz *= -0.75; }
-    for (const [i, g] of this.items) { const r = SOLID[i]; if (!r) continue; const dx = b.x - g.position.x, dz = b.z - g.position.z, l = Math.hypot(dx, dz) || 0.01, R = r * 0.8 + 0.26; if (l < R) { b.x = g.position.x + (dx / l) * R; b.z = g.position.z + (dz / l) * R; const v = (b.vx * dx + b.vz * dz) / l; if (v < 0) { b.vx -= (1.7 * v * dx) / l; b.vz -= (1.7 * v * dz) / l; } } }
+    const G = this.items.get('ball'), b = this.b; if (!G || this.held === 'ball') return; b.vy -= 7 * dt; b.y += b.vy * dt; if (b.y < 0) { b.y = 0; b.vy = b.vy < -0.8 ? -b.vy * 0.5 : 0; } const k = Math.exp(-dt * 0.9); b.vx *= k; b.vz *= k; const ox = b.x, oz = b.z; b.x += b.vx * dt; b.z += b.vz * dt; { const h = bump(ox, oz, b.x, b.z); if (h === 'x') { b.x = ox; b.vx *= -0.75; } else if (h === 'z') { b.z = oz; b.vz *= -0.75; } if (b.x > PX && b.z < -D / 2 + 1.3) { b.z = -D / 2 + 1.3; b.vz = Math.abs(b.vz) * 0.75; } } const X = W / 2 - 0.32, Q = D / 2 - 0.32; if (Math.abs(b.x) > X) { b.x = Math.sign(b.x) * X; b.vx *= -0.75; } if (Math.abs(b.z) > Q) { b.z = Math.sign(b.z) * Q; b.vz *= -0.75; }
+    const all = FIXED.map(([x, z, r]) => [r, { x, z }]); for (const [i, g] of this.items) if (SOLID[i]) all.push([SOLID[i], g.position]); for (const [r, o] of all) { const dx = b.x - o.x, dz = b.z - o.z, l = Math.hypot(dx, dz) || 0.01, R = r * 0.8 + 0.26; if (l < R) { b.x = o.x + (dx / l) * R; b.z = o.z + (dz / l) * R; const v = (b.vx * dx + b.vz * dz) / l; if (v < 0) { b.vx -= (1.7 * v * dx) / l; b.vz -= (1.7 * v * dz) / l; } } }
     G.position.set(b.x, b.y, b.z); const m = G.children[0]; m.rotateOnWorldAxis((this.ax ??= new T.Vector3()).set(1, 0, 0), (b.vz * dt) / 0.28); m.rotateOnWorldAxis(this.ax.set(0, 0, 1), (-b.vx * dt) / 0.28);
   }
   frame(dt) {
@@ -125,7 +176,7 @@ export class Den extends Stage {
     m.legs.forEach((e, n) => { const hind = n > 1, ph = (n === 0 || n === 3 ? 0 : PI), v = wk ? Math.sin(c.t * w8 + ph) : 0, q = hind ? 0 : ease('pw' + n, happy ? 0 : p.paw[n], 22), kick = Math.abs(roll) > 1 ? Math.sin(t * 9 + n * 1.7) * 0.05 : 0; e.position.set(0, Math.max(0, v) * 0.06 + (hind ? sit * 0.13 : 0) + loaf * 0.11 + q * 0.2 + kick, (wk ? Math.cos(c.t * w8 + ph) * 0.08 : 0) + (hind ? sit * 0.16 : 0) + q * 0.2 + p.fly * (hind ? -0.1 : 0.12)); });
     m.tail.rotation.set(sit * 0.5 - loaf * 0.9, 0, Math.sin(t * (happy ? 14 : p.tail)) * 0.35); m.ears.forEach((e, n) => { e.rotation.x = t % 5 < 0.2 && n ? Math.sin(t * 40) * 0.12 : 0; }); const q = m.maps[happy || p.eye === 2 ? 2 : p.eye === 1 || t % 3.7 < 0.13 ? 1 : 0]; if (m.mat.map !== q) m.mat.map = q;
     // 視点。寄るほど、もちゃを追う
-    const f = 1 - Math.exp(-dt * 6); this.yaw += (this.yawTo - this.yaw) * f; this.zoom += (this.zoomTo - this.zoom) * f; const near = clamp((1.0 - this.zoom) * 2, 0, 1), as = this.cam.aspect, dist = Math.max((W + 0.7) / (0.389 * as) + D / 2, (H + 2.1) / 0.389 + 0.5) * this.zoom, A = 0.3; this.look.lerp((this.to ??= new T.Vector3()).set(c.x * near, 1.62 + (c.y + 0.75 - 1.62) * near, c.z * near * 0.7), 1 - Math.exp(-dt * 3)); this.sd = dist; this.cam.position.set(this.look.x + Math.sin(this.yaw) * Math.cos(A) * dist, this.look.y + Math.sin(A) * dist, this.look.z + Math.cos(this.yaw) * Math.cos(A) * dist); this.cam.lookAt(this.look);
+    const f = 1 - Math.exp(-dt * 6); this.yaw += (this.yawTo - this.yaw) * f; this.zoom += (this.zoomTo - this.zoom) * f; const near = clamp((1.0 - this.zoom) * 2.6, 0, 1), as = this.cam.aspect, A = 0.66 + clamp((1 - as) * 0.8, 0, 0.34) * (1 - near) - near * 0.2, dist = Math.max((W + 0.5) / (0.389 * as) + (D / 2) * Math.cos(A), (D * Math.sin(A) + H * 0.8 + 0.6) / 0.389 + 2) * this.zoom; this.look.lerp((this.to ??= new T.Vector3()).set(c.x * near, 0.55 + (c.y + 0.3) * near, 0.1 + (c.z - 0.1) * near), 1 - Math.exp(-dt * 3)); this.sd = dist; this.cam.position.set(this.look.x + Math.sin(this.yaw) * Math.cos(A) * dist, this.look.y + Math.sin(A) * dist, this.look.z + Math.cos(this.yaw) * Math.cos(A) * dist); this.cam.lookAt(this.look);
     this.r.shadowMap.needsUpdate = (this.odd = !this.odd); /* 影は2コマに1回 */ this.drift(dt, t); this.draw();
   }
 }
@@ -143,10 +194,14 @@ const PLAY = {
   *lamp(d, o) { const k = o.x > 0 ? -1 : 1; yield* d.go(o.x + k * 0.85, o.z + 0.5); yield* d.stay(0.5, (p) => { p.hx = -0.35; }); yield* d.front(rand(2.5, 4), (p) => { p.loaf = 1; p.eye = 1; p.tail = 1; }); },
   *shelf(d, o) { yield* d.go(o.x, o.z + 1.3); yield* d.stay(0.5, (p) => { p.hx = -0.4; }); yield* d.leap(o.x, 1.76, o.z, 0.62); yield* d.front(rand(3, 5), (p, t) => { p.loaf = 1; p.hy = Math.sin(t * 0.8) * 0.6; p.hx = 0.1; }); yield* d.leap(o.x, 0, o.z + 1.4, 0.6); },
   *rug(d, o) { yield* d.go(o.x, o.z); yield* PLAY.roll(d); },
-  *window(d, o) { yield* d.go(o.x, -D / 2 + 0.95); yield* d.face(o.x, -D / 2); yield* d.stay(rand(3, 4.5), (p, t) => { p.sit = 1; p.hx = -0.45; p.hy = Math.sin(t * 0.8) * 0.4; p.tail = 5; }); },
+  *window(d, o) { yield* d.go(o.x, -D / 2 + (o.x > PX ? 1.7 : 0.95)); yield* d.face(o.x, -D / 2); yield* d.stay(rand(3, 4.5), (p, t) => { p.sit = 1; p.hx = -0.45; p.hy = Math.sin(t * 0.8) * 0.4; p.tail = 5; }); },
   *roll(d) { yield* d.face(d.c.x + Math.sin(d.yaw + 1.05), d.c.z + Math.cos(d.yaw + 1.05)); const k = Math.random() < 0.5 ? -1 : 1; yield* d.stay(rand(2.4, 3.4), (p, t) => { p.roll = k * (2.5 + Math.sin(t * 3.2) * 0.5); p.eye = 2; p.hy = 0; }); yield* d.stay(0.7, (p) => { p.crouch = 0.5; }); },
   *tail(d) { yield* d.stay(2.1, (p, t) => { d.c.a += 0.13; p.walk = 1.6; p.hy = 0.8; p.tail = 12; }); yield* d.stay(1.1, (p, t) => { p.sit = 1; p.hz = Math.sin(t * 9) * 0.16; p.eye = 1; }); },
   *wash(d) { yield* d.front(rand(2.6, 3.8), (p, t) => { const s = Math.max(0, Math.sin(t * 6.5)); p.sit = 1; p.paw[0] = 1.1 + s * 0.9; p.hy = 0.15; p.hx = 0.18 + s * 0.1; p.hz = 0.14; p.eye = 1; }); },
-  *stroll(d) { yield* d.go(rand(-W / 2 + 0.8, W / 2 - 0.8), rand(-0.6, D / 2 - 0.7)); yield* d.front(rand(1, 2), (p) => { p.sit = 1; }); },
+  *stroll(d) { const [x, z] = [[rand(-4.2, 4), rand(0, 4.9)], [rand(-4.2, 4), rand(0, 4.9)], [rand(-2.9, -1.4), rand(-4, -1.8)], [rand(0, 1), rand(-3.8, -1.6)]][Math.floor(Math.random() * 4)]; yield* d.go(x, z); yield* d.front(rand(1, 2), (p) => { p.sit = 1; }); },
+  // 据えつけの家具：ソファ、かいぬしのベッド、ごはん
+  *sofa(d, o) { yield* d.go(o.x - 1.5, o.z); yield* d.leap(o.x - 0.15, 0.68, o.z, 0.45); yield* d.stay(0.9, (p) => { d.c.a += 0.07; p.walk = 0.5; }); yield* d.front(rand(6, 9), (p, t) => { p.loaf = 1; p.eye = t % 5 < 3.6 ? 1 : 0; p.hz = 0.1; p.tail = 1.2; }); yield* d.leap(o.x - 1.6, 0, o.z, 0.45); },
+  *hbed(d, o) { yield* d.go(o.x + 1.65, o.z); yield* d.leap(o.x, 0.7, o.z, 0.5); const { c } = d; yield* d.stay(2, (p, t) => { p.paw[Math.floor(t * 3) % 2] = 0.5; p.hx = 0.25; p.eye = 2; }); let z = 0; yield* d.front(rand(7, 10), (p, t) => { p.loaf = 1; p.eye = 1; p.hx = 0.28; p.hz = 0.12; p.tail = 0.8; if (t > z) { z = t + 1.1; d.spark('zed', c.x + 0.45, 1.7, c.z + 0.3, [0.16, 0.42, 0], 1.7, 2.6); } }); yield* d.leap(o.x + 1.7, 0, o.z, 0.5); },
+  *meal(d, o) { yield* d.go(o.x - 0.2, o.z + 0.75); yield* d.face(o.x - 0.25, o.z - 0.2); yield* d.stay(rand(3.5, 5), (p, t) => { p.crouch = 0.5; p.hx = 0.62 + Math.sin(t * 11) * 0.08; p.hy = 0; p.eye = 2; p.tail = 6; }); yield* PLAY.wash(d); },
   *call(d) { const [x, z] = d.goal; yield* d.go(x, z, 0.1, 1.6); yield* d.front(1.4, (p) => { p.sit = 1; p.eye = 2; p.tail = 8; }); d.love(2); },
 };

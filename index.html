@@ -114,10 +114,11 @@ h1 b{font-weight:400;color:#ffc2cb}h1 i{font-style:normal;color:#ffe48d}
 <style>
 #room{padding:10px 10px 0;gap:8px;background:#fdeedd}
 #room .coin{margin:0}#room .bar b{font-size:22px;margin:0 auto;font-weight:400}
-#denview{flex:1 1 0;width:100%;min-height:200px;border:var(--line);border-radius:26px;touch-action:none;background:var(--milk)}
+#denbox{flex:1.35 1 0;width:100%;min-height:210px;position:relative}#denz,#denw{position:absolute;right:10px;bottom:10px;height:44px;padding:0 14px;border-radius:22px;background:var(--milk);border:var(--line);font-size:14px}#denw{right:auto;left:10px}#room.big1{padding-bottom:12px}#room.big1>*:not(.bar):not(#denbox){display:none!important}
+#denview{display:block;width:100%;height:100%;border:var(--line);border-radius:26px;touch-action:none;background:var(--milk)}
 .tabs{display:flex;gap:6px}.tabs button{flex:1;min-height:44px;border-radius:17px;border:var(--line);background:var(--milk);padding:0 4px}.tabs button[aria-selected=true]{background:var(--coral)}
 .who{display:flex;gap:6px;overflow-x:auto;flex:none;padding-bottom:2px}.who button{flex:none;min-height:44px;padding:0 13px;border-radius:99px;border:2px solid #cbb9a5;background:#fff}.who button[aria-pressed=true]{border:var(--line);background:var(--gold)}
-#goods{height:35dvh;overflow-y:auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;align-content:start;padding:4px 2px 8px}
+#goods{height:28dvh;overflow-y:auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;align-content:start;padding:4px 2px 8px}
 #goods button{white-space:pre-line;border-radius:18px;border:2px solid #dccbb5;background:#fff;padding:4px 2px 6px;font-size:13px;line-height:1.2;display:grid;justify-items:center;align-content:start;position:relative}
 #goods canvas{width:58px;height:58px;object-fit:contain}
 #goods .on{border:var(--line);background:#fff2bd}#goods .sel{border:var(--line);background:#ffe3e8}#goods .far canvas{opacity:.28}
@@ -127,7 +128,7 @@ h1 b{font-weight:400;color:#ffc2cb}h1 i{font-style:normal;color:#ffe48d}
 </style>
 <main id="room" class="screen" hidden>
   <div class="bar"><button class="ico" id="denback" aria-label="もどる"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4 7 12l8 8"/></svg></button><b class="pop">もちゃのおへや</b><div class="coin"><span id="coinface2" style="display:contents"></span><span id="coins2">0</span></div></div>
-  <canvas id="denview" role="img" aria-label="もちゃの部屋。家具はタップで遊び、つまむと動かせる"></canvas>
+  <div id="denbox"><canvas id="denview" role="img" aria-label="もちゃの部屋。家具はタップで遊び、つまむと動かせる"></canvas><button id="denw">ひろげる</button><button id="denz">もちゃを追う</button></div>
   <div class="tabs" role="tablist" id="tabs"></div>
   <div class="who" id="who"></div>
   <div id="goods"></div>

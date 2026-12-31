@@ -8,7 +8,7 @@ import { VOICE } from './voice.js';
 import { WEAR, SLOT } from './wear.js';
 import { KEY, TESTKEY, OLD, read, write, pack, unpack, cloud, push } from './save.js';
 import * as STORY from './story.js';
-import { Room, PALS, WALL, FLOOR, GOODS, thumb } from './room.js';
+import { Room, widen, PALS, WALL, FLOOR, GOODS, thumb } from './room.js';
 
 const $ = (id) => document.getElementById(id), calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 // 演出の軽さ。0=きれい 1=ふつう 2=かるい。「自動」では、画面の小さい機種（iPhone SE・12 mini など）は軽めから始め、カクついたら1段ずつ下げて覚える
@@ -576,13 +576,13 @@ let den = null, denWait = null;
 const denUp = () => (denWait ??= (async () => {
   try { if (no3d) throw 0; const { Den } = await import('./room3.js'); den = new Den($('denview')); }
   catch (e) { if (e) console.warn(e); const a = $('denview'), b = a.cloneNode(); a.replaceWith(b); den = new Room(b); }
-  den.onMove = () => { store(); }; den.onCat = () => { play.pop(4); }; den.onPlay = (k) => { play.tap(); if (!pick) $('info').textContent = k === 'owner' ? 'かいぬしに、なでてもらいに行くよ' : `${GOODS[k].name}で遊ぶみたい！`; };
+  den.onMove = () => { store(); }; den.onCat = () => { play.pop(4); }; den.onPlay = (k) => { play.tap(); if (!pick) $('info').textContent = k === 'owner' ? 'かいぬしに、なでてもらいに行くよ' : { sofa: 'ソファで、ひとやすみ', hbed: 'かいぬしのベッドで、おひるね', meal: 'ごはんを食べに行くよ' }[k] || `${GOODS[k].name}で遊ぶみたい！`; };
 })());
 let tab = 'wear', who = 'mocha', pick = null, trial = null;
 const TAB = { wear: 'ふく', pals: 'ともだち', goods: 'かぐ', wall: 'もよう' };
 // まだ持っていない物は、買う前に部屋で試せる
 const view = () => {
-  if (!den) return; const wear = { ...S.wear }; let st = S.room; trial = null;
+  if (widen(S.room)) store(); if (!den) return; const wear = { ...S.wear }; let st = S.room; trial = null;
   if (pick && tab === 'wear') wear[who] = { ...wear[who], [WEAR[pick].slot]: pick };
   if (pick && tab === 'goods') st = trial = { ...S.room, items: { ...S.room.items, [pick]: [...GOODS[pick].at] } };
   if (pick && tab === 'wall') { const [k, id] = pick.split(':'); st = { ...S.room, [k]: id }; }
@@ -618,8 +618,11 @@ $('buy').onclick = () => {
   const id = who; pick = null; play.buy(); store(); shop(); den?.cheer(tab === 'wear' ? id : 'mocha');
 };
 let denFrom = 0;
-const goDen = (from) => { denFrom = from; play.tap(); wake(); pick = null; $('home').hidden = $('town').hidden = true; $('room').hidden = false; shop(); denUp().then(() => { if ($('room').hidden) return; den.quality?.(town ? town.q : 2); den.fit(); view(); }); };
+const goDen = (from) => { denFrom = from; play.tap(); wake(); pick = null; $('home').hidden = $('town').hidden = true; $('room').hidden = false; wide(false); shop(); denUp().then(() => { if ($('room').hidden) return; den.quality?.(town ? town.q : 2); den.fit(); view(); }); };
 $('den').onclick = () => goDen(0);
+$('denz').onclick = () => { if (!den?.look) return; play.tap(); den.zoomTo = den.zoomTo > 0.75 ? 0.42 : 1; }; // 間取り全体 ⇔ もちゃを追いかける
+const wide = (on) => { $('room').classList.toggle('big1', on); $('denw').textContent = on ? 'もようがえ' : 'ひろげる'; den?.fit(); }; $('denw').onclick = () => { play.tap(); if (pick) { pick = null; shop(); } wide(!$('room').classList.contains('big1')); }; // 下の一覧をしまって、部屋を大きく見る
+setInterval(() => { if (den?.look && !$('room').hidden) { const s = den.zoomTo > 0.75 ? 'もちゃを追う' : '部屋ぜんぶ'; if ($('denz').textContent !== s) $('denz').textContent = s; } }, 250);
 $('denback').onclick = () => { play.tap(); store(); if (denFrom) goTown(); else home(); };
 addEventListener('resize', () => { if (!$('room').hidden) den?.fit(); if (!$('town').hidden) town?.fit(); });
 
