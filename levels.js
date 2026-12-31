@@ -75,5 +75,5 @@ let last = null;
 export function level(n) {
   if (last?.n === n) return last;
   const b = base(n), at = (b - FIRST) * 3, C = small ? CODE_S : CODE, s = b < FIRST ? easy(b, small) : build(b, NUM(C[at]) * 64 + NUM(C[at + 1]), small);
-  return (last = { belt: [], ...s, n, v: small ? 4 : 3, moves: b < FIRST ? (small ? EASY_S : EASY)[b - 1] : NUM(C[at + 2]), rank: rankOf(n), hard: rankOf(n) > 1 });
+  return (last = { belt: [], ...s, n, v: small ? 5 : 3, moves: b < FIRST ? (small ? EASY_S : EASY)[b - 1] : NUM(C[at + 2]), rank: rankOf(n), hard: rankOf(n) > 1 });
 }
