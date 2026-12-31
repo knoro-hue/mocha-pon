@@ -1,11 +1,17 @@
 // アルバイト「おむかえ係」の画面。ルールは jam.js。
-// 車と小物は3Dの形にセル画ふうの色を塗り、お客さんの猫は手描きの絵を立てて並べる（1回でまとめて描くので軽い）。地面は1枚の絵
+// 車・小物・お客さんの猫は、3Dの形にセル画ふうの色を塗る。猫は同じ形を1回でまとめて描くので軽い。地面は1枚の絵
 import * as T from './lib/three.js';
-import { Game, LOT, LOOP, VIP, SIZES, GRID, TURN, spin, unspin, getJob, loopPoint, DIRS } from './jam.js';
+import { Game, LOT, LOOP as RULE, VIP, SIZES, GRID, TURN, spin, unspin, getJob, DIRS } from './jam.js';
 import { play } from './sound.js';
-import { drawCat, dyed } from './art.js';
 export const HUE = ['#ff5fae', '#ffd02b', '#3fcf4a', '#2f86ff', '#9b55f5', '#ff8f2a', '#f0403c', '#35d5ea', '#a5643a'];
-const INK = '#4a3340', ROAD = -LOT.Z - 1.25, PARK = ROAD - 2.0, SIDE = 5.75, LEAN = 0.2;
+// 見せる時の輪。ルールの輪（jam.js）より曲がり角を大きくして、内側の猫どうしがぶつからないようにする
+const LOOP = { ...RULE, hx: 1.6, r: 1.7, cz: -12.2, laneW: 0.45 };
+const loopPoint = (u) => {
+  const { hx, r, cz, P } = LOOP, a = 2 * RULE.hx, b = Math.PI * RULE.r; u = ((u % P) + P) % P; const far = u >= a + b, k = far ? -1 : 1; if (far) u -= a + b; // 後ろ半分は、前半分を半回転したもの
+  if (u < a) return { x: k * (-hx + (u / a) * 2 * hx), z: cz - k * r, tx: k, tz: 0 }; const t = ((u - a) / b) * Math.PI; return { x: k * (hx + Math.sin(t) * r), z: cz - k * Math.cos(t) * r, tx: k * Math.cos(t), tz: k * Math.sin(t) };
+};
+const zig = (l) => (l & 1 ? 0.165 : -0.165); // となりの列とは互い違いに並べる
+const INK = '#4a3340', ROAD = -LOT.Z - 1.25, PARK = ROAD - 2.0, SIDE = 5.75, LEAN = 0.2, CAT = 1.2; // CAT=お客さんの大きさ
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches, ease = (t) => t * t * (3 - 2 * t), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const slotX = (s) => (s === VIP ? -4.62 : -3.3 + s * 1.32);
 const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255), mix = (a, b, t) => { const A = rgb(a), B = rgb(b); return '#' + A.map((v, i) => Math.round((v + (B[i] - v) * t) * 255).toString(16).padStart(2, '0')).join(''); };
@@ -55,18 +61,40 @@ const W = 0.8, carShape = (size, col) => {
 // 屋根の矢印（白＋こい縁）と「？」
 const mark = (hidden) => texture(canvas(256, 128, (g) => { g.lineJoin = g.lineCap = 'round'; if (hidden) { g.font = '900 118px "Zen Maru Gothic",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 16; g.strokeStyle = '#2b2233'; g.strokeText('?', 128, 68); g.fillStyle = '#fff'; g.fillText('?', 128, 68); return; } const p = () => { g.beginPath(); g.moveTo(28, 46); g.lineTo(138, 46); g.lineTo(138, 14); g.lineTo(232, 64); g.lineTo(138, 114); g.lineTo(138, 82); g.lineTo(28, 82); g.closePath(); }; p(); g.lineWidth = 20; g.strokeStyle = 'rgba(60,36,56,.6)'; g.stroke(); g.lineWidth = 8; g.strokeStyle = '#fff'; g.stroke(); g.fillStyle = '#fff'; g.fill(); }));
 
-// ---- お客さんの猫。パズルや町と同じ猫の絵（art.js の drawCat）を、毛色だけ染めて使う。色ごとに2コマ ----
-const CW = 160, CH = 144, COLS = 7;
-const catArt = (hue) => {
-  const out = []; dyed({ eye: '#c9b04e', base: mix(hue, '#ffffff', 0.66), patch: hue, dark: mix(hue, '#4a1f3c', 0.3), shade: mix(hue, '#ffffff', 0.45), tail: hue, ear: hue }, () => { for (const k of [-1, 1]) out.push(canvas(CW, CH, (g) => { g.translate(76, 134); g.scale(50, 50); drawCat(g, 'dye', { squash: k * 0.025, tail: k, tilt: k * 0.03 }); })); });
-  return out.map((c) => canvas(CW, CH, (g) => { const m = canvas(CW, CH, (q) => { q.drawImage(c, 0, 0); q.globalCompositeOperation = 'source-in'; q.fillStyle = '#41322d'; q.fillRect(0, 0, CW, CH); }); for (let i = 0; i < 12; i++) g.drawImage(m, Math.cos(i * 0.5236) * 2.6, Math.sin(i * 0.5236) * 2.6); g.drawImage(c, 0, 0); })); // 群れでも見分けられるよう、外の線を太くする
+// ---- お客さんの猫。2本足で歩く3Dの形を1つだけ作り、場所・向き・毛色・足の動きを1匹ずつ渡して、まとめて描く ----
+// kind: 0=決まった色 1=毛色 2=うすい毛色 3=こい毛色 / part: 0体 1,2足 3,4手 5頭 6しっぽ。+z が前
+const catShape = () => {
+  const P = [], Q = [], WH = '#ffffff', add = (g, kind, part, x, y, z, col = WH, gloss = 0) => P.push([g, col, x, y, z, gloss, kind, part]), big = (...a) => { add(...a); Q.push(P.at(-1)); };
+  big(ball(0.15, 1, 1.12, 0.86), 1, 0, 0, 0.225, 0); add(ball(0.115, 1, 1.05, 0.6, 1), 2, 0, 0, 0.21, 0.066);
+  for (const k of [-1, 1]) {
+    const L = k < 0 ? 1 : 2, A = k < 0 ? 3 : 4; big(ball(0.062, 0.95, 1.25, 1.2, 1), 2, L, k * 0.07, 0.07, 0.012); big(ball(0.05, 0.9, 1.65, 0.95, 1), 1, A, k * 0.142, 0.235, 0.03);
+    big(cone(0.078, 0.15, 7).scale(1, 1, 0.62).rotateZ(-k * 0.3), 1, 5, k * 0.118, 0.625, -0.005); add(cone(0.046, 0.1, 5).scale(1, 1, 0.4).rotateZ(-k * 0.3), 0, 5, k * 0.114, 0.612, 0.034, '#ffb9c8');
+    const face = (g, x, y, z) => g.rotateX(-y * 1.6).rotateY(x * 4.4).translate(x, 0.475 + y, z); // 顔の丸みにそわせる
+    add(face(new T.CircleGeometry(0.036, 12).scale(0.86, 1.12, 1), k * 0.083, -0.008, 0.168), 0, 5, 0, 0, 0, '#3a2830'); add(face(new T.CircleGeometry(0.0135, 8), k * 0.083 + 0.01, 0.008, 0.173), 0, 5, 0, 0, 0, WH); add(face(new T.CircleGeometry(0.03, 9).scale(1.2, 0.7, 1), k * 0.132, -0.058, 0.139), 0, 5, 0, 0, 0, '#ff9fb4');
+  }
+  big(ball(0.195, 1.02, 0.87, 0.88), 1, 5, 0, 0.475, 0); add(ball(0.135, 1.12, 0.68, 0.8, 2), 2, 5, 0, 0.42, 0.07); add(new T.CircleGeometry(0.017, 6).scale(1.25, 0.8, 1), 0, 5, 0, 0.44, 0.181, '#e8687e');
+  add(new T.BoxGeometry(0.014, 0.026, 0.004), 0, 5, 0, 0.422, 0.179, '#5a3a40'); for (const k of [-1, 0, 1]) add(ball(0.03, 0.55, 0.5, 1.9, 0), 3, 5, k * 0.052, 0.628 - Math.abs(k) * 0.012, 0.045); // 口とおでこのしま
+  [[0.13, -0.155, 0.05], [0.2, -0.205, 0.047], [0.285, -0.205, 0.043]].forEach(([y, z, r], i) => big(ball(r, 1, 1.15, 1, 1), i === 2 ? 2 : 1, 6, 0, y, z));
+  const extra = (g, L) => { const K = [], R = []; for (const [q, , , , , , kind, part] of L) { const n = q.index ? q.index.count : q.attributes.position.count; for (let i = 0; i < n; i++) K.push(kind), R.push(part); } g.setAttribute('kind', new T.Float32BufferAttribute(K, 1)); g.setAttribute('part', new T.Float32BufferAttribute(R, 1)); return g; };
+  return { g: extra(fuse(P), P), o: extra(smooth(fuse(Q)), Q) };
 };
-const atlas = () => canvas(CW * COLS, CH * 3, (g) => {
+const POSE = `attribute float kind,part;attribute vec4 at,act;attribute vec3 hue;attribute float roll;
+vec3 rx(vec3 p,float a){float c=cos(a),s=sin(a);return vec3(p.x,c*p.y-s*p.z,s*p.y+c*p.z);}vec3 ry(vec3 p,float a){float c=cos(a),s=sin(a);return vec3(c*p.x+s*p.z,p.y,c*p.z-s*p.x);}vec3 rz(vec3 p,float a){float c=cos(a),s=sin(a);return vec3(c*p.x-s*p.y,s*p.x+c*p.y,p.z);}
+vec3 turn(vec3 p,float o){float s=sin(act.x)*act.y;vec3 v;
+if(part>5.5){v=vec3(0.,.12,-.13)*o;p=ry(p-v,sin(act.x*.5)*.45)+v;}
+else if(part>4.5){v=vec3(0.,.37,0.)*o;p=ry(rx(rz(p-v,s*.07),-.5),act.z)+v;}
+else if(part>2.5){float k=part>3.5?1.:-1.;v=vec3(k*.12,.31,.01)*o;p=rz(rx(p-v,k*s*.95),k*.3)+v;}
+else if(part>.5){float k=part>1.5?1.:-1.;v=vec3(0.,.17,0.)*o;p=rx(p-v,-k*s*.85)+v;}
+v=vec3(0.,.3,0.)*o;p=rz(p-v,roll+s*.05)+v;return ry(p,at.w);}
+vec3 stand(vec3 p){return turn(p,1.)*act.w+at.xyz+vec3(0.,abs(cos(act.x))*.035*act.y,0.);}`;
+const CATV = POSE + 'attribute vec3 tint;attribute float gloss;varying vec3 vC,vN,vV;varying float vG;void main(){vC=kind<.5?tint:kind<1.5?hue:kind<2.5?mix(hue,vec3(1.),.74):mix(hue,vec3(.29,.12,.24),.34);vG=gloss;vec3 w=stand(position);vN=normalize(turn(normal,0.));vV=normalize(cameraPosition-w);gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}';
+const CATL = POSE + 'uniform float w;void main(){vec3 p=stand(position)+normalize(turn(normal,0.))*w;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}';
+const CW = 160, CH = 144, COLS = 3, SMOKE = 18; // けむり・星・影の絵
+const atlas = () => canvas(CW * COLS, CH, (g) => {
   const at = (i, f) => { g.save(); g.beginPath(); g.rect((i % COLS) * CW, Math.floor(i / COLS) * CH, CW, CH); g.clip(); g.translate((i % COLS) * CW, Math.floor(i / COLS) * CH); f(); g.restore(); };
-  HUE.forEach((c, i) => catArt(c).forEach((v, s) => at(i * 2 + s, () => g.drawImage(v, 0, 0))));
-  at(18, () => { g.translate(16, -10); g.fillStyle = '#fff'; g.strokeStyle = '#b9a9c6'; g.lineWidth = 5; for (const p of [1, 0]) for (const [x, y, r] of [[44, 92, 26], [82, 96, 24], [64, 70, 28]]) { g.beginPath(); g.arc(x, y, r, 0, 7); p ? g.stroke() : g.fill(); } }); // けむり
-  at(19, () => { g.translate(80, 72); g.beginPath(); for (let i = 0; i < 10; i++) { const a = i * 0.6283 - 1.571, r = i % 2 ? 24 : 54; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.closePath(); g.lineJoin = 'round'; g.lineWidth = 9; g.strokeStyle = '#c77a1e'; g.stroke(); g.fillStyle = '#ffe14f'; g.fill(); g.fillStyle = '#fffbd6'; g.beginPath(); g.ellipse(-12, -12, 9, 6, -0.6, 0, 7); g.fill(); }); // 星
-  at(20, () => { g.fillStyle = 'rgba(70,45,90,.34)'; g.beginPath(); g.ellipse(80, 72, 76, 68, 0, 0, 7); g.fill(); }); // 影
+  at(0, () => { g.translate(16, -10); g.fillStyle = '#fff'; g.strokeStyle = '#b9a9c6'; g.lineWidth = 5; for (const p of [1, 0]) for (const [x, y, r] of [[44, 92, 26], [82, 96, 24], [64, 70, 28]]) { g.beginPath(); g.arc(x, y, r, 0, 7); p ? g.stroke() : g.fill(); } }); // けむり
+  at(1, () => { g.translate(80, 72); g.beginPath(); for (let i = 0; i < 10; i++) { const a = i * 0.6283 - 1.571, r = i % 2 ? 24 : 54; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.closePath(); g.lineJoin = 'round'; g.lineWidth = 9; g.strokeStyle = '#c77a1e'; g.stroke(); g.fillStyle = '#ffe14f'; g.fill(); g.fillStyle = '#fffbd6'; g.beginPath(); g.ellipse(-12, -12, 9, 6, -0.6, 0, 7); g.fill(); }); // 星
+  at(2, () => { g.fillStyle = 'rgba(70,45,90,.34)'; g.beginPath(); g.ellipse(80, 72, 76, 68, 0, 0, 7); g.fill(); }); // 影
 });
 
 // ---- 地面の絵（駅前広場） ----
@@ -74,7 +102,7 @@ const GX = 18, GZ0 = -27, GZ1 = 12, PX = 72;
 const loopPath = (g, out) => { const { hx, r, cz } = LOOP, R = r + out; g.beginPath(); g.moveTo(-hx, cz - R); g.lineTo(hx, cz - R); g.arc(hx, cz, R, -Math.PI / 2, Math.PI / 2); g.lineTo(-hx, cz + R); g.arc(-hx, cz, R, Math.PI / 2, Math.PI * 1.5); g.closePath(); };
 // 行列の道。輪の入口から外へ出て、画面の両はしを上へのぼる
 const LANE = [-1, 1].map((k) => { const P = [], e = loopPoint(LOOP.entry[k < 0 ? 0 : 1]), a = [e.x, e.z], b = [k * 4.55, LOOP.cz - 0.35], c = [k * 4.6, LOOP.cz - 3.2], d = [k * 4.35, -30]; for (let i = 0; i <= 24; i++) { const t = i / 24, u = 1 - t; P.push([u * u * a[0] + 2 * u * t * b[0] + t * t * c[0], u * u * a[1] + 2 * u * t * b[1] + t * t * c[1]]); } for (let i = 1; i <= 20; i++) P.push([c[0] + ((d[0] - c[0]) * i) / 20, c[1] + ((d[1] - c[1]) * i) / 20]); const L = [0]; for (let i = 1; i < P.length; i++) L.push(L[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])); return { P, L }; });
-const lanePoint = (s, d) => { const { P, L } = LANE[s]; let i = 1; while (i < L.length - 1 && L[i] < d) i++; const u = (d - L[i - 1]) / (L[i] - L[i - 1]), a = P[i - 1], b = P[i], l = L[i] - L[i - 1]; return { x: a[0] + (b[0] - a[0]) * u, z: a[1] + (b[1] - a[1]) * u, nx: -(b[1] - a[1]) / l, nz: (b[0] - a[0]) / l }; };
+const lanePoint = (s, d) => { const { P, L } = LANE[s]; let i = 1; while (i < L.length - 1 && L[i] < d) i++; const u = (d - L[i - 1]) / (L[i] - L[i - 1]), a = P[i - 1], b = P[i], l = L[i] - L[i - 1]; return { x: a[0] + (b[0] - a[0]) * u, z: a[1] + (b[1] - a[1]) * u, nx: -(b[1] - a[1]) / l, nz: (b[0] - a[0]) / l, fx: (a[0] - b[0]) / l, fz: (a[1] - b[1]) / l }; };
 const ground = () => canvas(GX * PX, (GZ1 - GZ0) * PX, (g) => {
   g.scale(PX, PX); g.translate(GX / 2, -GZ0); g.lineJoin = g.lineCap = 'round'; let seed = 7; const R = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   g.fillStyle = '#f7e3c6'; g.fillRect(-9, GZ0, 18, 39); for (let z = GZ0; z < ROAD; z++) for (let x = -9; x < 9; x++) { const v = R(); g.fillStyle = (x + z) & 1 ? '#f3dab8' : v > 0.8 ? '#fbeed6' : '#f8e6cb'; g.beginPath(); g.roundRect(x + 0.03, z + 0.03, 0.94, 0.94, 0.1); g.fill(); g.strokeStyle = 'rgba(196,146,104,.32)'; g.lineWidth = 0.035; g.beginPath(); g.moveTo(x + 0.08, z + 0.97); g.lineTo(x + 0.97, z + 0.97); g.lineTo(x + 0.97, z + 0.08); g.stroke(); }
@@ -102,7 +130,7 @@ export class Job {
     this.scene = new T.Scene(); this.cam = new T.PerspectiveCamera(22, 1, 4, 120); this.cel = cel(); this.ink = line(); this.thin = line(0.035); this.shapes = {}; this.time = 0; this.g = null;
     const G = texture(ground()); G.anisotropy = 4; const fl = new T.Mesh(new T.PlaneGeometry(GX, GZ1 - GZ0).rotateX(-Math.PI / 2), paint(G, { transparent: false, depthWrite: true })); fl.position.z = (GZ0 + GZ1) / 2; fl.renderOrder = -9; this.scene.add(fl);
     document.fonts?.load('900 42px "Zen Maru Gothic"').then(() => { G.image = ground(); G.needsUpdate = true; }).catch(() => 0);
-    this.props(); this.arrow = paint(mark(false)); this.what = paint(mark(true)); this.sheet = texture(atlas()); this.crowd(720); this.world = new T.Group(); this.scene.add(this.world);
+    this.props(); this.arrow = paint(mark(false)); this.what = paint(mark(true)); this.sheet = texture(atlas()); this.crowd(420); this.cats(420); this.world = new T.Group(); this.scene.add(this.world);
     const sh = canvas(128, 128, (g) => { const q = g.createRadialGradient(64, 64, 30, 64, 64, 62); q.addColorStop(0, 'rgba(58,36,84,.5)'); q.addColorStop(0.75, 'rgba(58,36,84,.42)'); q.addColorStop(1, 'rgba(58,36,84,0)'); g.fillStyle = q; g.fillRect(0, 0, 128, 128); }); this.shadow = paint(texture(sh)); this.sq = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
     cv.addEventListener('pointerdown', (e) => { e.preventDefault(); this.press(e.clientX, e.clientY); }); addEventListener('resize', () => this.fit()); new ResizeObserver(() => this.fit()).observe(cv);
   }
@@ -114,21 +142,32 @@ export class Job {
     // 街灯と植木
     for (const k of [-1, 1]) { const x = k * 5.35, z = PARK - 2.35; this.model([[tube(0.34, 0.34), '#f4e6ee', 0, 0.17, 0, 0.3], [ball(0.38, 1, 0.95, 1), '#5fbf58', 0, 0.58, 0, 0.2], [ball(0.25, 1, 0.9, 1), '#86da70', -0.08, 0.82, 0.05, 0.3], ...[[0.2, 0.62, 0.3, '#ff8fb0'], [-0.24, 0.55, 0.27, '#ffe066'], [0.02, 0.78, 0.33, '#ffffff']].map(([a, b, c, h]) => [ball(0.065, 1, 1, 1, 1), h, a, b, c])], x, z); }
   }
-  // 猫の群れ・けむり・星・影。絵を立てた板を1つの形にまとめて、奥から描く
+  // けむり・星・影。絵の板を1つの形にまとめて、奥から描く
   crowd(max) {
     const g = new T.BufferGeometry(); this.cp = new Float32Array(max * 18); this.cu = new Float32Array(max * 12); g.setAttribute('position', new T.Float32BufferAttribute(this.cp, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(this.cu, 2)); this.cp = g.attributes.position.array; this.cu = g.attributes.uv.array; this.cg = g; this.cmax = max; this.mob = new T.Mesh(g, paint(this.sheet)); this.mob.frustumCulled = false; this.mob.renderOrder = 5; this.scene.add(this.mob); this.list = []; this.bits = [];
+  }
+  // 猫の群れ。1匹ずつの値は D に入れて、形は使いまわす
+  cats(max) {
+    const S = catShape(), D = (this.D = { max, n: 0 }), one = {}; for (const [k, n] of [['at', 4], ['act', 4], ['hue', 3], ['roll', 1]]) { const a = (one[k] = new T.Float32BufferAttribute(new Float32Array(max * n), n)); a.isInstancedBufferAttribute = true; a.meshPerAttribute = 1; D[k] = a; }
+    D.G = [S.g, S.o].map((g) => { g.isInstancedBufferGeometry = true; g.instanceCount = 0; for (const k in one) g.setAttribute(k, one[k]); return g; }); this.tone = HUE.map(rgb);
+    const add = (g, m) => { const o = new T.Mesh(g, m); o.frustumCulled = false; this.scene.add(o); }; add(S.g, new T.ShaderMaterial({ vertexShader: CATV, fragmentShader: FRAG, uniforms: { lit: { value: 0 } } })); add(S.o, new T.ShaderMaterial({ vertexShader: CATL, fragmentShader: this.ink.fragmentShader, uniforms: { w: { value: 0.017 } }, side: 1 }));
+  }
+  // c=色 yaw=体の向き walk=足ぶみの大きさ。顔は少しだけこちらへ向ける
+  cat(c, x, y, z, yaw, step, walk, s = CAT, roll = 0) {
+    const D = this.D, i = D.n; if (i >= D.max || z < this.far) return; D.n++; const r = Math.atan2(Math.sin(-yaw), Math.cos(-yaw)), q = Math.abs(r), look = Math.sign(r) * Math.min(q, 1.05) * clamp((3 - q) / 0.9); D.at.array.set([x, y, z, yaw], i * 4); D.act.array.set([step, walk, look, s], i * 4); D.hue.array.set(this.tone[c], i * 3); D.roll.array[i] = roll;
   }
   put(i, x, y, z, s = 1, sx = 1, a = 0) { this.list.push([i, x, y, z, s, sx, a]); }
   flush() {
     const L = this.list, P = this.cp, U = this.cu, c = this.cam, sn = Math.sin(this.pitch), cs = Math.cos(this.pitch); L.sort((a, b) => (a[0] === 20) - (b[0] === 20) && (a[0] === 20 ? -1 : 1) || a[3] - b[3]); const n = Math.min(L.length, this.cmax); void c;
-    for (let i = 0; i < n; i++) { const [k, x, y, z, s, q, rot] = L[i], flat = k === 20, w = (flat ? 0.33 : 0.54) * s * q, h = (flat ? 0.33 : 0.97) * s, uy = flat ? 0 : cs, uz = flat ? 1 : -sn, C = Math.cos(rot), S = Math.sin(rot), V = (a, b, o) => { const A = a * C - (b - h / 2) * S * (flat ? 0 : 1), B = flat ? b - h / 2 : (a * S + (b - h / 2) * C) + h / 2; P[o] = x + A; P[o + 1] = y + B * uy + (flat ? 0.02 : 0); P[o + 2] = z + (flat ? -B * 1.4 : B * uz); }, u0 = (k % COLS) / COLS + 0.002, u1 = u0 + 1 / COLS - 0.004, v1 = 1 - Math.floor(k / COLS) / 3 - 0.002, v0 = v1 - 1 / 3 + 0.004, o = i * 18, e = i * 12; V(-w, 0, o); V(w, 0, o + 3); V(w, h, o + 6); V(-w, 0, o + 9); V(w, h, o + 12); V(-w, h, o + 15); U.set([u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1], e); }
-    this.cg.setDrawRange(0, n * 6); this.cg.attributes.position.needsUpdate = this.cg.attributes.uv.needsUpdate = true; this.list = [];
+    for (let i = 0; i < n; i++) { const [k, x, y, z, s, q, rot] = L[i], flat = k === 20, w = (flat ? 0.33 : 0.54) * s * q, h = (flat ? 0.33 : 0.97) * s, uy = flat ? 0 : cs, uz = flat ? 1 : -sn, C = Math.cos(rot), S = Math.sin(rot), V = (a, b, o) => { const A = a * C - (b - h / 2) * S * (flat ? 0 : 1), B = flat ? b - h / 2 : (a * S + (b - h / 2) * C) + h / 2; P[o] = x + A; P[o + 1] = y + B * uy + (flat ? 0.02 : 0); P[o + 2] = z + (flat ? -B * 1.4 : B * uz); }, u0 = (k - SMOKE) / COLS + 0.002, u1 = u0 + 1 / COLS - 0.004, v1 = 1 - 0.002, v0 = 0.002, o = i * 18, e = i * 12; V(-w, 0, o); V(w, 0, o + 3); V(w, h, o + 6); V(-w, 0, o + 9); V(w, h, o + 12); V(-w, h, o + 15); U.set([u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1], e); }
+    this.cg.setDrawRange(0, n * 6); this.cg.attributes.position.needsUpdate = this.cg.attributes.uv.needsUpdate = true; this.list = []; const D = this.D; for (const g of D.G) g.instanceCount = D.n; for (const k of ['at', 'act', 'hue', 'roll']) D[k].needsUpdate = true; D.n = 0;
   }
   fit() {
     const b = this.cv.getBoundingClientRect(); if (!b.width || !b.height) return; this.r.setPixelRatio(Math.min(2, devicePixelRatio || 1)); this.r.setSize(b.width, b.height, false); const c = this.cam; c.aspect = b.width / b.height; this.pitch = 0.98;
     // 下はボタンの上に駐車場の手前のはし、横は駐車場の幅。はみ出す分は行列の奥が見える
-    const t = Math.tan((c.fov * Math.PI) / 360), low = LOT.Z + 0.35, high = LOOP.cz - LOOP.r - 2.3, pad = 98 / b.height; let d = 5.75 / (t * c.aspect), z = 0; const set = () => { c.position.set(0, Math.sin(this.pitch) * d, z + Math.cos(this.pitch) * d); c.lookAt(0, 0, z); c.updateProjectionMatrix(); c.updateMatrixWorld(); }, Y = (w) => (1 - new T.Vector3(0, 0, w).project(c).y) / 2;
+    const t = Math.tan((c.fov * Math.PI) / 360), low = LOT.Z + 0.35, high = -15.6, pad = 98 / b.height; let d = 5.75 / (t * c.aspect), z = 0; const set = () => { c.position.set(0, Math.sin(this.pitch) * d, z + Math.cos(this.pitch) * d); c.lookAt(0, 0, z); c.updateProjectionMatrix(); c.updateMatrixWorld(); }, Y = (w) => (1 - new T.Vector3(0, 0, w).project(c).y) / 2;
     for (let k = 0; k < 6; k++) { for (let i = 0; i < 12; i++) { set(); z += (Y(low) - (1 - pad)) * d * 0.42; } set(); if (Y(high) < 62 / b.height) d *= 1.05; else break; }
+    this.far = -12; while (this.far > -29 && Y(this.far) > -0.02) this.far -= 0.5; // これより奥の猫は見えないので描かない
   }
   start(n) {
     this.n = n; this.stage = getJob(n); this.g = new Game(this.stage); this.done = false; this.tool = null; this.fast = 1; this.fly = []; this.bits = []; this.shift = [0, 0]; this.join = {}; this.world.clear(); this.idle = 0; this.v = this.g.vehicles.map((v) => this.car(v)); this.pads = Array.from({ length: 8 }, (_, s) => this.pad(s)); this.fit(); this.on.hud();
@@ -177,7 +216,7 @@ export class Job {
   bit(k, x, y, z, s = 1, v = 1.4) { if (this.bits.length > 70 || (calm && this.bits.length > 6)) return; const a = Math.random() * 6.28, q = Math.random() * v; this.bits.push({ k, x: x + Math.cos(a) * 0.3, y, z: z + Math.sin(a) * 0.3, vx: Math.cos(a) * q, vy: k === 19 ? 2.4 + Math.random() * 2.4 : 0.7, vz: Math.sin(a) * q, l: 0, L: 0.45 + Math.random() * 0.35, s, r: Math.random() * 6 }); }
   frame(dt) {
     const g = this.g; if (!g) return; if (!this.done && !this.lock) dt *= this.fast || 1; this.time += dt; this.idle += dt; const t = this.time;
-    if (!this.done && !this.lock) for (const e of g.update(dt)) { if (e.type === 'feed') { this.shift[e.side]++; this.join[e.k] = { s: e.side, t: 0 }; continue; } const p = loopPoint(e.u), w = (e.lane - 1.5) * LOOP.laneW; this.fly.push({ c: e.color, id: e.id, x: p.x - p.tz * w, z: p.z + p.tx * w, t: 0 }); }
+    if (!this.done && !this.lock) for (const e of g.update(dt)) { if (e.type === 'feed') { this.shift[e.side]++; this.join[e.k] = { s: e.side, t: 0 }; continue; } const p = loopPoint(e.u + zig(e.lane)), w = (e.lane - 1.5) * LOOP.laneW; this.fly.push({ c: e.color, id: e.id, x: p.x - p.tz * w, z: p.z + p.tx * w, t: 0 }); }
     for (const o of this.v) {
       const v = o.v; if (o.gone) continue; const G = o.G; let hop = 0, sx = 1, sy = 1, tilt = 0;
       if (v.hidden && v.state === 'board' && g.canExit(v.id)) { this.dye(o); play.pop(3); for (let i = 0; i < 5; i++) this.bit(19, o.x, 0.7, o.z, 0.5); }
@@ -189,11 +228,11 @@ export class Job {
       if (this.tool === 'lift' && v.state === 'board') o.body.position.y += Math.abs(Math.sin(t * 6 + v.id)) * 0.1; else if (this.idle > 7 && !this.done && v.state === 'board' && g.canExit(v.id) && g.ring.includes(v.color)) o.body.position.y += Math.abs(Math.sin(t * 6)) * 0.16;
     }
     // お客さん：輪と、左右の行列
-    const { lanes: K, N, sp, laneW } = LOOP, go = this.done ? 0 : 1, START = 1.38, show = (c, x, z, a, h) => { this.put(20, x + 0.05, 0, z, 1); this.put(c * 2 + (Math.sin(a) > 0 ? 1 : 0), x, Math.abs(Math.sin(a)) * h, z + 0.12, 1, 1, Math.sin(a) * h * 0.8); };
-    for (let k = 0; k < N; k++) { const c = g.ring[k], J = this.join[k]; if (J && (J.t += dt / 0.28) >= 1) delete this.join[k]; if (c < 0) continue; const p = loopPoint((k + g.offset) * sp), q = J && J.t < 1 ? lanePoint(J.s, START) : null, u = q ? ease(J.t) : 1; for (let l = 0; l < K; l++) { const w = (l - 1.5) * laneW; let x = p.x - p.tz * w, z = p.z + p.tx * w; if (q) { const e = J.s ? -w : w; x = q.x + q.nx * e + (x - q.x - q.nx * e) * u; z = q.z + q.nz * e + (z - q.z - q.nz * e) * u; } show(c, x, z, t * 11 + k * 1.9, 0.06 * go); } }
+    const { lanes: K, N, sp, laneW } = LOOP, go = this.done ? 0 : 1, START = 1.78, show = (c, x, z, yaw, a, w) => { if (z > this.far) this.put(20, x + 0.04, 0, z, 0.74); this.cat(c, x, 0, z, yaw, a, w); };
+    for (let k = 0; k < N; k++) { const c = g.ring[k], J = this.join[k]; if (J && (J.t += dt / 0.28) >= 1) delete this.join[k]; if (c < 0) continue; for (let l = 0; l < K; l++) { const p = loopPoint((k + g.offset) * sp + zig(l)), q = J && J.t < 1 ? lanePoint(J.s, START - zig(l) * (J.s ? -1 : 1)) : null, u = q ? ease(J.t) : 1, w = (l - 1.5) * laneW; let x = p.x - p.tz * w, z = p.z + p.tx * w, yaw = Math.atan2(p.tx, p.tz); if (q) { const y0 = Math.atan2(q.fx, q.fz), dy = yaw - y0; yaw = y0 + Math.atan2(Math.sin(dy), Math.cos(dy)) * u; const e = J.s ? -w : w; x = q.x + q.nx * e + (x - q.x - q.nx * e) * u; z = q.z + q.nz * e + (z - q.z - q.nz * e) * u; } show(c, x, z, yaw, t * 13 + k * 1.9 + l * 0.8, go); } }
     // 左右の行列。1列＝同じ色の4匹
-    for (const s of [0, 1]) { this.shift[s] = Math.max(0, this.shift[s] - dt * Math.max(5, this.shift[s] * 7)); const Q = g.side[s], from = g.fed[s], n = Math.min(24, Q.length - from), walk = this.shift[s] > 0.02; for (let j = 0; j < n; j++) { const p = lanePoint(s, START + (j + this.shift[s]) * sp); for (let l = 0; l < K; l++) { const w = (l - 1.5) * laneW; show(Q[from + j], p.x + p.nx * w, p.z + p.nz * w, t * (walk ? 11 : 3) + j * 1.7, walk ? 0.06 : 0.02); } } }
-    for (const f of this.fly) { f.t += dt / 0.4; const o = this.v[f.id], u = clamp(f.t), P = o.G.position; this.put(f.c * 2 + 1, f.x + (P.x - f.x) * u, Math.sin(u * Math.PI) * 1.6 + u * 0.7, f.z + (P.z - f.z) * u + 0.4, 1.08 - u * 0.4, 1, Math.sin(u * 6) * 0.2); if (f.t >= 1) { o.pop = Math.max(o.pop, 0.5); if (o.v.count % 2 === 0) play.pop(Math.min(8, o.v.count >> 1)); if (g.boarded(f.id)) this.leave(o); } }
+    for (const s of [0, 1]) { this.shift[s] = Math.max(0, this.shift[s] - dt * Math.max(5, this.shift[s] * 7)); const Q = g.side[s], from = g.fed[s], n = Math.min(24, Q.length - from), walk = this.shift[s] > 0.02; for (let j = 0; j < n; j++) { for (let l = 0; l < K; l++) { const p = lanePoint(s, START + (j + this.shift[s]) * sp - zig(l)), w = (l - 1.5) * laneW; show(Q[from + j], p.x + p.nx * w, p.z + p.nz * w, Math.atan2(p.fx, p.fz), t * (walk ? 13 : 2.4) + j * 1.7 + l * 0.9, walk ? 1 : 0.16); } } }
+    for (const f of this.fly) { f.t += dt / 0.4; const o = this.v[f.id], u = clamp(f.t), P = o.G.position; this.cat(f.c, f.x + (P.x - f.x) * u, Math.sin(u * Math.PI) * 1.6 + u * 0.7, f.z + (P.z - f.z) * u, Math.atan2(P.x - f.x, P.z - f.z), u * 14, 1, CAT * (1.1 - u * 0.35), Math.sin(u * 6) * 0.25); if (f.t >= 1) { o.pop = Math.max(o.pop, 0.5); if (o.v.count % 2 === 0) play.pop(Math.min(8, o.v.count >> 1)); if (g.boarded(f.id)) this.leave(o); } }
     this.fly = this.fly.filter((f) => f.t < 1); this.bits = this.bits.filter((b) => (b.l += dt) < b.L); for (const b of this.bits) { b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; if (b.k === 19) b.vy -= 8 * dt; const u = b.l / b.L; this.put(b.k, b.x, b.y, b.z + 0.3, b.s * (b.k === 18 ? 0.5 + u * 0.6 - u * u * 0.8 : 1 - u * u), 1, b.k === 19 ? b.r + u * 4 : 0); }
     this.flush(); for (const p of this.pads) this.drawPad(p);
     if (!this.done && !this.fly.length) { const s = g.status(); if (s === 'clear' && this.v.every((o) => o.gone || o.up > 0.9)) { this.done = true; this.on.win(this.stage.rank, this.v.length); } else if (s === 'over') { this.done = true; this.on.lose(g.remaining); } }
