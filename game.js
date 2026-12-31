@@ -11,6 +11,11 @@ import * as STORY from './story.js';
 import { Room, PALS, WALL, FLOOR, GOODS, thumb } from './room.js';
 
 const $ = (id) => document.getElementById(id), calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+// 演出の軽さ。0=きれい 1=ふつう 2=かるい。「自動」では、画面の小さい機種（iPhone SE・12 mini など）は軽めから始め、カクついたら1段ずつ下げて覚える
+let qSet = Number(read('mocha-pon-q')) || 0;
+const SMALL = Math.min(screen.width, screen.height) <= 375, SHORT = Math.max(screen.width, screen.height) <= 667;
+let fxAuto = Math.max(SMALL ? (SHORT ? 2 : 1) : 0, Number(read('mocha-pon-fx')) || 0), lag = 0;
+const lite = () => (qSet ? qSet - 1 : fxAuto), few = () => !lite() || Math.random() < (lite() > 1 ? 0.3 : 0.6);
 // 合体の時に盤へ出す文字
 const COMBO = { dash2: 'ダブルロケット！', yarnDash: 'ばくだんロケット！', yarn2: 'でっかいばくだん！', bellDash: '虹ロケット！', bellYarn: '虹ばくだん！' };
 const TOOLS = { punch: ['パンチ', '1マスこわす', 120], lane: ['ロケット', '横1列を消す', 180], mix: ['ふみふみ', '肉球でふんで並びをまぜる', 100] };
@@ -141,7 +146,7 @@ const px = (x) => ox + (x + 0.5) * cell, py = (y) => oy + (y + 0.5) * cell;
 let innerWidth0 = innerWidth, innerHeight0 = innerHeight;
 const fit = () => {
   fitCast(); if (!G || $('play').hidden) return;
-  const b = board.getBoundingClientRect(), z = fx.getBoundingClientRect(); innerWidth0 = innerWidth; innerHeight0 = innerHeight; dpr = Math.min(2, devicePixelRatio || 1);
+  const b = board.getBoundingClientRect(), z = fx.getBoundingClientRect(); innerWidth0 = innerWidth; innerHeight0 = innerHeight; dpr = Math.min([2, 1.6, 1.4][lite()], devicePixelRatio || 1);
   fx.width = innerWidth * dpr; fx.height = innerHeight * dpr; fx.style.width = innerWidth + 'px'; fx.style.height = innerHeight + 'px';
   cell = Math.floor(Math.min((b.width - 14) / G.w, (b.height - 20) / G.h, 64));
   ox = Math.round(b.left - z.left + (b.width - cell * G.w) / 2); oy = Math.round(b.top - z.top + (b.height - cell * G.h) / 2);
@@ -187,7 +192,7 @@ const start = (n, saved) => {
 const hints = (off) => { for (const v of V.values()) v.was = v.h, v.h = null; if (!off) for (const q of G.groups()) { const f = !q.sp && giftFor(q.cells.length); if (f) for (const [x, y] of q.cells) V.get(G.grid[y][x]).h = f; } for (const v of V.values()) if (v.h && v.h !== v.was) v.sv += 2.2; };
 const mood = (p, s) => { const m = p === 'sit' ? 'idle' : p === 'swipe' ? 'point' : p; if (pet.mood === m) { pet.until = s ? pet.t + s : 0; return; } pet.set(m, s); }; // 同じポーズ中は、やり直さない
 const wait = (ms) => new Promise((r) => line.push({ at: now + ms / 1000, f: r }));
-const puff = (x, y, c, n = 7) => { if (calm) n = 2; for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, v = 2 + Math.random() * 5; spark(thick(), { x: px(x), y: py(y), z: Math.random() < 0.3 && tilt > 0.1 ? 1.6 : 0, vx: Math.cos(a) * v * cell, vy: Math.sin(a) * v * cell - cell * 2, t: 0, l: 0.45 + Math.random() * 0.25, c, r: (0.06 + Math.random() * 0.08) * cell, k: i % 3, a: Math.random() * 6 }); } };
+const puff = (x, y, c, n = 7) => { if (calm) n = 2; else if (lite()) n = Math.ceil(n * (lite() > 1 ? 0.35 : 0.6)); for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, v = 2 + Math.random() * 5; spark(thick(), { x: px(x), y: py(y), z: Math.random() < 0.3 && tilt > 0.1 ? 1.6 : 0, vx: Math.cos(a) * v * cell, vy: Math.sin(a) * v * cell - cell * 2, t: 0, l: 0.45 + Math.random() * 0.25, c, r: (0.06 + Math.random() * 0.08) * cell, k: i % 3, a: Math.random() * 6 }); } };
 let fogG = null, fogS = null;
 const word = (s, x, y, size, c, l = 0.95) => words.push({ s, x: Math.max(size * 1.4, Math.min(innerWidth - size * 1.4, px(x))), y: py(y), size, c, t: 0, l, r: (Math.random() - 0.5) * 0.2 });
 const PUFF = { balloon: '#ffb27c', mouse: '#c6d0e0', web: '#f6a5bd', cbox: '#fffaf1' };
@@ -201,7 +206,7 @@ const show = (ev) => {
     line.push({ at: now + e.t / 1000, f: () => {
       const v = e.p && V.get(e.p);
       switch (e.e) {
-        case 'pop': if (v) { if (e.to) Object.assign(v, { go: e.to, gt: 0 }); else if (nova && !calm) { shatter(e.p, v.x, v.y); V.delete(e.p); } else { v.pop = 0; if (dimTo) marks.push({ x: e.x, y: e.y, t: 0, c: PUFF[e.p.k] || COLOR[e.p.c]?.bg || '#ffe066' }); const q = runs.filter((r) => (r.d === 'h' ? r.y === v.y && (v.x - r.x) * r.k >= 0 : r.x === v.x && (v.y - r.y) * r.k >= 0)).pop(), w = booms[booms.length - 1]; const near = Math.random() < 0.22, fling = (vx, vy) => { debris.push({ p: e.p, x: px(v.x), y: py(v.y), vx: vx * cell, vy: vy * cell, vz: (near ? 17 : 8 + Math.random() * 5) * cell, h: thick(), t: 0, r: 0, w: (Math.random() - 0.5) * 9, f: Math.random() * 1.5, s: 7 + Math.random() * 8 }); V.delete(e.p); }, R = () => (Math.random() - 0.5) * 2.5; if (!calm && !(many > 9 && Math.random() < 0.5)) { if (q) q.d === 'h' ? fling(q.k * 3.2, R()) : fling(R(), q.k * 3.2); else if (w && w.t < 0.5) { const l = Math.hypot(v.x - w.x, v.y - w.y) || 1; fling(((v.x - w.x) / l) * 7 + R(), ((v.y - w.y) / l) * 7 + R()); } else if (dimTo) fling(R(), R()); }  puff(v.x, v.y, PUFF[e.p.k] || COLOR[e.p.c].bg, many > 9 ? 3 : 6); } } if (nova) play.crush(nova.n++); else play.pop(pops++); break;
+        case 'pop': if (v) { if (e.to) Object.assign(v, { go: e.to, gt: 0 }); else if (nova && !calm && few()) { shatter(e.p, v.x, v.y); V.delete(e.p); } else { v.pop = 0; if (dimTo) marks.push({ x: e.x, y: e.y, t: 0, c: PUFF[e.p.k] || COLOR[e.p.c]?.bg || '#ffe066' }); const q = runs.filter((r) => (r.d === 'h' ? r.y === v.y && (v.x - r.x) * r.k >= 0 : r.x === v.x && (v.y - r.y) * r.k >= 0)).pop(), w = booms[booms.length - 1]; const near = Math.random() < 0.22, fling = (vx, vy) => { debris.push({ p: e.p, x: px(v.x), y: py(v.y), vx: vx * cell, vy: vy * cell, vz: (near ? 17 : 8 + Math.random() * 5) * cell, h: thick(), t: 0, r: 0, w: (Math.random() - 0.5) * 9, f: Math.random() * 1.5, s: 7 + Math.random() * 8 }); V.delete(e.p); }, R = () => (Math.random() - 0.5) * 2.5; if (!calm && !(many > 9 && Math.random() < 0.5)) { if (q) q.d === 'h' ? fling(q.k * 3.2, R()) : fling(R(), q.k * 3.2); else if (w && w.t < 0.5) { const l = Math.hypot(v.x - w.x, v.y - w.y) || 1; fling(((v.x - w.x) / l) * 7 + R(), ((v.y - w.y) / l) * 7 + R()); } else if (dimTo) fling(R(), R()); }  puff(v.x, v.y, PUFF[e.p.k] || COLOR[e.p.c].bg, many > 9 ? 3 : 6); } } if (nova) play.crush(nova.n++); else play.pop(pops++); break;
         case 'make': see(e.p, e.x, e.y, { s: 0.1 }); play.make(); rings.push({ x: e.x, y: e.y, t: 0, l: 0.4, R: 1.4, c: '#fff' }); mood('wow', 1.2); break;
         case 'merge': if (v) Object.assign(v, { go: e.to, gt: 0, slow: 1 }); dimTo = 1; if (!orb) orb = { x: e.to[0], y: e.to[1], t: 0, l: 1.15 }; break;
         case 'turn': V.delete(e.old); see(e.p, e.x, e.y, { s: 0.3 }); play.pop(pops++); puff(e.x, e.y, '#fff', 3); break;
@@ -377,7 +382,10 @@ const ball = (x, y, r, c, lit, dark, edge = 2) => { if (r <= 0.5) return; g.fill
 const span = (t, a, b) => Math.max(0, Math.min(1, (t - a) / (b - a)));
 // ロケット1機。k=進む向き
 const ship = (d, k, x, y, z, fire, c, al = 1) => { const a = d === 'h' ? (k > 0 ? 0 : Math.PI) : (k * Math.PI) / 2; g.save(); g.globalAlpha = al; g.translate(x, y); g.rotate(a); if (d === 'h' && k < 0) g.scale(1, -1); g.scale(z, z); rocket(g, c, fire, d === 'h' ? 0 : a); g.restore(); };
-const halo = (x, y, r, c, al) => { if (al <= 0 || r <= 0) return; const q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, '#fff'); q.addColorStop(0.35, c); q.addColorStop(1, c + '00'); g.globalAlpha = Math.min(1, al); g.fillStyle = q; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.globalAlpha = 1; };
+const halos = {}, halo = (x, y, r, c, al) => { // 1度描いた光の絵を、のばして使う
+  if (al <= 0 || r <= 0) return; const v = (halos[c] ??= (() => { const e = document.createElement('canvas'), k = e.getContext('2d'), q = k.createRadialGradient(64, 64, 0, 64, 64, 64); e.width = e.height = 128; q.addColorStop(0, '#fff'); q.addColorStop(0.35, c); q.addColorStop(1, c + '00'); k.fillStyle = q; k.fillRect(0, 0, 128, 128); return e; })()); g.globalAlpha = Math.min(1, al); g.drawImage(v, x - r, y - r, r * 2, r * 2); g.globalAlpha = 1; };
+// 煙の玉（炎・火の粉・けむり）も絵にしておく
+const balls = [], smokeBall = (i) => (balls[i] ??= (() => { const e = document.createElement('canvas'); e.width = e.height = 128; const k = e.getContext('2d'), R = 63, [c, lit, dark] = [['#ffe27a', '#fffbe0', '#ffbe4d'], ['#ffb352', '#ffe08a', '#ee7c3e'], ['#f6e8d8', '#ffffff', '#d3b9a8']][i], q = k.createRadialGradient(64 - R * 0.3, 64 - R * 0.5, 0, 64 - R * 0.12, 64 - R * 0.2, R * 1.25); q.addColorStop(0, lit); q.addColorStop(0.45, c); q.addColorStop(1, dark); k.fillStyle = q; k.beginPath(); k.arc(64, 64, R, 0, 7); k.fill(); return e; })());
 // 必殺の前半。溜め 0〜0.5：ちぢんで力をためる ／ 変化 0.5〜0.8：姿が変わる ／ 発射直前 0.8〜1：ぐっと引く
 const charge = (v) => {
   const k = v.p.k, x = px(v.x), y = py(v.y), C = COLOR[v.p.c] || COLOR[1];
@@ -426,6 +434,10 @@ const homeFrame = (dt) => {
 let prev = 0;
 const frame = (ms) => {
   requestAnimationFrame(frame);
+  if (G && !$('play').hidden) {
+    if (lite() && !busy && !over && !aim && !bits.length && !words.length && !flies.length && ms - prev < 28) return; // 何も起きていない間は、半分の回数で描いて電池と熱をおさえる
+    if (busy && !qSet && ms - prev < 400) { lag += ms - prev > 27 ? 1 : -0.7; if (lag < 0) lag = 0; else if (lag > 45 && fxAuto < 2) { lag = 0; fxAuto++; write('mocha-pon-fx', fxAuto); fit(); } }
+  }
   let dt = Math.min(0.05, Math.max(0, (ms - prev) / 1000) || 0); prev = ms;
   if (!$('home').hidden) return homeFrame(dt);
   if (!$('room').hidden) return den?.frame(dt);
@@ -434,7 +446,7 @@ const frame = (ms) => {
   if (!G || $('play').hidden) return;
   if (slow > 0) { slow -= dt; dt *= 0.25; } now += dt; dim += (dimTo - dim) * (1 - Math.exp(-dt * 9));
   for (let i = 0; i < line.length; ) if (line[i].at <= now) line.splice(i, 1)[0].f(); else i++;
-  { const to = calm ? 0 : dimTo ? 0.56 : stomps.length ? 0.42 : flies.some((e) => e.punch) ? 0.34 : booms.length || debris.length || shards.length || nova ? 0.4 : 0, was = tilt; tilt += (to - tilt) * (1 - Math.exp(-dt * (to > tilt ? 5 : 9))); if (!to && tilt < 0.006) tilt = 0; if (tilt !== was) bed.style.transform = tilt ? `scale(${1 - tilt * 0.2}) perspective(${EYE}px) rotateX(${tilt}rad)` : ''; }
+  { const to = calm || lite() ? 0 : dimTo ? 0.56 : stomps.length ? 0.42 : flies.some((e) => e.punch) ? 0.34 : booms.length || debris.length || shards.length || nova ? 0.4 : 0, was = tilt; tilt += (to - tilt) * (1 - Math.exp(-dt * (to > tilt ? 5 : 9))); if (!to && tilt < 0.006) tilt = 0; if (tilt !== was) bed.style.transform = tilt ? `scale(${1 - tilt * 0.2}) perspective(${EYE}px) rotateX(${tilt}rad)` : ''; }
   if (bubble && performance.now() > bubble) { bubble = 0; text(lesson); }
   g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, innerWidth, innerHeight);
   if (shake > 0) { shake = Math.max(0, shake - dt); const q = calm ? 0 : Math.min(9, shake * shake * 26); g.translate(Math.sin(now * 46) * q, Math.cos(now * 39) * q); }
@@ -486,7 +498,7 @@ const frame = (ms) => {
   for (const v of top) charge(v);
   if (nova) drawNova(dt); if (shards.length) drawShards(dt);
   // もちゃ。左下から、体をかたむけてのぞきこむ（右手で遊んでもかくれない）
-  const left = Math.max(0, $('play').getBoundingClientRect().left); g.save(); g.setTransform(dpr, 0, 0, dpr, 0, 0); /* 画面が揺れても、猫は揺らさない */ pet.side = 1; pet.talk = lips(); pet.step(dt); const big = innerWidth < 355 ? 42 : 50; pet.draw(g, left + big, innerHeight + 7, big, 0.07); g.restore();
+  const left = Math.max(0, $('play').getBoundingClientRect().left); g.save(); g.setTransform(dpr, 0, 0, dpr, 0, 0); /* 画面が揺れても、猫は揺らさない */ pet.side = 1; pet.talk = lips(); pet.step(dt); const big = innerHeight < 600 ? 34 : innerWidth < 355 ? 42 : 50; pet.draw(g, left + big, innerHeight + 7, big, 0.07); g.restore();
   // 光・輪・ロケット・粒・飛ぶ目標
   g.lineCap = g.lineJoin = 'round'; glow = glow.filter((e) => (e.t += dt) < 0.75);
   for (const e of glow) if (e.t > 0) {
@@ -508,20 +520,24 @@ const frame = (ms) => {
     if (!calm && (e.puff = (e.puff || 0) + dt * (0.5 + fast * 1.4)) > 0.03) { e.puff = 0; const f = Math.random() < 0.5; spark(H, { x, y, vx: (Math.random() - 0.5) * cell * 6, vy: (Math.random() - 0.5) * cell * 6, t: 0, l: 0.6, c: f ? '#ffb347' : '#ffe066', r: cell * 0.11, k: 1 }); spark(H, { x, y, vx: (Math.random() - 0.5) * cell * 2, vy: (Math.random() - 0.5) * cell * 2, t: 0, l: 0.55, c: '#fff', r: cell * 0.14, k: 0, a: 0, soft: 1 }); }
   }
   booms = booms.filter((e) => (e.t += (dt * (e.t > 0.6 ? 1.35 : 1)) / e.l) < 1);
-  const fog = booms.length ? (fogG ??= document.createElement('canvas').getContext('2d')) : null, view = g; if (fog) { const c = fog.canvas; if (c.width !== fx.width || c.height !== fx.height) { c.width = fx.width; c.height = fx.height; } fog.setTransform(1, 0, 0, 1, 0, 0); fog.clearRect(0, 0, c.width, c.height); fog.setTransform(g.getTransform()); }
-  const sum = fog ? (fogS ??= document.createElement('canvas').getContext('2d')) : null, late = []; if (sum) { const c = sum.canvas; if (c.width !== fx.width || c.height !== fx.height) { c.width = fx.width; c.height = fx.height; } else sum.clearRect(0, 0, c.width, c.height); }
+  const PQ = [0.6, 0.5, 0.4][lite()], PW = Math.ceil(fx.width * PQ), PH = Math.ceil(fx.height * PQ), PT = g.getTransform();
+  const fog = booms.length ? (fogG ??= document.createElement('canvas').getContext('2d')) : null, view = g; if (fog) { const c = fog.canvas; if (c.width !== PW || c.height !== PH) { c.width = PW; c.height = PH; } }
+  const sum = fog ? (fogS ??= document.createElement('canvas').getContext('2d')) : null, late = []; if (sum) { const c = sum.canvas; if (c.width !== PW || c.height !== PH) { c.width = PW; c.height = PH; } else sum.clearRect(0, 0, PW, PH); }
   for (const e of booms) { // 光る玉 → 火の玉 → もくもく。大きさは、実際に消えるマスの中におさめる
     const X = px(e.x), Y = py(e.y), t = e.t < 0.35 ? (e.t / 0.35) ** 2.1 * 0.9 : 0.9 + 0.1 * (1 - (1 - (e.t - 0.35) / 0.65) ** 2), fade = e.t > 0.68 ? 1 - ease((e.t - 0.68) / 0.32) : 1, big = e.R * cell * 0.95, rise = e.t * cell * 0.7;
     on(X, Y, 0, 1, () => { g.globalAlpha = 0.18 * fade; g.fillStyle = '#4a2a35'; g.beginPath(); g.arc(X, Y, big * t * 0.95, 0, 7); g.fill(); g.globalAlpha = 1; halo(X, Y, big * (0.5 + t * 0.95), '#ffb04a', (many > 9 ? 0.45 : 0.8) * (1 - span(e.t, 0.3, 0.8))); });
     if (e.t < 0.6) on(X, Y, thick(), 1, () => { const u = span(e.t, 0.12, 0.6), r = big * (0.3 + 1.2 * (1 - (1 - u) ** 2)); g.globalAlpha = (1 - u) * 0.95; g.strokeStyle = '#fff'; g.lineWidth = cell * (many > 9 ? 0.2 : 0.36) * (1 - u); g.beginPath(); g.arc(X, Y, r, 0, 7); g.stroke(); g.globalAlpha = 1; });
-    const heap = []; /* 1つずつ紙に描き、濃さを変えてのせる */ if (fog) { fog.save(); fog.setTransform(1, 0, 0, 1, 0, 0); fog.clearRect(0, 0, fog.canvas.width, fog.canvas.height); fog.restore(); } for (const [n, far, size, high, till] of [[12, 0.78, 0.3, 0.12, 1], [8, 0.5, 0.33, 0.38, 0.92], [5, 0.24, 0.34, 0.68, 0.86], [1, 0, 0.4, 0.8, 0.8]]) { if (e.t > till) continue; for (let i = 0; i < n; i++) { const a = i * (6.283 / n) + e.x + far * 3, m = 0.78 + 0.35 * Math.sin(i * 2.4 + e.y + far * 5) ** 2, f = Math.sqrt(Math.min(1, (till - e.t) * 5) * fade); heap.push({ x: X + Math.cos(a) * big * far * t, y: Y + Math.sin(a) * big * far * t, h: big * high * 0.9 * t * m + rise * (0.4 + high), r: big * size * m * (0.16 + t * 0.9) * f, hot: far }); } }
+    const heap = []; /* 1つずつ紙に描き、濃さを変えてのせる */ for (const [n, far, size, high, till] of lite() ? [[9, 0.78, 0.35, 0.12, 1], [6, 0.48, 0.39, 0.38, 0.92], [3, 0.22, 0.42, 0.68, 0.86]] : [[12, 0.78, 0.3, 0.12, 1], [8, 0.5, 0.33, 0.38, 0.92], [5, 0.24, 0.34, 0.68, 0.86], [1, 0, 0.4, 0.8, 0.8]]) { if (e.t > till) continue; for (let i = 0; i < n; i++) { const a = i * (6.283 / n) + e.x + far * 3, m = 0.78 + 0.35 * Math.sin(i * 2.4 + e.y + far * 5) ** 2, f = Math.sqrt(Math.min(1, (till - e.t) * 5) * fade); heap.push({ x: X + Math.cos(a) * big * far * t, y: Y + Math.sin(a) * big * far * t, h: big * high * 0.9 * t * m + rise * (0.4 + high), r: big * size * m * (0.16 + t * 0.9) * f, hot: far }); } }
     heap.sort((a, b) => a.y + a.h * 0.2 - b.y - b.h * 0.2); const cool = span(e.t, 0.18, 0.85); for (const q of heap) { const [x, y, s] = proj(q.x, q.y, calm ? 0 : q.h), w = Math.max(0, Math.min(1, cool * 1.5 - (1 - q.hot) * 0.55)); Object.assign(q, { X: x, Y: y, R: q.r * s, i: w < 0.34 ? 0 : w < 0.72 ? 1 : 2 }); }
+    let bx0 = 1e9, by0 = 1e9, bx1 = -1e9, by1 = -1e9; for (const q of heap) { const w = q.R + 4; bx0 = Math.min(bx0, q.X - w); by0 = Math.min(by0, q.Y - w); bx1 = Math.max(bx1, q.X + w); by1 = Math.max(by1, q.Y + w); }
+    const FX = Math.max(0, Math.floor((bx0 * PT.a + PT.e) * PQ)), FY = Math.max(0, Math.floor((by0 * PT.d + PT.f) * PQ)), FW = Math.min(PW, Math.ceil((bx1 * PT.a + PT.e) * PQ)) - FX, FH = Math.min(PH, Math.ceil((by1 * PT.d + PT.f) * PQ)) - FY; if (!heap.length || FW < 1 || FH < 1) continue;
+    fog.setTransform(1, 0, 0, 1, 0, 0); fog.clearRect(FX, FY, FW, FH); fog.setTransform(PT.a * PQ, 0, 0, PT.d * PQ, PT.e * PQ, PT.f * PQ);
     g = fog; g.globalAlpha = 1; g.fillStyle = INK; g.beginPath(); for (const q of heap) { g.moveTo(q.X + q.R + 2.4, q.Y); g.arc(q.X, q.Y, q.R + 2.4, 0, 7); } g.fill(); // 線は外側だけ。中は陰影で丸く見せる
-    for (const q of heap) { if (q.R < 0.5) continue; const [c, lit, dark] = [['#ffe27a', '#fffbe0', '#ffbe4d'], ['#ffb352', '#ffe08a', '#ee7c3e'], ['#f6e8d8', '#ffffff', '#d3b9a8']][q.i], G1 = g.createRadialGradient(q.X - q.R * 0.3, q.Y - q.R * 0.5, 0, q.X - q.R * 0.12, q.Y - q.R * 0.2, q.R * 1.25); G1.addColorStop(0, lit); G1.addColorStop(0.45, c); G1.addColorStop(1, dark); g.fillStyle = G1; g.beginPath(); g.arc(q.X, q.Y, q.R, 0, 7); g.fill(); }
-    g = view; sum.globalAlpha = Math.min(1, fade * 1.6); sum.drawImage(fog.canvas, 0, 0); late.push(() => { if (e.t < 0.36) on(X, Y, big * 0.25 * t, 0, () => halo(X, Y, big * (0.3 + t * 0.6), '#fff0b0', (many > 9 ? 0.6 : 1) * (1 - (e.t / 0.36) ** 3)));
+    for (const q of heap) if (q.R >= 0.5) g.drawImage(smokeBall(q.i), q.X - q.R, q.Y - q.R, q.R * 2, q.R * 2);
+    g = view; sum.globalAlpha = Math.min(1, fade * 1.6); sum.drawImage(fog.canvas, FX, FY, FW, FH, FX, FY, FW, FH); late.push(() => { if (e.t < 0.36) on(X, Y, big * 0.25 * t, 0, () => halo(X, Y, big * (0.3 + t * 0.6), '#fff0b0', (many > 9 ? 0.6 : 1) * (1 - (e.t / 0.36) ** 3)));
     if (e.t > 0.1 && e.t < 0.46) on(X, Y, thick(), 1, () => { const u = span(e.t, 0.1, 0.46), a0 = 1 - (1 - u) ** 3, n = many > 9 ? 8 : 14; g.strokeStyle = '#fffbe6'; g.lineCap = 'round'; for (let i = 0; i < n; i++) { const a = (i / n) * 6.283 + e.x * 1.7 + e.y, k = 0.8 + 0.45 * Math.sin(i * 2.7 + e.x) ** 2, r1 = big * 1.75 * a0 * k, r0 = big * 1.75 * k * Math.max(0, a0 - 0.45 * (1 - u) - 0.08); g.globalAlpha = 1 - u * u; g.lineWidth = cell * 0.13 * (1 - u); g.beginPath(); g.moveTo(X + Math.cos(a) * r0, Y + Math.sin(a) * r0); g.lineTo(X + Math.cos(a) * r1, Y + Math.sin(a) * r1); g.stroke(); } g.globalAlpha = 1; }); }); // 外へ走る光のすじ
   }
-  if (sum) { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = SMOKE; g.drawImage(sum.canvas, 0, 0); g.restore(); for (const f of late) f(); }
+  if (sum) { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = SMOKE; g.drawImage(sum.canvas, 0, 0, fx.width, fx.height); g.restore(); for (const f of late) f(); }
   // 消えたマス。煙より手前に、ブロックの色の細い枠だけを残す
   marks = marks.filter((e) => (e.t += dt / 0.5) < 1);
   for (const e of marks) { const x = ox + e.x * cell, y = oy + e.y * cell, i = cell * 0.07, a = Math.min(1, (1 - e.t) * 2.2); g.beginPath(); quad(x + i, y + i, x + cell - i, y + cell - i, 0); g.lineJoin = 'round'; g.globalAlpha = a; g.strokeStyle = '#fff'; g.lineWidth = cell * 0.1; g.stroke(); g.strokeStyle = e.c; g.lineWidth = cell * 0.05; g.stroke(); } g.globalAlpha = 1;
@@ -705,7 +721,7 @@ const jobItem = (i) => {
 };
 const jobHelp = (go) => open(`<h2>アルバイトする</h2><div class="how"><p>おむかえ係のお仕事です。お客さんを、同じ色の車に乗せて送り出します。</p><ul><li><span>車をタップすると、<b>矢印の向き</b>に出ます。前がふさがっていると出られません</span></li><li><span>出た車は、上の<b>待つ場所</b>に入り、まわってきた同じ色のお客さんが乗ります</span></li><li><span>満員になると風船で飛んでいき、<b>コイン</b>がもらえます</span></li><li><span>待つ場所が全部うまって、だれも乗れなくなると終わり。輪にいるお客さんの色を見て出そう</span></li><li><span>「？」の車は、道があくと色が分かります</span></li><li><span>下の「2倍」「3倍」は、<b>押している間だけ</b>早送り</span></li></ul></div><button class="big pop" id="ok">はじめる</button>`, go);
 const goJob = async (n = S.job.n) => {
-  play.tap(); wake(); if (!jobView) { try { const { Job, jobIcon } = await import('./job.js'); jobArt = jobIcon; jobView = new Job($('jview'), jobOn); } catch (e) { console.error(e); return open('<h2>ひらけませんでした</h2><p>この端末では3D表示が使えないようです。</p><button class="big pop" id="ok">もどる</button>', close), ($('ok').onclick = close); } }
+  play.tap(); wake(); if (!jobView) { try { const { Job, jobIcon } = await import('./job.js'); jobArt = jobIcon; jobView = new Job($('jview'), jobOn, lite()); } catch (e) { console.error(e); return open('<h2>ひらけませんでした</h2><p>この端末では3D表示が使えないようです。</p><button class="big pop" id="ok">もどる</button>', close), ($('ok').onclick = close); } }
   G = null; idleTown(); for (const i of ['home', 'room', 'play', 'fx', 'bed', 'town']) $(i).hidden = true; $('job').hidden = false; hush(); song('play'); earned = 0; jobView.start(n); jtip(n === 1 ? '矢印の向きに、車を出そう' : '', n === 1 ? 5000 : 0);
   if (!S.job.seen) { S.job.seen = 1; store(); jobView.lock = true; const go = () => { jobView.lock = false; close(); }; jobHelp(go); $('ok').onclick = go; }
 };
@@ -737,11 +753,11 @@ const songs = (at) => {
 const menu = () => {
   idleTown(); play.tap(); roll(); const gift = S.gift !== today() || QUEST.some((q) => S.quest[q.k] >= q.need && !S.quest.took.includes(q.k));
   open(`<h2 class="logo">もちゃ<i>ポン！</i></h2><div class="menu"><button id="m1">ステージをえらぶ</button><button id="m2" class="${gift ? 'dot' : ''}">おくりもの</button><button id="m3">時間：${SKY[skyI][0]}</button><button id="m4">${['音なし', '効果音だけ', '音あり'][S.sound]}</button><button id="m6">BGMをえらぶ</button><button id="m5">遊び方と出典</button><button id="m7">画質：${qName()}</button><button id="m8">セーブ・引き継ぎ</button><button id="m9">${TEST ? "本番にもどる" : "テストモード"}</button>${TEST ? '' : '<button id="m10">スタート画面へ</button>'}</div>`, close);
-  $('m1').onclick = () => $('stages').onclick(); $('m2').onclick = () => daily(); $('m3').onclick = () => { skyI = (skyI + 1) % 4; if (town) { town.clock = SKY[skyI][1]; town.st1 = 0; } menu(); }; $('m4').onclick = () => { $('sound').onclick(); menu(); }; $('m5').onclick = () => $('about').onclick(); $('m6').onclick = () => songs('town'); $('m7').onclick = () => { qSet = (qSet + 1) % 4; write('mocha-pon-q', qSet); setQ(); menu(); }; $('m8').onclick = saves; if ($('m10')) $('m10').onclick = () => { close(); store(); starter(); }; $('m9').onclick = () => (TEST ? mode(false) : open('<h2>テストモード</h2><p>コインは無限で、建物は全部使えます。本番のデータとは別に保存されるので、何をしても本番の町は変わりません。</p><p>次に開いたときは、本番から始まります。</p><button class="big pop" id="ok">はじめる</button>', close), !TEST && $('ok') ? ($('ok').onclick = () => mode(true)) : 0);
+  $('m1').onclick = () => $('stages').onclick(); $('m2').onclick = () => daily(); $('m3').onclick = () => { skyI = (skyI + 1) % 4; if (town) { town.clock = SKY[skyI][1]; town.st1 = 0; } menu(); }; $('m4').onclick = () => { $('sound').onclick(); menu(); }; $('m5').onclick = () => $('about').onclick(); $('m6').onclick = () => songs('town'); $('m7').onclick = () => { qSet = (qSet + 1) % 4; jobView?.level(lite()); write('mocha-pon-q', qSet); setQ(); menu(); }; $('m8').onclick = saves; if ($('m10')) $('m10').onclick = () => { close(); store(); starter(); }; $('m9').onclick = () => (TEST ? mode(false) : open('<h2>テストモード</h2><p>コインは無限で、建物は全部使えます。本番のデータとは別に保存されるので、何をしても本番の町は変わりません。</p><p>次に開いたときは、本番から始まります。</p><button class="big pop" id="ok">はじめる</button>', close), !TEST && $('ok') ? ($('ok').onclick = () => mode(true)) : 0);
 };
 
 // ---- 画質と負荷 ----
-let qSet = Number(read('mocha-pon-q')) || 0, qAuto = 2, ticks = [], last0 = 0, gaugeAt = 0, slowFor = 0, probe = null;
+let qAuto = SMALL ? 1 : 2, ticks = [], last0 = 0, gaugeAt = 0, slowFor = 0, probe = null;
 const qName = () => ['自動', 'きれい', 'ふつう', 'かるい'][qSet];
 const setQ = () => { town?.quality(qSet ? 3 - qSet : qAuto); };
 const fpsOf = (a) => { const m = a.reduce((x, y) => x + y, 0) / a.length, w = [...a].sort((x, y) => y - x).slice(0, Math.max(1, Math.round(a.length * 0.05))); return [1000 / m, 1000 / (w.reduce((x, y) => x + y, 0) / w.length)]; };

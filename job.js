@@ -25,13 +25,14 @@ const LINEV = 'uniform float w;void main(){vec4 p=modelMatrix*vec4(position,1.);
 const cel = () => new T.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: { lit: { value: 0 } } });
 const line = (w = 0.045) => new T.ShaderMaterial({ vertexShader: LINEV, fragmentShader: `void main(){gl_FragColor=vec4(${rgb(INK).map((v) => v.toFixed(3)).join(',')},1.);}`, uniforms: { w: { value: w } }, side: 1 });
 const paint = (map, o = {}) => new T.ShaderMaterial({ vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec2 u;uniform sampler2D m;uniform float a;void main(){vec4 c=texture2D(m,u);c.a*=a;if(c.a<.01)discard;gl_FragColor=c;}', uniforms: { m: { value: map }, a: { value: 1 } }, transparent: true, depthWrite: false, ...o });
+let FINE = 2; // 形のこまかさ。軽いモードでは1
 // ---- 形 ----
-const round = (w, h, d, r, { n = 2, top = 1, nose = 0 } = {}) => { // 角の丸い箱。top で上をすぼめ、nose で前を寝かせる
+const round = (w, h, d, r, { n = FINE, top = 1, nose = 0 } = {}) => { // 角の丸い箱。top で上をすぼめ、nose で前を寝かせる
   const g = new T.BoxGeometry(w, h, d, n * 2, n * 2, n * 2).toNonIndexed(), p = g.attributes.position, N = g.attributes.normal, X = w / 2 - r, Y = h / 2 - r, Z = d / 2 - r;
   for (let i = 0; i < p.count; i++) { let x = p.getX(i), y = p.getY(i), z = p.getZ(i); const a = clamp(x, -X, X), b = clamp(y, -Y, Y), c = clamp(z, -Z, Z), u = x - a, v = y - b, t = z - c, l = Math.hypot(u, v, t) || 1; x = a + (u / l) * r; y = b + (v / l) * r; z = c + (t / l) * r; const k = (y + h / 2) / h, q = 1 + (top - 1) * k; x = x * q - (x > 0 ? nose * k : 0); z *= q; p.setXYZ(i, x, y, z); N.setXYZ(i, u / l + (x > 0 ? nose * 0.4 : 0), v / l, t / l); }
   return g;
 };
-const ball = (r, sx = 1, sy = 1, sz = 1, d = 2) => new T.IcosahedronGeometry(r, d).scale(sx, sy, sz), cone = (r, h, n = 12) => new T.ConeGeometry(r, h, n), tube = (r, h, n = 16) => new T.CylinderGeometry(r, r, h, n);
+const ball = (r, sx = 1, sy = 1, sz = 1, d = 2) => new T.IcosahedronGeometry(r, r > 0.3 ? d : Math.min(d, FINE)).scale(sx, sy, sz), cone = (r, h, n = 12) => new T.ConeGeometry(r, h, n), tube = (r, h, n = 16) => new T.CylinderGeometry(r, r, h, n);
 const fuse = (parts) => { // [形, 色, x, y, z, つや]
   const P = [], N = [], C = [], G = []; for (const [g0, col, x = 0, y = 0, z = 0, gloss = 0] of parts) { const g = g0.index ? g0.toNonIndexed() : g0, p = g.attributes.position, n = g.attributes.normal, c = rgb(col); for (let i = 0; i < p.count; i++) { P.push(p.getX(i) + x, p.getY(i) + y, p.getZ(i) + z); N.push(n.getX(i), n.getY(i), n.getZ(i)); C.push(...c); G.push(gloss); } }
   const g = new T.BufferGeometry(); for (const [k, a, s] of [['position', P, 3], ['normal', N, 3], ['tint', C, 3], ['gloss', G, 1]]) g.setAttribute(k, new T.Float32BufferAttribute(a, s)); return g;
@@ -98,7 +99,7 @@ const atlas = () => canvas(CW * COLS, CH, (g) => {
 });
 
 // ---- 地面の絵（駅前広場） ----
-const GX = 18, GZ0 = -27, GZ1 = 12, PX = 72;
+const GX = 18, GZ0 = -27, GZ1 = 12; let PX = 72;
 const loopPath = (g, out) => { const { hx, r, cz } = LOOP, R = r + out; g.beginPath(); g.moveTo(-hx, cz - R); g.lineTo(hx, cz - R); g.arc(hx, cz, R, -Math.PI / 2, Math.PI / 2); g.lineTo(-hx, cz + R); g.arc(-hx, cz, R, Math.PI / 2, Math.PI * 1.5); g.closePath(); };
 // 行列の道。輪の入口から外へ出て、画面の両はしを上へのぼる
 const LANE = [-1, 1].map((k) => { const P = [], e = loopPoint(LOOP.entry[k < 0 ? 0 : 1]), a = [e.x, e.z], b = [k * 4.55, LOOP.cz - 0.35], c = [k * 4.6, LOOP.cz - 3.2], d = [k * 4.35, -30]; for (let i = 0; i <= 24; i++) { const t = i / 24, u = 1 - t; P.push([u * u * a[0] + 2 * u * t * b[0] + t * t * c[0], u * u * a[1] + 2 * u * t * b[1] + t * t * c[1]]); } for (let i = 1; i <= 20; i++) P.push([c[0] + ((d[0] - c[0]) * i) / 20, c[1] + ((d[1] - c[1]) * i) / 20]); const L = [0]; for (let i = 1; i < P.length; i++) L.push(L[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])); return { P, L }; });
@@ -125,8 +126,9 @@ export const jobIcon = (k) => canvas(88, 88, sideMark[k]);
 
 export class Job {
   // on: { coin(x,y), win(rank,cars), lose(left), tip(text), hud(), used(k), more() }
-  constructor(cv, on) {
-    this.cv = cv; this.on = on; const r = (this.r = new T.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance' })); r.setClearColor(0xf7e3c6, 1);
+  constructor(cv, on, lite = 0) {
+    this.lite = lite; FINE = lite ? 1 : 2; PX = lite > 1 ? 48 : lite ? 60 : 72;
+    this.cv = cv; this.on = on; const r = (this.r = new T.WebGLRenderer({ canvas: cv, antialias: lite < 2, powerPreference: 'high-performance' })); r.setClearColor(0xf7e3c6, 1);
     this.scene = new T.Scene(); this.cam = new T.PerspectiveCamera(22, 1, 4, 120); this.cel = cel(); this.ink = line(); this.thin = line(0.035); this.shapes = {}; this.time = 0; this.g = null;
     const G = texture(ground()); G.anisotropy = 4; const fl = new T.Mesh(new T.PlaneGeometry(GX, GZ1 - GZ0).rotateX(-Math.PI / 2), paint(G, { transparent: false, depthWrite: true })); fl.position.z = (GZ0 + GZ1) / 2; fl.renderOrder = -9; this.scene.add(fl);
     document.fonts?.load('900 42px "Zen Maru Gothic"').then(() => { G.image = ground(); G.needsUpdate = true; }).catch(() => 0);
@@ -163,12 +165,13 @@ export class Job {
     this.cg.setDrawRange(0, n * 6); this.cg.attributes.position.needsUpdate = this.cg.attributes.uv.needsUpdate = true; this.list = []; const D = this.D; for (const g of D.G) g.instanceCount = D.n; for (const k of ['at', 'act', 'hue', 'roll']) D[k].needsUpdate = true; D.n = 0;
   }
   fit() {
-    const b = this.cv.getBoundingClientRect(); if (!b.width || !b.height) return; this.r.setPixelRatio(Math.min(2, devicePixelRatio || 1)); this.r.setSize(b.width, b.height, false); const c = this.cam; c.aspect = b.width / b.height; this.pitch = 0.98;
+    const b = this.cv.getBoundingClientRect(); if (!b.width || !b.height) return; this.r.setPixelRatio(Math.min([2, 1.6, 1.5][this.lite], devicePixelRatio || 1)); this.r.setSize(b.width, b.height, false); const c = this.cam; c.aspect = b.width / b.height; this.pitch = 0.98;
     // 下はボタンの上に駐車場の手前のはし、横は駐車場の幅。はみ出す分は行列の奥が見える
-    const t = Math.tan((c.fov * Math.PI) / 360), low = LOT.Z + 0.35, high = -15.6, pad = 98 / b.height; let d = 5.75 / (t * c.aspect), z = 0; const set = () => { c.position.set(0, Math.sin(this.pitch) * d, z + Math.cos(this.pitch) * d); c.lookAt(0, 0, z); c.updateProjectionMatrix(); c.updateMatrixWorld(); }, Y = (w) => (1 - new T.Vector3(0, 0, w).project(c).y) / 2;
-    for (let k = 0; k < 6; k++) { for (let i = 0; i < 12; i++) { set(); z += (Y(low) - (1 - pad)) * d * 0.42; } set(); if (Y(high) < 62 / b.height) d *= 1.05; else break; }
+    const t = Math.tan((c.fov * Math.PI) / 360), low = LOT.Z + 0.35, high = -15.6, pad = (b.height < 600 ? 70 : 98) / b.height; let d = 5.75 / (t * c.aspect), z = 0; const set = () => { c.position.set(0, Math.sin(this.pitch) * d, z + Math.cos(this.pitch) * d); c.lookAt(0, 0, z); c.updateProjectionMatrix(); c.updateMatrixWorld(); }, Y = (w) => (1 - new T.Vector3(0, 0, w).project(c).y) / 2;
+    for (let k = 0; k < 6; k++) { for (let i = 0; i < 12; i++) { set(); z += (Y(low) - (1 - pad)) * d * 0.42; } set(); if (Y(high) < (b.height < 600 ? 40 : 62) / b.height) d *= 1.05; else break; }
     this.far = -12; while (this.far > -29 && Y(this.far) > -0.02) this.far -= 0.5; // これより奥の猫は見えないので描かない
   }
+  level(n) { this.lite = n; this.fit(); }
   start(n) {
     this.n = n; this.stage = getJob(n); this.g = new Game(this.stage); this.done = false; this.tool = null; this.fast = 1; this.fly = []; this.bits = []; this.shift = [0, 0]; this.join = {}; this.world.clear(); this.idle = 0; this.v = this.g.vehicles.map((v) => this.car(v)); this.pads = Array.from({ length: 8 }, (_, s) => this.pad(s)); this.fit(); this.on.hud();
   }
@@ -213,7 +216,7 @@ export class Job {
     this.tool = this.tool === 'lift' ? null : 'lift'; if (this.tool) this.on.tip('つり上げる車をタップ'); return null;
   }
   resume() { this.done = false; }
-  bit(k, x, y, z, s = 1, v = 1.4) { if (this.bits.length > 70 || (calm && this.bits.length > 6)) return; const a = Math.random() * 6.28, q = Math.random() * v; this.bits.push({ k, x: x + Math.cos(a) * 0.3, y, z: z + Math.sin(a) * 0.3, vx: Math.cos(a) * q, vy: k === 19 ? 2.4 + Math.random() * 2.4 : 0.7, vz: Math.sin(a) * q, l: 0, L: 0.45 + Math.random() * 0.35, s, r: Math.random() * 6 }); }
+  bit(k, x, y, z, s = 1, v = 1.4) { if (this.bits.length > (this.lite ? 28 : 70) || (calm && this.bits.length > 6)) return; const a = Math.random() * 6.28, q = Math.random() * v; this.bits.push({ k, x: x + Math.cos(a) * 0.3, y, z: z + Math.sin(a) * 0.3, vx: Math.cos(a) * q, vy: k === 19 ? 2.4 + Math.random() * 2.4 : 0.7, vz: Math.sin(a) * q, l: 0, L: 0.45 + Math.random() * 0.35, s, r: Math.random() * 6 }); }
   frame(dt) {
     const g = this.g; if (!g) return; if (!this.done && !this.lock) dt *= this.fast || 1; this.time += dt; this.idle += dt; const t = this.time;
     if (!this.done && !this.lock) for (const e of g.update(dt)) { if (e.type === 'feed') { this.shift[e.side]++; this.join[e.k] = { s: e.side, t: 0 }; continue; } const p = loopPoint(e.u + zig(e.lane)), w = (e.lane - 1.5) * LOOP.laneW; this.fly.push({ c: e.color, id: e.id, x: p.x - p.tz * w, z: p.z + p.tx * w, t: 0 }); }
