@@ -22,7 +22,7 @@ const COMBO = { dash2: 'ダブルロケット！', yarnDash: 'ばくだんロケ
 const TOOLS = { punch: ['パンチ', '1マスこわす', 120], lane: ['ロケット', '横1列を消す', 180], mix: ['ふみふみ', '肉球でふんで並びをまぜる', 100] };
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
 const EMPTY = () => ({ stars: {}, coins: 200, tools: { punch: 2, lane: 2, mix: 2 }, sound: 2, bgm: { town: 'home2', play: 'cozy' }, gift: '', login: 0, day: '', quest: {}, run: null,
-  own: [], wear: {}, pals: ['tora'], team: ['tora'], walls: ['cream'], floors: ['wood'], goods: ['window', 'ball'], job: { n: 1, items: { slot: 2, lift: 2, mix: 2 } }, town: null, box: {}, room: { wall: 'cream', floor: 'wood', items: { window: [0.24, 0.42], ball: [0.66, 0.92] }, owner: [0.74, 0.45] } });
+  own: [], wear: {}, pals: ['tora'], team: ['tora'], walls: ['cream'], floors: ['wood'], goods: ['window', 'ball'], miss: {}, job: { n: 1, items: { slot: 2, lift: 2, mix: 2 } }, town: null, box: {}, room: { wall: 'cream', floor: 'wood', items: { window: [0.24, 0.42], ball: [0.66, 0.92] }, owner: [0.74, 0.45] } });
 let S = EMPTY(), TEST = false, onCloud = false;
 const INF = 9999999, money = () => (TEST ? '∞' : S.coins);
 // 古い版や一部だけのデータでも、足りない所を補って読む
@@ -113,13 +113,13 @@ const questBoard = () => {
 let toastT = 0; const toast = (t) => { const e = $('toast'); e.textContent = t; e.hidden = false; e.style.animation = 'none'; void e.offsetWidth; e.style.animation = ''; clearTimeout(toastT); toastT = setTimeout(() => (e.hidden = true), 2800); };
 $('daily').onclick = daily; $('quest').onclick = () => { play.tap(); daily(); };
 $('about').onclick = () => open(`<h2>遊び方</h2><div class="how"><p>同じ色が3個以上つながった所をタップ。目標を集めたらクリアです。</p><ul>
-<li ${mark({ k: 'dash', d: 'h', c: 0 })}><span><b>ロケット</b>：5個以上で登場。1列を消して飛ぶ</span></li><li ${mark({ k: 'yarn', c: 2 })}><span><b>爆弾</b>：7個以上。まわり1マス（3×3）を消す。爆弾どうしなら3マス先まで</span></li><li ${mark({ k: 'bell', c: 3 })}><span><b>にじ玉</b>：9個以上。ふちの色のブロックをぜんぶ消す。爆弾やロケットと合体すると、その色のブロックが全部、爆弾やロケットに変わる</span></li></ul><p>ブロックの絵がロケットなどに変わったら、押すとそれができる合図です。</p><p>必殺どうしがとなり合うと、合体してもっと派手になります。</p>
+<li ${mark({ k: 'dash', d: 'h', c: 0 })}><span><b>ロケット</b>：5個以上で登場。1列を消して飛ぶ</span></li><li ${mark({ k: 'yarn', c: 2 })}><span><b>爆弾</b>：7個以上。まわり1マス（3×3）を消す。爆弾どうしなら3マス先まで</span></li><li ${mark({ k: 'bell', c: 3 })}><span><b>にじ玉</b>：9個以上。ふちの色のブロックをぜんぶ消す。爆弾やロケットと合体すると、その色のブロックが全部、爆弾やロケットに変わる</span></li></ul><p>ブロックの絵がロケットなどに変わったら、押すとそれができる合図です。</p><p>必殺どうしがとなり合うと、合体してもっと派手になります。</p><p><b>おたすけ</b>：同じ面で2回失敗すると、次から必殺が最初に置かれます。失敗が続くほど増え、クリアすると元に戻ります。</p>
 <ul><li ${mark({ k: 'box', hp: 1 })}><span>となりで消すとこわれる。リボンつきは2回</span></li><li ${mark({ k: 'mat', n: 1 })}><span>その場所のブロックを消すとはがれる。桃色は2枚</span></li><li ${mark({ k: 'fish' })}><span>いちばん下まで落とす</span></li><li ${mark({ k: 'mouse' })}><span><b>ネズミ</b>：1手ごとに、押した所から遠くへ逃げる。すみへ追いつめて、となりで消す</span></li><li ${mark({ k: 'web' })}><span><b>からまり毛糸</b>：となりで消すとほどける。1つもほどけなかった手は、1マス広がる</span></li><li ${mark({ k: 'ice', hp: 2, c: 3 })}><span><b>氷</b>：となりで2回消すととける。中のブロックは、とけるまで動かない</span></li><li ${mark({ k: 'cbox', c: 0 })}><span><b>色つき箱</b>：となりで同じ色を消すとこわれる。必殺ならどの色でもこわせる</span></li><li ${mark({ k: 'key' })}><span><b>鍵と宝箱</b>：鍵をいちばん下か、宝箱の上まで落とすと開き、ロケットになる</span></li><li ${mark({ k: 'big', mini: 1 })}><span><b>大きな箱</b>：数字の分だけ、となりで消すとこわれる。大きい塊ほど一度にへる</span></li></ul><p><b>ベルト</b>：1手ごとに、その段が矢印の向きへ1マス動く。はしのブロックは反対がわから出てくる。</p><p><b>ワープ穴</b>：穴に落ちたブロックは、同じ色の穴の下から出てくる。</p>
 <h3>セーブ</h3><p>メニューの「セーブ・引き継ぎ」で、別のブラウザや端末へ続きを移せます。</p><h3>まちづくり</h3><p>最初の画面が町です。パズルで稼いだコインで、つぎの建物を順番に建てていきます。右上の矢印で町を回せます。建てるとお話が進み、章が終わると土地が広がります。お店をタップすると、1日1回売上をもらえて、中ものぞけます。章が進むほど、パズルのコインも増えます。</p><h3>アルバイト</h3><p>「アルバイトする」では、こたつ係の仕事でコインをかせげます。こたつを矢印の向きに出して、同じ色のお客さんを入れます。</p><p>「おへや」では服・友達・家具を買えます。部屋の家具やかいぬしをタップすると、もちゃが遊びに行きます。友達は、町におうちを建てると呼べる数が増えます。</p><h3>出典</h3><p>猫「もちゃ」の元の姿：<a href="https://knoro-hue.github.io/shukkin-musou/" target="_blank" rel="noopener">出勤無双</a>。3D表示：three.js（MIT License）。BGM（CC0・OpenGameArt）：${SONGS.map((s) => `${s[5]}「${s[4]}」`).join('、')}。</p><p>もちゃの声：<a href="https://soalunashosya.jimdofree.com/" target="_blank" rel="noopener">フリーボイス素材屋すぱらんど。/すぱるな瀟洒</a></p></div>`, close);
 const RANK = { 2: 'むずかしい', 3: 'ちょうムズ！' };
 const brief = (n, off = close) => {
   const lv = level(n), go = () => { close(); start(n); }, news = Object.values(DEBUT).includes(n);
-  open(`<h2>ステージ ${n}</h2>${news ? '<p class="rank new">あたらしい仕掛け！</p>' : ''}${RANK[lv.rank] ? `<p class="rank r${lv.rank}">${RANK[lv.rank]}<small>コイン ${lv.rank}倍</small></p>` : ''}${starSvg(S.stars[n] || 0)}<div class="want">${Object.entries(lv.goals).map(([k, v]) => `<span ${mark(goalPiece(k))}>${v}</span>`).join('')}</div><p>${lv.moves}手以内に集めよう</p>${S.run ? '<p>途中のステージは消えます。</p>' : ''}<button class="big pop" id="ok">スタート</button>`, off);
+  open(`<h2>ステージ ${n}</h2>${news ? '<p class="rank new">あたらしい仕掛け！</p>' : ''}${RANK[lv.rank] ? `<p class="rank r${lv.rank}">${RANK[lv.rank]}<small>コイン ${lv.rank}倍</small></p>` : ''}${starSvg(S.stars[n] || 0)}<div class="want">${Object.entries(lv.goals).map(([k, v]) => `<span ${mark(goalPiece(k))}>${v}</span>`).join('')}</div><p>${lv.moves}手以内に集めよう</p>${helpOf(n) ? `<p class="goal">おたすけ：${helpText(helpOf(n))}</p>` : ''}${S.run ? '<p>途中のステージは消えます。</p>' : ''}<button class="big pop" id="ok">スタート</button>`, off);
   $('ok').onclick = () => { play.tap(); go(); };
 };
 
@@ -180,14 +180,18 @@ const hud = () => {
 const goals = () => { $('goals').innerHTML = ''; for (const k in shown) { const d = document.createElement('div'); d.className = 'goal pop'; d.id = 'g-' + k; d.title = goalName(k); const t = document.createElement('span'); d.append(icon(goalPiece(k)), t); $('goals').append(d); tick(k); } };
 const tick = (k) => { const d = $('g-' + k); if (!d) return; d.lastChild.textContent = shown[k] > 0 ? shown[k] : 'OK'; d.classList.toggle('done', shown[k] <= 0); };
 const LESSON = { 1: '同じ色が3個以上つながった所をタップ！', 2: '5個以上でロケットができるよ', 3: '7個で爆弾、9個でにじ玉！', 4: '段ボールは、となりを消すとこわれるよ', 6: '必殺どうしをくっつけてタップ！', 7: '布団は、その場所を消すとはがれるよ', 11: 'おさかなは、いちばん下まで落とそう', 12: '風船は、となりを消すと割れるよ', 21: 'ネズミは逃げるよ、となりを消そう', 36: '毛糸は広がるよ、となりを消そう', 51: '氷は、となりを2回消すととけるよ', 66: '色つき箱は、同じ色で消そう', 81: '鍵を下まで落とすと宝箱が開くよ', 96: '大きな箱は、数字の分だけ消そう', 111: 'ベルトは、1手ごとに動くよ', 126: 'ワープ穴は、同じ色の穴とつながるよ' };
+// 同じ面で失敗が続いたら、はじめから必殺を置く。[置く物, ふやす手数]。クリアすると、もとに戻る
+const HELP = [null, null, [['dash', 'yarn'], 0], [['dash', 'yarn', 'dash'], 2], [['bell', 'yarn', 'dash'], 3], [['bell', 'yarn', 'dash', 'yarn'], 5]], HNAME = { dash: 'ロケット', yarn: '爆弾', bell: 'にじ玉' };
+const helpOf = (n) => HELP[Math.min(HELP.length - 1, S.miss[n] || 0)], helpText = (h) => [...new Set(h[0])].map((k) => HNAME[k] + (h[0].filter((e) => e === k).length > 1 ? '2つ' : '')).join('と') + (h[1] ? `、+${h[1]}手` : '');
 const start = (n, saved) => {
   token++; wake(); const lv = level(n); if (saved && (saved.v || 1) !== lv.v) saved = null; // 面の中身が変わっていたら、はじめから
-  try { G = saved ? Game.load(lv, saved.g) : new Game(lv, (Math.random() * 2 ** 32) >>> 0); } catch { G = new Game(lv, Date.now() >>> 0); }
+  try { G = saved ? Game.load(lv, saved.g) : new Game(lv, (Math.random() * 2 ** 32) >>> 0); } catch { G = new Game(lv, Date.now() >>> 0); saved = null; }
+  const aid = saved ? null : helpOf(n), aided = aid ? G.gift(...aid) : [];
   V = new Map(); line = []; bits = []; runs = []; flies = []; rings = []; glow = []; words = []; booms = []; marks = []; lastHit = -9; blasts = 0; orb = null; stomps = []; debris = []; shards = []; nova = null; tilt = 0; bed.style.transform = ''; flash = null; dim = dimTo = slow = 0; tool = null; busy = over = false; cur = null; idle = now; shake = 0; nag = 0; lesson = ''; bubble = quiet = 0;
   shown = { ...G.goals }; mats = G.mat.map((r) => [...r]);
   G.grid.forEach((r, y) => r.forEach((p, x) => { const b = p?.k === 'big' ? 0.5 : 0; if (p && (!b || (p.x === x && p.y === y))) see(p, x + b, (saved ? y : y - G.h - 1) + b, { ty: y + b, wait: saved ? 0 : x * 0.03 + (G.h - 1 - y) * 0.035 }); }));
   dress(); $('home').hidden = $('town').hidden = true; $('play').hidden = fx.hidden = bed.hidden = false; $('lvname').textContent = `ステージ ${n}`; song('play');
-  goals(); hud(); fit(); hints(); mood('sit', 0); text(''); tip(LESSON[n] && !S.stars[n] ? LESSON[n] : '');
+  goals(); hud(); fit(); hints(); mood('sit', 0); text(''); tip(LESSON[n] && !S.stars[n] ? LESSON[n] : ''); if (aid) { const id = token; tip(`おたすけ！ ${helpText(aid)}`, 2600); wait(1100).then(() => { if (id !== token) return; play.make(); for (const [x, y] of aided) { rings.push({ x, y, t: 0, l: 0.6, R: 1.8, c: '#ffe27a' }); puff(x, y, '#ffe066', 8); } }); }
   S.run = { n, v: lv.v, g: G.save() }; store(); if (saved) check();
 };
 const hints = (off) => { for (const v of V.values()) v.was = v.h, v.h = null; if (!off) for (const q of G.groups()) { const f = !q.sp && giftFor(q.cells.length); if (f) for (const [x, y] of q.cells) V.get(G.grid[y][x]).h = f; } for (const v of V.values()) if (v.h && v.h !== v.was) v.sv += 2.2; };
@@ -274,7 +278,7 @@ const pressed = (x, y) => { let s = 0; for (const e of stomps) { const u = e.t -
 const goalLine = () => { const p = S.town?.v === 3 && STORY.upNext(S.town.step); return p ? `<p class="goal">${S.coins >= p.price ? `${bname(p)}${p.rank ? `を ★${p.rank} にできるよ！` : 'が建てられるよ！'}` : `${bname(p)}${p.rank ? ` ★${p.rank}` : ''}まで、あと${p.price - S.coins}枚`}</p>` : ''; };
 const finish = async (id) => {
   over = busy = true; const n = G.lv.n, left = G.moves, st = left / G.lv.moves >= 0.3 ? 3 : left / G.lv.moves >= 0.1 ? 2 : 1, first = !S.stars[n], pay = ((first ? 80 : 20) + left * 3 + S.team.length * 3 + (S.townLv || 1) * 5) * Math.max(1, G.lv.rank);
-  S.stars[n] = Math.max(S.stars[n] || 0, st); S.coins += pay; S.run = null; count('win'); store(); // 演出の途中で閉じても結果は残る
+  S.stars[n] = Math.max(S.stars[n] || 0, st); S.coins += pay; S.run = null; delete S.miss[n]; count('win'); store(); // 演出の途中で閉じても結果は残る
   tip(''); play.win(); mood('cheer', 0); say('win', 9); await wait(700); if (id !== token) return;
   const ev = G.finale(); if (ev.length) { G.moves = 0; $('mvn').textContent = 0; await wait(show(ev) + 200); if (id !== token) return; await drop(id); if (id !== token) return; }
   await wait(450); if (id !== token) return; store();
@@ -282,8 +286,8 @@ const finish = async (id) => {
   $('ok').onclick = () => { close(); if (rankOf(n + 1) > 1 || Object.values(DEBUT).includes(n + 1)) brief(n + 1, () => { close(); home(); }); else start(n + 1); }; $('again').onclick = () => { close(); start(n); }; $('top').onclick = () => { close(); goTown(); };
 };
 const failed = () => {
-  const n = G.lv.n, can = S.coins >= 150; play.lose(); mood('sad', 0);
-  open(`<div class="hero" data-pet="mocha sad"></div><h2>あと少し！</h2><div class="want">${Object.entries(G.goals).filter(([, v]) => v > 0).map(([k, v]) => `<span ${mark(goalPiece(k))}>${v}</span>`).join('')}</div><button class="big pop" id="ok">${can ? '5手ふやす<small>コイン150枚</small>' : 'もう一度'}</button>${can ? '<button class="sub" id="again">もう一度</button>' : ''}<button class="sub" id="top">まちへ</button><p>コイン ${S.coins}枚</p>`);
+  const n = G.lv.n, can = S.coins >= 150; S.miss[n] = (S.miss[n] || 0) + 1; store(); const next1 = helpOf(n); play.lose(); mood('sad', 0);
+  open(`<div class="hero" data-pet="mocha sad"></div><h2>あと少し！</h2><div class="want">${Object.entries(G.goals).filter(([, v]) => v > 0).map(([k, v]) => `<span ${mark(goalPiece(k))}>${v}</span>`).join('')}</div>${next1 ? `<p class="goal">つぎの挑戦は、おたすけ付き！<br>${helpText(next1)}</p>` : ''}<button class="big pop" id="ok">${can ? '5手ふやす<small>コイン150枚</small>' : 'もう一度'}</button>${can ? '<button class="sub" id="again">もう一度</button>' : ''}<button class="sub" id="top">まちへ</button><p>コイン ${S.coins}枚</p>`);
   const again = () => { close(); start(n); };
   $('ok').onclick = can ? () => { S.coins -= 150; G.moves += 5; over = false; close(); mood('cheer', 1.2); idle = now; check(); store(); } : again;
   if (can) $('again').onclick = again; $('top').onclick = () => { S.run = null; store(); close(); home(); };

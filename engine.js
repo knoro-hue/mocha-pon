@@ -227,6 +227,15 @@ export class Game {
     }
     return ev;
   }
+  // おたすけ。はじめから必殺を置く。となり合わないよう、はなれた所の猫と入れかえる
+  gift(kinds, extra = 0) {
+    const at = [], out = []; for (let y = 1; y < this.h; y++) for (let x = 0; x < this.w; x++) if (this.at(x, y)?.k === 'cat') at.push([x, y]);
+    for (const k of kinds) {
+      const free = at.filter(([x, y]) => out.every(([a, b]) => Math.abs(a - x) + Math.abs(b - y) > 2)); if (!free.length) break;
+      const [x, y] = free[Math.floor(this.r() * free.length)], c = this.grid[y][x].c; this.grid[y][x] = k === 'dash' ? { k, d: this.r() < 0.5 ? 'h' : 'v', c } : { k, c }; out.push([x, y]);
+    }
+    this.moves += extra; if (!this.trio()) this.shuffle(); return out;
+  }
   // 道具。手数は減らない
   tool(kind, x, y) {
     const ev = [], q = this.fresh();
