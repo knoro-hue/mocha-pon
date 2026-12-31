@@ -1,9 +1,9 @@
 // へや：かべ・ゆか・家具と、集めた友達。家具は指で動かせる
 import { Pet, INK } from './art.js';
 export const PALS = {
-  tora: { name: 'ちゃちゃ', price: 0, at: 0 }, shiro: { name: 'もち', price: 200, at: 3 }, blue: { name: 'ソラ', price: 300, at: 6 }, kuro: { name: 'くろまめ', price: 400, at: 10 },
-  kiji: { name: 'きなこ', price: 450, at: 15 }, siam: { name: 'ミルク', price: 550, at: 20 }, sabi: { name: 'カカオ', price: 650, at: 26 }, momo: { name: 'さくら', price: 800, at: 32 }, mint: { name: 'ミント', price: 1000, at: 40 },
-  mame: { name: 'まめ', price: 250, at: 0, dog: 1 }, koron: { name: 'ころん', price: 350, at: 5, dog: 1 }, moco: { name: 'モコ', price: 450, at: 12, dog: 1 }, yuki: { name: 'ゆき', price: 600, at: 18, dog: 1 }, buchi: { name: 'ぶち', price: 700, at: 24, dog: 1 },
+  tora: { name: 'ちゃちゃ' }, shiro: { name: 'もち' }, blue: { name: 'ソラ' }, kuro: { name: 'くろまめ' },
+  kiji: { name: 'きなこ' }, siam: { name: 'ミルク' }, sabi: { name: 'カカオ' }, momo: { name: 'さくら' }, mint: { name: 'ミント' },
+  mame: { name: 'まめ', dog: 1 }, koron: { name: 'ころん', dog: 1 }, moco: { name: 'モコ', dog: 1 }, yuki: { name: 'ゆき', dog: 1 }, buchi: { name: 'ぶち', dog: 1 },
 };
 const P = (g, f, fn, s = INK, w = 0.05) => { g.beginPath(); fn(g); if (f) { g.fillStyle = f; g.fill(); } if (s) { g.strokeStyle = s; g.lineWidth = w; g.stroke(); } };
 const R = (g, f, x, y, w, h, r = 0.1, s = INK, l = 0.05) => P(g, f, () => g.roundRect(x, y, w, h, r), s, l);
