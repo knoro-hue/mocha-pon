@@ -1,12 +1,17 @@
 // 町づくりのお話と、町の設計図。建てる順番も場所もここで決まる（3Dの部品は town.js と inside.js）
-export const N = 49; // 町全体のマス
+export const N = 66; // 町全体のマス
 // 章。rect は、その章で使える土地 [左, 奥, 右, 手前]
 export const CH = [
-  { name: 'はじまりの広場', rect: [13, 14, 35, 36], end: [['mocha', 'みて！ 広場に、みんなの声がするにゃ。', 'cheer'], ['owner', 'お店をやりたい子が、もっといるみたい。土地を広げよっか！'], ['mocha', 'さんせいにゃー！', 'cheer']] },
-  { name: 'にぎわい通り', rect: [6, 7, 42, 36], end: [['kiji', '通りがいい匂いだらけになったニャ！'], ['owner', '子どもたちが遊んだり、勉強したりする所もほしいね。'], ['mocha', 'じゃあ、つぎは南の丘にゃ！', 'cheer']] },
-  { name: 'まなびの丘', rect: [6, 6, 42, 46], end: [['sabi', '…鐘の音で、地面から湯気が出てきた。'], ['mocha', 'えっ、温泉にゃ！？', 'cheer'], ['owner', '西の土地を、温泉街にしちゃおう！']] },
-  { name: 'ゆけむり温泉街', rect: [0, 6, 42, 46], end: [['owner', 'いい町になったね、もちゃ。'], ['mocha', 'まだ夢がひとつあるにゃ。みんなで乗る、おっきなかんらん車！'], ['owner', 'よーし、東の海ぎわに遊園地をつくろう！']] },
-  { name: 'ゆめの遊園地', rect: [0, 6, 48, 46], end: [['mocha', 'ぼくの像…ちょっとてれるにゃ。', 'cheer'], ['owner', 'さいしょは、原っぱだったのにね。'], ['mocha', 'ぜんぶ、みんなとかいぬしのおかげにゃ。', 'cheer'], ['', 'こうして、もちゃの町は大きな町になりました。暮らしは、これからもつづきます。']] },
+  { name: 'はじまりの広場', rect: [21, 16, 43, 38], end: [['mocha', 'みて！ 広場に、みんなの声がするにゃ。', 'cheer'], ['owner', 'お店をやりたい子が、もっといるみたい。土地を広げよっか！'], ['mocha', 'さんせいにゃー！', 'cheer']] },
+  { name: 'にぎわい通り', rect: [14, 9, 50, 38], end: [['kiji', '通りがいい匂いだらけになったニャ！'], ['owner', '子どもたちが遊んだり、勉強したりする所もほしいね。'], ['mocha', 'じゃあ、つぎは南の丘にゃ！', 'cheer']] },
+  { name: 'まなびの丘', rect: [14, 8, 50, 48], end: [['sabi', '…鐘の音で、地面から湯気が出てきた。'], ['mocha', 'えっ、温泉にゃ！？', 'cheer'], ['owner', '西の土地を、温泉街にしちゃおう！']] },
+  { name: 'ゆけむり温泉街', rect: [8, 8, 50, 48], end: [['owner', 'いい町になったね、もちゃ。'], ['mocha', 'まだ夢がひとつあるにゃ。みんなで乗る、おっきなかんらん車！'], ['owner', 'よーし、東の海ぎわに遊園地をつくろう！']] },
+  { name: 'ゆめの遊園地', rect: [8, 8, 56, 48], end: [['mocha', 'ぼくの像…ちょっとてれるにゃ。', 'cheer'], ['owner', 'さいしょは、原っぱだったのにね。'], ['mocha', 'ぜんぶ、みんなとかいぬしのおかげにゃ。', 'cheer'], ['', '第一部、おしまい。…と思ったら、海のむこうから手紙がどっさり届きました。'], ['buchi', 'もちゃー！ ぜんぶ「この町で働きたい」って手紙だワン！'], ['mocha', 'よーし、もっともっと大きい町にするにゃ！', 'cheer']] },
+  { name: 'はたらく町', rect: [8, 8, 56, 57], end: [['gin', '駅も工場も、フル回転だ。物も人も集まってきたな。'], ['owner', '荷物がいっぱい届くなら、船が着ける港もほしいね。'], ['mocha', '海まで町をのばすにゃ！', 'cheer']] },
+  { name: 'みなと町', rect: [8, 8, 56, 65], end: [['hachi', '船乗りたちが、とれたて野菜を食べたいってさ。'], ['mocha', '野菜は…ちょっとにがいにゃ。'], ['owner', 'じゃあ、おいしい野菜を自分たちで育てよう！ 西の野原が空いてるよ。']] },
+  { name: 'みのりの里', rect: [1, 8, 56, 65], end: [['yuzu', '今年も大豊作です。でも、水やりの時間がたいへんで…。'], ['anko', '機械にまかせればいい。ぼく、そういうの作れるよ。'], ['mocha', 'なにそれ、かっこいいにゃ！ つぎは、ひらめきの町にゃ！', 'cheer']] },
+  { name: 'ひらめきシティ', rect: [1, 8, 63, 65], end: [['anko', '計算してみたんだ。この町なら…空まで行ける。'], ['owner', '空！？'], ['mocha', 'かんらん車より、もっと上に行くにゃ！', 'cheer']] },
+  { name: '空へつづく町', rect: [1, 0, 63, 65], end: [['owner', 'ねえ、もちゃ。タワーのてっぺんから、なにが見える？'], ['mocha', 'ぜんぶ見えるにゃ。はじめの原っぱも、ちゃんとあるにゃ。', 'cheer'], ['owner', '最初は、役場とおうちだけだったのにね。'], ['', '第二部、おしまい。でも、町に「完成」はありません。'], ['tora', 'もちゃ、ぼくのパン屋、もっと立派にしたいんだ！'], ['kiji', 'うちもニャ！'], ['mocha', 'よーし、こんどは町じゅうをランクアップにゃ！', 'cheer']] },
 ];
 export const PROLOGUE = [['', '海のそばの、小さな原っぱ。もちゃと、かいぬしがやってきました。'], ['owner', 'ここに、猫も犬も人みたいに暮らせる町があったらいいな。'], ['mocha', 'ぼくが町長になるにゃ！ 役場とおうちは、もう建てたにゃ。', 'cheer'], ['owner', 'はやい！ じゃあ、パズルでコインを集めて、ひとつずつ増やしていこう。']];
 // 建てる順。lot=場所 k=建物 join=仲間になる子 pre=建てる前 post=建てた後
@@ -36,22 +41,60 @@ export const PLAN = [
   P('cinema', 'cinema', 4, 'S3', 900, null, '大きなスクリーンの映画館', [['shiro', '本もいいけど、物語を大きな画面で見てみたいわ。'], ['mocha', 'ポップコーンつきの、映画館を建てようにゃ！']], [['shiro', 'しーっ、はじまるわよ。']]),
   P('wheel', 'wheel', 4, 'B3', 1000, null, '海が見えるかんらん車', [['mocha', 'ついに…かんらん車にゃ！', 'cheer'], ['owner', 'てっぺんから、町がぜんぶ見えるね。']], [['mocha', 'たかいにゃー！ ぼくたちの町が、ちっちゃいにゃ！', 'cheer']]),
   P('statue', 'statue', 4, 'T3', 1200, null, '町のみんなからの贈りもの', [['tora', 'ねえ、町長には、ないしょなんだけど…。'], ['kiji', 'みんなで、像を贈るニャ！'], ['mocha', 'なんの話にゃ？']], [['mocha', '…ぼ、ぼくにゃ！？', 'cheer']]),
+  P('station', 'station', 5, 'U1', 600, 'gin', '電車が着く、町の玄関', [['buchi', '働きに来る子が、歩きだとたいへんだワン。'], ['mocha', '駅を建てようにゃ！ 電車、見てみたいにゃ！', 'cheer']], [['gin', '駅長のギンだ。定刻どおり、出発進行。', 'cheer'], ['mocha', 'しゅっぱつにゃー！', 'cheer']]),
+  P('factory', 'factory', 5, 'U-1', 630, null, 'ベルトコンベアのおやつ工場', [['tora', 'パンの注文が多すぎて、手がたりないよ〜！'], ['gin', 'なら、工場だ。機械で、どんどん作ればいい。'], ['mocha', 'おやつ工場を建てるにゃ！', 'cheer']], [['tora', 'わあ、おやつが流れてくる！', 'cheer'], ['mocha', 'つまみぐいは…1こだけにゃ。']]),
+  P('depot', 'depot', 5, 'U2', 660, null, '荷物を仕分ける配送センター', [['buchi', '工場の荷物が、郵便局に入りきらないワン…。'], ['mocha', '配送センターを建てようにゃ！']], [['buchi', 'これで、となりの国までひとっとびだワン！', 'cheer']]),
+  P('power', 'power', 5, 'U-2', 690, null, '風でまわる発電所', [['', 'バチッ。町のあかりが、いっせいに消えました。'], ['sabi', '…電気、使いすぎ。'], ['mocha', '風の力で、電気をつくるにゃ！']], [['sabi', '風車…まわった。あかるい。', 'cheer'], ['mocha', '目がまわるにゃ〜。']]),
+  P('bank', 'bank', 5, 'U-3', 720, null, '大きな金庫のある銀行', [['kiji', 'もうけた小銭が、どんぶりからあふれるニャ。'], ['gin', '銀行がいるな。金庫つきの、がんじょうなやつが。']], [['kiji', '金庫の中、ひんやりして気持ちいいニャ。'], ['gin', '…寝る所じゃない。']]),
+  P('port', 'port', 6, 'V1', 750, 'hachi', '船が着くさんばし', [['mocha', '海まで来たにゃ！ しおのにおいがするにゃ。'], ['owner', '船が着ける、さんばしを作ろう！']], [['hachi', 'よう！ ハチだ。ここはいい港になるぜ！', 'cheer']]),
+  P('market', 'market', 6, 'V-1', 780, null, '朝からにぎやかな市場', [['hachi', '荷おろしした魚や果物、すぐ売れる所がほしいな。'], ['kuro', '市場だな。朝いちばんに開けよう。']], [['kuro', '安いよ安いよー！', 'cheer'], ['mocha', 'くろまめ、声がおっきいにゃ！']]),
+  P('light', 'light', 6, 'V-2', 810, null, '夜の海をてらす灯台', [['hachi', '夜の海は真っ暗でな。仲間の船が迷っちまう。'], ['sabi', '高い所なら、まかせて。灯台、建てよう。']], [['sabi', '見える？ あっちにも、こっちにも、船。', 'cheer']]),
+  P('aquarium', 'aquarium', 6, 'V2', 840, null, '大水そうの水族館', [['blue', '海の中って、どうなってるの？'], ['mocha', 'のぞいてみたいにゃ…（じゅるり）'], ['owner', '食べちゃだめだよ？ 水族館にしよう！']], [['blue', 'クラゲ、ふわふわしてる！', 'cheer'], ['mocha', '…おいしそう、じゃなくて、きれいにゃ。']]),
+  P('hotel', 'hotel', 6, 'V3', 870, null, '海の見えるホテル', [['gin', '観光客が増えた。泊まる所がない、と苦情が来ている。'], ['mocha', '海の見えるホテルを建てるにゃ！']], [['koron', 'お客さま、お部屋へご案内しますね。', 'cheer']]),
+  P('farm', 'farm', 7, 'S-4', 900, 'yuzu', 'やさい畑', [['owner', 'まずは、土づくりからだね。'], ['mocha', '土は…トイレじゃないにゃ？'], ['owner', 'ちがうよ！']], [['yuzu', 'ゆずです。にんじんも、おいもも、まかせてくださいね。', 'cheer']]),
+  P('ranch', 'ranch', 7, 'B-4', 930, null, '牛とひつじの牧場', [['siam', 'しぼりたてのミルクがあれば、カフェラテがもっとおいしくなるんです。'], ['yuzu', '牛さんを飼いましょう。ひつじさんも、いっしょに。']], [['moco', 'ひつじを追いかけるの、得意だワン！', 'cheer'], ['yuzu', 'やさしくしてあげてくださいね。']]),
+  P('green', 'green', 7, 'M-4', 960, null, '一年じゅうあたたかい温室', [['momo', '冬でも咲くお花を、育てたいの。'], ['mocha', 'ガラスのおうち、温室を建てるにゃ！']], [['momo', 'あったか〜い。バナナまで、なってる！', 'cheer']]),
+  P('jam', 'jam', 7, 'T-4', 990, null, 'くだもののジャム工房', [['yuzu', 'いちごが、とれすぎちゃいました。'], ['tora', 'ジャムにして、パンにぬろう！'], ['mocha', '天才にゃ！ ジャム工房を建てるにゃ！', 'cheer']], [['tora', '町じゅう、あまい匂い〜！', 'cheer']]),
+  P('it', 'it', 8, 'M4', 1020, 'anko', 'ひらめきが集まるIT企業', [['anko', 'アプリを作る会社をはじめたいんだ。パソコンと、おやつがあればいい。'], ['mocha', 'キーボードの上で寝てもいい会社にゃ？'], ['anko', '…それは仕様です。']], [['anko', 'あんこです。まずは「ねこの手アプリ」を公開するよ。', 'cheer'], ['mocha', 'もう、ボタン押しちゃったにゃ。']]),
+  P('lab', 'lab', 8, 'T4', 1050, null, 'ふしぎな研究所', [['mint', 'またたびの成分を、くわしく調べたいんだ。'], ['mocha', 'けんきゅうに、協力するにゃ〜。', 'cheer']], [['mint', 'できた！ のむと、ひげが光る薬！'], ['mocha', 'いらないにゃ！']]),
+  P('tv', 'tv', 8, 'B4', 1080, null, 'もちゃテレビのスタジオ', [['siam', '町のニュースを、みんなに届けたいです。'], ['anko', '配信のしくみなら、作ってあるよ。'], ['mocha', 'テレビ局にゃ！ ぼくが、キャスターにゃ！', 'cheer']], [['siam', 'こんばんは、もちゃテレビです。今日の町は…平和です。', 'cheer']]),
+  P('mall', 'mall', 8, 'S4', 1140, null, 'なんでもそろうデパート', [['momo', 'お洋服も、かばんも、いっぺんに見られたらいいのに。'], ['owner', 'デパート！ わたしも行きたい！']], [['owner', 'ちょっと見るだけ、のつもりだったのに…。'], ['mocha', '荷物が、山にゃ。']]),
+  P('museum', 'museum', 9, 'Z-1', 1200, null, 'もちゃの町の美術館', [['shiro', 'この町のあゆみを、絵にして残しませんか？'], ['mocha', 'ぼくの足あとも、芸術にゃ？']], [['shiro', '題名は「はじめの原っぱ」。いい絵でしょう？', 'cheer']]),
+  P('castle', 'castle', 9, 'Z-2', 1260, null, '丘のうえのお城', [['blue', '王さまごっこ、したい！'], ['mocha', 'ごっこじゃないにゃ、本物のお城を建てるにゃ！', 'cheer']], [['blue', 'もちゃ王、ばんざーい！', 'cheer'], ['mocha', '町長にゃ。']]),
+  P('airport', 'airport', 9, 'Z1', 1320, 'goma', '世界とつながる空港', [['goma', '空から見たら、すてきな町が見えたんだワン！'], ['mocha', 'そらから！？ …空港を建てるにゃ！']], [['goma', 'パイロットのゴマだワン。世界じゅう、ひとっとび！', 'cheer']]),
+  P('rocket', 'rocket', 9, 'Z2', 1440, null, '宇宙へのロケット発射場', [['anko', 'ロケットの設計図、できたよ。行き先は、月。'], ['mocha', '月には、おもちがあるにゃ！？'], ['owner', 'うさぎに、わけてもらおうね。']], [['', '3、2、1…'], ['mocha', 'はっしゃにゃーーー！！', 'cheer']]),
+  P('tower', 'tower', 9, 'Z3', 1680, null, '町でいちばん高いタワー', [['owner', 'さいごに、町ぜんぶを見わたせる所がほしいな。'], ['mocha', 'みんなの力で、もちゃタワーを建てるにゃ！', 'cheer']], [['mocha', 'たかいにゃ…足がすくむにゃ…。'], ['owner', 'でも、いいながめだね。']]),
 ];
 export const START = 2; // はじめから建っている数
 export const joinAt = Object.fromEntries(PLAN.filter((p) => p.join).map((p) => [p.join, p]));
-export const upNext = (step) => PLAN[START + step] || null;
-export const chapterOf = (step) => (upNext(step) || PLAN[PLAN.length - 1]).ch;
-export const inChapter = (step) => { const c = chapterOf(step), q = PLAN.map((p, i) => [p, i - START]).filter(([p, i]) => p.ch === c && i >= 0); return [q.filter(([, i]) => i < step).length, q.length]; };
+export const NAME = { house: 'おうち', hall: '役場', fountain: 'ふんすい', cafe: 'カフェ', bakery: 'パン屋', flower: '花屋', fish: 'さかな屋', ramen: 'ラーメン屋', post: '郵便局', park: '公園', book: '図書館', school: '学校', clinic: '病院', run: 'ドッグラン', clock: '時計台', bath: '銭湯', salon: '美容室', arcade: 'ゲームセンター', stage: 'ステージ', cinema: '映画館', wheel: 'かんらん車', statue: 'もちゃ像', station: '駅', factory: 'おやつ工場', depot: '配送センター', power: '風力発電所', bank: '銀行', port: '港', market: '市場', light: '灯台', aquarium: '水族館', hotel: 'ホテル', farm: 'やさい畑', ranch: '牧場', green: '温室', jam: 'ジャム工房', it: 'IT企業', lab: '研究所', tv: 'テレビ局', mall: 'デパート', museum: '美術館', castle: 'お城', airport: '空港', rocket: 'ロケット発射場', tower: 'もちゃタワー' };
+export const MAIN = PLAN.length - START; // お話で建てる数。このあとは、ランクアップがずっと続く
+// ---- ランクアップ（終わりなし） ----
+const TITLE = ['', '', 'にんきの', 'ひょうばんの', 'めいぶつ ', 'きんの'], WISH = { hall: '町長のいすを、ふかふかにしたい', house: 'みんなで集まれる、すてきなおうちにしたい', cafe: '新しいケーキを、ずらっとならべたい', bakery: 'もっと大きな窯で、パンを焼きたい', fountain: '夜もキラキラ光るふんすいにしたい', flower: 'めずらしいお花を、もっと置きたい', fish: '大きなマグロを、どーんと飾りたい', ramen: '秘伝のスープを、もっと煮こみたい', post: '世界じゅうの切手を集めたい', park: 'もっと長いすべり台がほしい', book: '天井まで届く本棚がほしい', school: '新しい楽器とボールがほしい', clinic: 'ふわふわのベッドに替えたい', run: '障害物を、もっと増やしたい', clock: '鐘の音を、もっときれいにしたい', bath: '泡のお風呂も作りたい', salon: '王さまみたいな鏡がほしい', arcade: '最新のゲームを入れたい', stage: 'ライトを、もっと増やしたい', cinema: 'もっと大きな音で楽しみたい', wheel: 'ゴンドラを、ぴかぴかにしたい', statue: '像を、もっとみがきたい', station: '特急も停まる駅にしたい', factory: 'ロボットアームを増やしたい', depot: '仕分けを、もっと速くしたい', power: '風車を、もっと強くしたい', bank: '金庫を、もっとがんじょうにしたい', port: '大きな船も着けるようにしたい', market: 'お店を、もっと増やしたい', light: '光を、もっと遠くまで届けたい', aquarium: 'ジンベエザメに来てほしい', hotel: '最上階に、特別な部屋がほしい', farm: '新しい野菜を育てたい', ranch: 'ひつじのベッドを増やしたい', green: '南の国の花を咲かせたい', jam: '新しい味のジャムを作りたい', it: 'サーバーを、もっと増やしたい', lab: 'すごい発明の部屋がほしい', tv: '生中継のカメラを増やしたい', mall: '屋上に、遊び場がほしい', museum: '新しい絵を飾りたい', castle: '王さまのいすを、金色にしたい', airport: '滑走路を、ぴかぴかにしたい', rocket: 'もっと遠い星へ行きたい', tower: 'もっと高い所から見たい' };
+export const ranked = (k, rank) => (rank < 2 ? '' : (TITLE[rank] || 'でんせつの')) + NAME[k];
+export const rankOf = (id, step) => { const o = step - MAIN, i = PLAN.findIndex((p) => p.id === id); return o <= 0 ? 1 : 1 + Math.floor(o / PLAN.length) + (i < o % PLAN.length ? 1 : 0); };
+const WHO = ['tora', 'siam', 'mame', 'momo', 'kuro', 'koron', 'kiji', 'buchi', 'blue', 'shiro', 'yuki', 'mint', 'moco', 'sabi', 'gin', 'hachi', 'yuzu', 'anko', 'goma'];
+const upgrade = (o) => {
+  const p = PLAN[o % PLAN.length], rank = 2 + Math.floor(o / PLAN.length), n = NAME[p.k], who = p.join && p.join !== 'mocha' ? p.join : WHO[(o * 7 + rank) % WHO.length], pick = (a, z = 0) => a[(o * 5 + rank * 3 + z) % a.length], w = WISH[p.k];
+  return { ...p, rank, price: Math.round(((360 + p.ch * 60) * (1 + (rank - 2) * 0.35)) / 10) * 10, note: `「${w}」という声にこたえよう`, join: null,
+    pre: pick([[[who, `もちゃ、おねがい！ ${n}のことなんだけど…${w}んだ。`], ['mocha', pick(['いいにゃ！ さっそく工事にゃ！', 'まかせるにゃ！ 町長の出番にゃ！', 'それ、ぼくも思ってたにゃ！'], 1), 'cheer']], [['owner', `${n}、最近すごい人気だね。`], [who, `うん。だから、${w}なって。`], ['mocha', 'ランクアップにゃ！', 'cheer']], [['', `${n}の前に、長い行列ができています。`], ['mocha', 'にゃんと！ せまくて入れないにゃ！'], [who, `${w}な。…だめかな？`], ['mocha', 'だめじゃないにゃ！', 'cheer']], [[who, `夢を見たんだ。${n}が、ぴかぴかになる夢。`], ['mocha', 'じゃあ、正夢にするにゃ！', 'cheer']]]),
+    post: pick([[[who, `わあ…！ 「${ranked(p.k, rank)}」って呼ばれちゃうかも！`, 'cheer'], ['mocha', 'にあってるにゃ！', 'cheer']], [['mocha', `じゃーん！ ${ranked(p.k, rank)}の、できあがりにゃ！`, 'cheer'], [who, 'もちゃ、ありがとう！', 'cheer']], [[who, '見ちがえた…！ これで、もっとがんばれる。', 'cheer'], ['owner', 'みんな、うれしそうだね。']], [['owner', `${n}が、星${rank}つだって！`], ['mocha', '町のじまんが、またひとつ増えたにゃ。', 'cheer']]], 2) };
+};
+export const upNext = (step) => (step < MAIN ? PLAN[START + step] : upgrade(step - MAIN));
+export const chapterOf = (step) => Math.min(CH.length - 1, step < MAIN ? upNext(step).ch : CH.length - 1); // 使える土地の広さ
+// 画面に出す章の名前と、その中での進みぐあい
+export const inChapter = (step) => { const up = step >= MAIN, p = upNext(step), i = up ? (step - MAIN) % PLAN.length : START + step, q = PLAN.map((e, n) => [e, n]).filter(([e, n]) => e.ch === p.ch && (up || n >= START)); return { title: up ? `ランク${p.rank} ${CH[p.ch].name}` : `第${p.ch + 1}章 ${CH[p.ch].name}`, n: q.filter(([, n]) => n < i).length, all: q.length }; };
 export const fresh = () => ({ v: 3, step: 0, ch: 0, told: -1, sale: {} });
-// 場所の名前 → マス。横は中央の大通りから左右へ1〜3、縦は T/M/B/S の4段
-const LX = { '-3': 1, '-2': 8, '-1': 15, 1: 28, 2: 35, 3: 42 }, FRONT = { T: 14, M: 22, B: 33, S: 42 };
-export const lotOf = (p, [w, l]) => (p.lot === 'plaza' ? [24 - (w >> 1), 24 - (l >> 1)] : [LX[p.lot.slice(1)] + Math.floor((6 - w) / 2), FRONT[p.lot[0]] - l]);
+// 場所の名前 → マス。横は中央の大通りから左右へ1〜4、縦は奥から Z/T/M/B/S/U/V の7段
+const LX = { '-4': 2, '-3': 9, '-2': 16, '-1': 23, 1: 36, 2: 43, 3: 50, 4: 57 }, FRONT = { Z: 7, T: 16, M: 24, B: 35, S: 44, U: 53, V: 62 };
+export const HUB = [32.5 - N / 2, 27.5 - N / 2]; // 広場のまんなか（3Dの位置）
+export const lotOf = (p, [w, l]) => (p.lot === 'plaza' ? [32 - (w >> 1), 26 - (l >> 1)] : [LX[p.lot.slice(1)] + Math.floor((6 - w) / 2), FRONT[p.lot[0]] - l]);
 // 進みぐあいから、道・建物・木などの置き場を作る
 export const layout = (town, SIZE) => {
-  const { step, ch } = town, [x0, y0, x1, y1] = CH[ch].rect, map = {}, b = [], used = new Set(), at = (x, y) => x > x0 && y > y0 && x < x1 && y < y1, road = (x, y, k) => { if (at(x, y)) map[`${x},${y}`] = k; }, kind = ['path', 'brick', 'path', 'sand', 'brick'][0];
-  for (let i = 0; i < N; i++) { for (const y of [14, 15, 23, 24, 25, 33, 34, 42, 43]) road(i, y, kind); for (const x of [23, 24, 25]) if (i >= 14 && i <= 43) road(x, i, kind); for (const x of [7, 14, 34, 41]) if (i >= 15 && i <= 43) road(x, i, 'sand'); }
-  for (let y = 21; y < 28; y++) for (let x = 21; x < 28; x++) road(x, y, 'brick');
-  PLAN.forEach((p, i) => { if (p.ch > ch) return; const s = SIZE(p.k), [x, y] = lotOf(p, s); for (let j = -1; j <= s[1]; j++) for (let n = -1; n <= s[0]; n++) used.add(`${x + n},${y + j}`); if (p.lot !== 'plaza') for (let n = 0; n < 2; n++) road(x + (s[0] >> 1) - (s[0] % 2 ? 0 : 1) + n * (s[0] % 2 ? 0 : 1), y + s[1], 'brick'); if (i < START + step) b.push({ k: p.k, id: p.id, x, y, r: 0, join: p.join, d: town.sale[p.id] || '' }); else if (i === START + step) b.push({ k: `site_${p.k}`, id: 'site', x, y, r: 0, d: 'x' }); });
+  const { step, ch } = town, [x0, y0, x1, y1] = CH[ch].rect, map = {}, b = [], used = new Set(), at = (x, y) => x > x0 && y > y0 && x < x1 && y < y1, road = (x, y, k) => { if (at(x, y)) map[`${x},${y}`] = k; }, kind = 'path';
+  for (let i = 0; i < N; i++) { for (const y of [7, 8, 16, 17, 25, 26, 27, 35, 36, 44, 45, 53, 54, 62, 63]) road(i, y, kind); for (const x of [31, 32, 33]) if (i >= 7 && i <= 63) road(x, i, kind); for (const x of [8, 15, 22, 42, 49, 56]) if (i >= 8 && i <= 62) road(x, i, 'sand'); }
+  for (let y = 23; y < 30; y++) for (let x = 29; x < 36; x++) road(x, y, 'brick');
+  PLAN.forEach((p, i) => { if (p.ch > ch) return; const s = SIZE(p.k), [x, y] = lotOf(p, s); for (let j = -1; j <= s[1]; j++) for (let n = -1; n <= s[0]; n++) used.add(`${x + n},${y + j}`); if (p.lot !== 'plaza') for (let n = 0; n < 2; n++) road(x + (s[0] >> 1) - (s[0] % 2 ? 0 : 1) + n * (s[0] % 2 ? 0 : 1), y + s[1], 'brick'); if (i < START + step) b.push({ k: p.k, id: p.id, x, y, r: 0, join: p.join, rank: rankOf(p.id, step), d: town.sale[p.id] || '' }); else if (i === START + step) b.push({ k: `site_${p.k}`, id: 'site', x, y, r: 0, d: 'x' }); });
   // 木・花・街灯・ベンチ。場所はいつも同じ
   const edge = (x, y) => Math.min(x - x0, y - y0, x1 - x, y1 - y);
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const k = `${x},${y}`; if (map[k] || used.has(k)) continue; const h = ((x * 374761393 + y * 668265263) ^ (x * y * 1274126177)) >>> 0, r = (h >>> 7) % 100, by = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([i, j]) => map[`${x + i},${y + j}`]); let q = null; if (by) { if ((x * 3 + y * 5) % 11 === 0) q = 'lamp'; else if (map[`${x},${y + 1}`] && (x + y * 2) % 9 === 0) q = 'bench'; else if (r < 16) q = 'bed'; } else if (edge(x, y) < 2) q = r < 26 ? 'tree' : r < 40 ? 'sakura' : null; else q = r < 14 ? 'tree' : r < 24 ? 'sakura' : r < 34 ? 'bed' : null; if (q) b.push({ k: q, id: k, x, y, r: 0, d: 'x' }); }

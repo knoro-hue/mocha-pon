@@ -38,6 +38,10 @@ const COAT = { // base 地の色 / patch 毛色 / dark 濃いぶち / shade 毛�
   siam: { eye: '#6fb2ea', base: '#fff8ea', patch: '#f3e2c8', dark: '#8a6a58', shade: '#eadac4', tail: '#7a5c4d', ear: '#8a6a58' },
   sabi: { eye: '#e5a23e', base: '#7a6256', patch: '#d2935e', dark: '#453731', shade: '#8f766a', tail: '#5c4840', solid: 1 },
   momo: { eye: '#d98a5a', long: 1, base: '#fff3f5', patch: '#ffc2cf', dark: '#f59bb0', shade: '#ffdfe6', tail: '#ffb3c3' },
+  gin: { eye: '#8fbd62', base: '#fbfcfd', patch: '#c2cad3', dark: '#7d8894', shade: '#dfe5ea', tail: '#aab4bf' },
+  hachi: { eye: '#e6b13c', base: '#fffefb', patch: '#625c69', dark: '#46414d', shade: '#e8e4e6', tail: '#625c69' },
+  yuzu: { eye: '#7dbb78', long: 1, base: '#fffdf2', patch: '#ffe9a6', dark: '#f0cd6c', shade: '#fbf0cc', tail: '#fbe092' },
+  anko: { eye: '#e5a23e', long: 1, base: '#a5766a', patch: '#8d6054', dark: '#6f483e', shade: '#b98c80', tail: '#8d6054', solid: 1 },
   mint: { eye: '#55b48e', long: 1, base: '#f3fcf7', patch: '#b2e2cd', dark: '#83c8ac', shade: '#d9f1e6', tail: '#a0d9c0' },
 };
 // ワンコ。dog は耳の形（stand=立ち耳 flop=たれ耳）
@@ -46,6 +50,7 @@ Object.assign(COAT, {
   koron: { eye: '#7a4f35', long: 1, base: '#fffcf5', patch: '#e2a066', dark: '#b9743d', shade: '#efe0cb', tail: '#e2a066', dog: 'stand', big: 1 },
   moco: { eye: '#6d4630', long: 1, base: '#d9a77c', patch: '#c98f63', dark: '#a87049', shade: '#e6bd98', tail: '#c98f63', dog: 'flop', solid: 1 },
   yuki: { eye: '#7db9e4', long: 1, base: '#fdfeff', patch: '#93a1b8', dark: '#66748c', shade: '#dde6ef', tail: '#93a1b8', dog: 'stand', brow: '#fff' },
+  goma: { eye: '#6d4630', base: '#fdf8f0', patch: '#b3a598', dark: '#7d7067', shade: '#e8dfd5', tail: '#b3a598', dog: 'stand', brow: '#fff' },
   buchi: { eye: '#7a5540', base: '#fffefb', patch: '#fffefb', dark: '#5a525c', shade: '#ebe6e2', tail: '#fffefb', ear: '#5a525c', dog: 'flop' },
 });
 const rnd = (n) => { let a = n * 48271 + 11; return () => (a = (a * 48271) % 2147483647) / 2147483647; };

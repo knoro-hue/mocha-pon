@@ -2,8 +2,8 @@
 import { Pet, INK } from './art.js';
 export const PALS = {
   tora: { name: 'ちゃちゃ' }, shiro: { name: 'もち' }, blue: { name: 'ソラ' }, kuro: { name: 'くろまめ' },
-  kiji: { name: 'きなこ' }, siam: { name: 'ミルク' }, sabi: { name: 'カカオ' }, momo: { name: 'さくら' }, mint: { name: 'ミント' },
-  mame: { name: 'まめ', dog: 1 }, koron: { name: 'ころん', dog: 1 }, moco: { name: 'モコ', dog: 1 }, yuki: { name: 'ゆき', dog: 1 }, buchi: { name: 'ぶち', dog: 1 },
+  kiji: { name: 'きなこ' }, siam: { name: 'ミルク' }, sabi: { name: 'カカオ' }, momo: { name: 'さくら' }, mint: { name: 'ミント' }, gin: { name: 'ギン' }, hachi: { name: 'ハチ' }, yuzu: { name: 'ゆず' }, anko: { name: 'あんこ' },
+  mame: { name: 'まめ', dog: 1 }, koron: { name: 'ころん', dog: 1 }, moco: { name: 'モコ', dog: 1 }, yuki: { name: 'ゆき', dog: 1 }, buchi: { name: 'ぶち', dog: 1 }, goma: { name: 'ゴマ', dog: 1 },
 };
 const P = (g, f, fn, s = INK, w = 0.05) => { g.beginPath(); fn(g); if (f) { g.fillStyle = f; g.fill(); } if (s) { g.strokeStyle = s; g.lineWidth = w; g.stroke(); } };
 const R = (g, f, x, y, w, h, r = 0.1, s = INK, l = 0.05) => P(g, f, () => g.roundRect(x, y, w, h, r), s, l);

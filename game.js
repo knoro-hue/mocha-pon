@@ -28,7 +28,7 @@ const QUEST = [
 ];
 const roll = () => { if (S.day !== today()) { S.day = today(); S.quest = { cat: 0, sp: 0, win: 0, took: [] }; } };
 const count = (k, n = 1) => { roll(); const q = QUEST.find((e) => e.k === k), was = S.quest[k]; S.quest[k] += n; if (was < q.need && S.quest[k] >= q.need) toast(`お題クリア！「${q.name}」`); };
-const next = () => { for (let n = 1; n <= COUNT; n++) if (!S.stars[n]) return n; return COUNT; };
+const next = () => { let n = 1; while (S.stars[n]) n++; return n; }; // 61面からも、終わりなく続く
 
 // ---- 小窓 ----
 const card = $('card'), veil = $('veil');
@@ -67,7 +67,7 @@ const title = () => {
 };
 $('stages').onclick = () => {
   const n = next();
-  open(`<h2>ステージ</h2><p>★ ${Object.values(S.stars).reduce((a, b) => a + b, 0)} / ${COUNT * 3}</p><div class="lvs">` + Array.from({ length: COUNT }, (_, i) => { const k = i + 1, s = S.stars[k] || 0; return `<button data-n="${k}" class="pop ${k === n && !s ? 'now' : level(k).hard ? 'hard' : ''}" ${k > n ? 'disabled' : ''} aria-label="ステージ${k} 星${s}">${k}<small>${'★'.repeat(s)}</small></button>`; }).join('') + '</div>', close);
+  open(`<h2>ステージ</h2><p>★ ${Object.values(S.stars).reduce((a, b) => a + b, 0)}</p><div class="lvs">` + Array.from({ length: Math.max(COUNT, n) }, (_, i) => { const k = i + 1, s = S.stars[k] || 0; return `<button data-n="${k}" class="pop ${k === n && !s ? 'now' : level(k).hard ? 'hard' : ''}" ${k > n ? 'disabled' : ''} aria-label="ステージ${k} 星${s}">${k}<small>${'★'.repeat(s)}</small></button>`; }).join('') + '</div>', close);
   card.querySelectorAll('[data-n]').forEach((b) => (b.onclick = () => brief(+b.dataset.n)));
   card.querySelector('.now')?.scrollIntoView({ block: 'center' });
 };
@@ -238,15 +238,15 @@ const remix = () => {
   word('ふみふみ！', G.w / 2 - 0.5, G.h / 2 - 0.5, 44, '#ffc2cb', KNEAD);
 };
 const pressed = (x, y) => { let s = 0; for (const e of stomps) { const u = e.t - 0.13; if (u < 0 || u > 0.24) continue; const d = Math.hypot(e.x - x, e.y - y); if (d < 1.15) s = Math.max(s, (1 - d / 1.15) * Math.sin((1 - u / 0.24) * 1.57)); } return s; };
-const goalLine = () => { const p = S.town?.v === 3 && STORY.upNext(S.town.step); return p ? `<p class="goal">${S.coins >= p.price ? `${bname(p)}が建てられるよ！` : `${bname(p)}まで、あと${p.price - S.coins}枚`}</p>` : ''; };
+const goalLine = () => { const p = S.town?.v === 3 && STORY.upNext(S.town.step); return p ? `<p class="goal">${S.coins >= p.price ? `${bname(p)}${p.rank ? `を ★${p.rank} にできるよ！` : 'が建てられるよ！'}` : `${bname(p)}${p.rank ? ` ★${p.rank}` : ''}まで、あと${p.price - S.coins}枚`}</p>` : ''; };
 const finish = async (id) => {
-  over = busy = true; const n = G.lv.n, left = G.moves, st = left / G.lv.moves >= 0.3 ? 3 : left / G.lv.moves >= 0.1 ? 2 : 1, first = !S.stars[n], pay = (first ? 80 : 20) + left * 3 + S.team.length * 3 + (S.townLv || 1) * 4;
+  over = busy = true; const n = G.lv.n, left = G.moves, st = left / G.lv.moves >= 0.3 ? 3 : left / G.lv.moves >= 0.1 ? 2 : 1, first = !S.stars[n], pay = (first ? 80 : 20) + left * 3 + S.team.length * 3 + (S.townLv || 1) * 5;
   S.stars[n] = Math.max(S.stars[n] || 0, st); S.coins += pay; S.run = null; count('win'); store(); // 演出の途中で閉じても結果は残る
   tip(''); play.win(); mood('cheer', 0); say('win', 9); await wait(700); if (id !== token) return;
   const ev = G.finale(); if (ev.length) { G.moves = 0; $('mvn').textContent = 0; await wait(show(ev) + 200); if (id !== token) return; await drop(id); if (id !== token) return; }
   await wait(450); if (id !== token) return; store();
-  open(`<div class="hero" data-pet="${['mocha', 'tora', 'mocha', 'kuro', 'mocha', 'shiro', 'mocha', 'blue'][n % 8]} cheer"></div><h2>クリア！</h2>${starSvg(st, 1)}<p>コイン +${pay}</p>${goalLine()}<button class="big pop" id="ok">${n < COUNT ? 'つぎへ' : 'もどる'}</button><button class="sub" id="again">もう一度</button><button class="sub" id="top">まちへ</button><p>もってるコイン ${S.coins}枚</p>`);
-  $('ok').onclick = () => { close(); if (n < COUNT) start(n + 1); else home(); }; $('again').onclick = () => { close(); start(n); }; $('top').onclick = () => { close(); goTown(); };
+  open(`<div class="hero" data-pet="${['mocha', 'tora', 'mocha', 'kuro', 'mocha', 'shiro', 'mocha', 'blue'][n % 8]} cheer"></div><h2>クリア！</h2>${starSvg(st, 1)}<p>コイン +${pay}</p>${goalLine()}<button class="big pop" id="ok">つぎへ</button><button class="sub" id="again">もう一度</button><button class="sub" id="top">まちへ</button><p>もってるコイン ${S.coins}枚</p>`);
+  $('ok').onclick = () => { close(); start(n + 1); }; $('again').onclick = () => { close(); start(n); }; $('top').onclick = () => { close(); goTown(); };
 };
 const failed = () => {
   const n = G.lv.n, can = S.coins >= 150; play.lose(); mood('sad', 0);
@@ -568,11 +568,11 @@ let TW = null, town = null, telling = false, talk = null, gainsOn = [];
 const SKY = [['いま', null], ['ひる', 11], ['ゆうがた', 17.6], ['よる', 21]]; let skyI = 0;
 const bar = (html, ...btn) => { $('act').hidden = !html; $('tbar').hidden = !!html; $('actt').textContent = html || ''; $('actb').replaceChildren(...btn.map(([n, f, c, off]) => { const b = document.createElement('button'); b.textContent = n; b.className = c || ''; b.disabled = !!off; b.onclick = f; return b; })); };
 const idleTown = () => { bar(''); if (telling) $('tbar').hidden = true; };
-const bname = (p) => ({ house: 'おうち', hall: '役場', fountain: 'ふんすい', cafe: 'カフェ', bakery: 'パン屋', flower: '花屋', fish: 'さかな屋', ramen: 'ラーメン屋', post: '郵便局', park: '公園', book: '図書館', school: '学校', clinic: '病院', run: 'ドッグラン', clock: '時計台', bath: '銭湯', salon: '美容室', arcade: 'ゲームセンター', stage: 'ステージ', cinema: '映画館', wheel: 'かんらん車', statue: 'もちゃ像' })[p.k];
+const bname = (p) => STORY.NAME[p.k], saleOf = (b) => Math.round(((TW.BUILD[b.k].sale || 0) * (1 + ((b.rank || 1) - 1) * 0.4)) / 5) * 5;
 const myName = (id) => (id === 'mocha' ? 'もちゃ' : id === 'owner' ? 'かいぬし' : PALS[id].name);
 const townHud = () => {
-  const s = S.town, p = STORY.upNext(s.step), [n, all] = STORY.inChapter(s.step), ready = p && S.coins >= p.price; S.townLv = STORY.chapterOf(s.step) * 2 + 1; $('coins3').textContent = money();
-  $('lvt').textContent = p ? `第${p.ch + 1}章 ${STORY.CH[p.ch].name}` : '町が完成！'; $('lvb').style.width = `${p ? (n / all) * 100 : 100}%`; $('build').innerHTML = p ? `${ready ? '建てられる！' : `つぎは あと${p.price - S.coins}枚`}<small>${bname(p)}</small>` : '町のあゆみ'; $('build').classList.toggle('ready', !!ready);
+  const s = S.town, p = STORY.upNext(s.step), { title, n, all } = STORY.inChapter(s.step), ready = p && S.coins >= p.price; S.townLv = STORY.chapterOf(s.step) * 2 + 1 + (p.rank ? (p.rank - 1) * 4 : 0); $('coins3').textContent = money();
+  $('lvt').textContent = title; $('lvb').style.width = `${(n / all) * 100}%`; $('build').innerHTML = `${ready ? (p.rank ? 'ランクアップ！' : '建てられる！') : `つぎは あと${p.price - S.coins}枚`}<small>${bname(p)}${p.rank ? ` ★${p.rank}` : ''}</small>`; $('build').classList.toggle('ready', !!ready);
   const day = today(); gainsOn = town ? town.st.b.filter((b) => TW.BUILD[b.k].sale && b.d !== day) : []; const box = $('gains'); while (box.children.length < gainsOn.length) { const d = document.createElement('div'); d.className = 'gain'; d.append(icon({ k: 'coin' })); box.append(d); } while (box.children.length > gainsOn.length) box.lastChild.remove();
 };
 // ---- お話 ----
@@ -589,7 +589,7 @@ const scene = (lines) => new Promise((end) => {
 const OLD_PRICE = { house: 250, cafe: 400, flower: 350, bakery: 550, fish: 600, run: 500, post: 700, book: 750, bath: 1000, clock: 1300, wheel: 2500, tree: 30, sakura: 60, bed: 25, lamp: 50, bench: 45, stall: 180, fountain: 450, statue: 900, path: 4, brick: 6, sand: 2, pond: 12, fence: 6 };
 const plot = () => {
   if (S.town?.v !== 3) { const o = S.town; let back = 0; if (o?.b) { for (const b of o.b) back += OLD_PRICE[b.k] || 0; for (const k in o.map) back += OLD_PRICE[o.map[k]] || 0; for (const k in S.box) back += (OLD_PRICE[k] || 0) * S.box[k]; write('mocha-pon-oldtown', o); } S.town = STORY.fresh(); S.box = {}; if (back) { S.coins += back; S.town.back = back; } store(); }
-  S.town.ch = STORY.chapterOf(S.town.step); for (const p of STORY.PLAN.slice(0, STORY.START + S.town.step)) if (p.join && p.join !== 'mocha' && !S.pals.includes(p.join)) S.pals.push(p.join); return TW.plan(S.town);
+  if (S.town.step === 23 && !S.town.p2) S.town.told = Math.min(S.town.told, 22); S.town.p2 = 1; S.town.ch = STORY.chapterOf(S.town.step); for (const p of STORY.PLAN.slice(0, STORY.START + S.town.step)) if (p.join && p.join !== 'mocha' && !S.pals.includes(p.join)) S.pals.push(p.join); return TW.plan(S.town);
 };
 const nap = (ms) => new Promise((f) => setTimeout(f, ms)), lotB = (p) => { const [x, y] = STORY.lotOf(p, TW.BUILD[p.k].size); return { k: p.k, x, y, r: 0 }; };
 // 町を開いた時：はじまりのお話 → つぎに建てるもののお話
@@ -598,42 +598,44 @@ const tell = async () => {
   telling = true; idleTown(); try {
     if (s.told < 0 && s.step === 0) await scene(STORY.PROLOGUE); if (s.back) { await scene([['mocha', `前の町の建物は、コイン${s.back}枚にかえておいたにゃ。`], ['owner', 'これからは、お話といっしょに町を大きくしていこう。']]); delete s.back; }
     if (p && s.told < s.step) { town.peek(lotB(p), 9, 3); await scene(p.pre); } s.told = s.step; store();
-  } finally { telling = false; } idleTown(); townHud(); if (p && !$('town').hidden) nextCard();
+  } finally { telling = false; } idleTown(); townHud(); if (!$('town').hidden) nextCard();
 };
 const nextCard = () => {
-  const p = STORY.upNext(S.town.step); play.tap(); if (!p) return album(); const [n, all] = STORY.inChapter(S.town.step), lack = p.price - S.coins;
-  open(`<p class="chap">第${p.ch + 1}章 ${STORY.CH[p.ch].name}（${n}/${all}）</p><h2>つぎは、${bname(p)}を<br>建てよう！</h2><div class="site"></div><p>${p.note || '新しいおうち'}${p.join && !S.pals.includes(p.join) ? `<br><b>${myName(p.join)}が仲間になるよ</b>` : ''}</p><div class="meter"><i style="width:${Math.min(100, (S.coins / p.price) * 100)}%"></i></div><p>コイン ${money()} / ${p.price}枚</p><button class="big pop" id="ok">${lack > 0 ? `パズルでかせぐ<small>あと${lack}枚</small>` : '建てる！'}</button><button class="sub" id="log">町のあゆみ</button>`, close);
-  const c = document.createElement('canvas'); c.width = c.height = 300; c.getContext('2d').drawImage(TW.picture(p.k, 300), 0, 0); card.querySelector('.site').append(c);
+  const p = STORY.upNext(S.town.step); play.tap(); const { title, n, all } = STORY.inChapter(S.town.step), lack = p.price - S.coins;
+  open(`<p class="chap">${title}（${n}/${all}）</p><h2>${p.rank ? `${bname(p)}を<br>ランクアップ！` : `つぎは、${bname(p)}を<br>建てよう！`}</h2>${p.rank ? `<p class="star">${p.rank > 2 ? `★${p.rank - 1}` : '★1'} → <b>★${p.rank}「${STORY.ranked(p.k, p.rank)}」</b></p>` : ''}<div class="site"></div><p>${p.note || '新しいおうち'}${p.join && !S.pals.includes(p.join) ? `<br><b>${myName(p.join)}が仲間になるよ</b>` : ''}</p><div class="meter"><i style="width:${Math.min(100, (S.coins / p.price) * 100)}%"></i></div><p>コイン ${money()} / ${p.price}枚</p><button class="big pop" id="ok">${lack > 0 ? `パズルでかせぐ<small>あと${lack}枚</small>` : p.rank ? 'ランクアップする！' : '建てる！'}</button><button class="sub" id="log">町のあゆみ</button>`, close);
+  const c = document.createElement('canvas'); c.width = c.height = 300; c.getContext('2d').drawImage(TW.picture(p.k, 300, p.rank), 0, 0); card.querySelector('.site').append(c);
   $('ok').onclick = () => { close(); if (lack > 0) { $('topz').onclick(); } else raise(); }; $('log').onclick = album;
 };
-const album = () => { const at = STORY.START + S.town.step; open(`<h2>町のあゆみ</h2><div class="album">${STORY.CH.map((c, i) => `<h3>第${i + 1}章 ${i <= STORY.chapterOf(S.town.step) ? c.name : '？？？'}</h3><p>${STORY.PLAN.map((p, n) => [p, n]).filter(([p]) => p.ch === i).map(([p, n]) => `<span class="${n < at ? 'on' : n === at ? 'now' : ''}">${n < at ? bname(p) : n === at ? `つぎ：${bname(p)}` : '？'}</span>`).join('')}</p>`).join('')}</div>`, close); };
+const album = () => { const st = S.town.step, up = STORY.upNext(st), at = STORY.START + st, now = STORY.chapterOf(st); open(`<h2>町のあゆみ</h2>${up.rank ? `<p>町ぜんぶを ★${up.rank} にする途中だよ。ランクアップは、ずっと続くにゃ</p>` : ''}<div class="album">${STORY.CH.map((c, i) => `<h3>第${i + 1}章 ${i <= now ? c.name : '？？？'}</h3><p>${STORY.PLAN.map((p, n) => [p, n]).filter(([p]) => p.ch === i).map(([p, n]) => { const r = STORY.rankOf(p.id, st), next = p.id === up.id; return `<span class="${next ? 'now' : n < at ? 'on' : ''}">${next && !up.rank ? `つぎ：${bname(p)}` : n < at ? `${bname(p)}${r > 1 ? ` ★${r}` : ''}` : '？'}</span>`; }).join('')}</p>`).join('')}</div>`, close); };
+const pickOf = (a, i) => a[i % a.length], HOME = () => [STORY.HUB[0], 0, STORY.HUB[1]];
 // 建てる：場所へ寄る → 工事 → 完成 → お礼。章が終わったら土地が広がる
 const raise = async () => {
-  const s = S.town, p = STORY.upNext(s.step); if (telling || !p || S.coins < p.price) return; telling = true; idleTown(); $('gains').hidden = true;
+  const s = S.town, p = STORY.upNext(s.step); if (telling || S.coins < p.price) return; telling = true; idleTown(); $('gains').hidden = true;
   const b = lotB(p), here = town.inside(b, 0, 0).map((v) => v + 0.5 - TW.N / 2), [w, l] = TW.BUILD[p.k].size, puff = (n, k = 'smoke', up = 0.9) => { for (let i = 0; i < n; i++) town.spark(k, here[0] + (Math.random() - 0.5) * w, 0.3 + Math.random() * 1.2, here[1] + (Math.random() - 0.5) * l, [(Math.random() - 0.5) * 1.2, up + Math.random() * 0.6, (Math.random() - 0.5) * 1.2], 0.9 + Math.random() * 0.5, k === 'smoke' ? 3 : 2); };
   try {
     S.coins -= p.price; s.step++; s.told = s.step - 1; s.sale[p.id] = today(); const fresh = p.join && !S.pals.includes(p.join); if (fresh) { S.pals.push(p.join); if (S.team.length > 3) S.team.shift(); if (!S.team.includes(p.join)) S.team.push(p.join); } store(); townHud(); $('tbar').hidden = true;
-    town.peek(b, TW.BUILD[p.k].tall > 4 ? 12 : 9, 2.6); await nap(900); for (let i = 0; i < 4; i++) { puff(9); play.box(); await nap(330); }
+    town.peek(b, TW.BUILD[p.k].tall > 3 ? 13 : 9, 2.6); await nap(900); for (let i = 0; i < 4; i++) { puff(9); play.box(); await nap(330); }
     town.st = TW.plan(s); town.redo(); const G = town.things.children.find((o) => o.userData.b.id === p.id); if (G) G.userData.pop = 0.4; puff(14, 'petal', 1.6); play.buy(); play.win(); town.people(['mocha', ...S.pals], S.wear);
-    for (const [i, id] of [...new Set(['mocha', ...p.post.map((q) => q[0])])].filter((q) => town.folk.has(q)).entries()) { const f = town.folk.get(id), q = town.door(b) || [24, 27]; f.path = []; f.act = null; f.sit = 0; f.pose = null; [f.x, f.y] = [q[0] + (i ? 0.9 : -0.3), q[1] + 0.2]; f.hold = 5; f.joy = 3; }
-    await nap(1500); await scene(p.post); const now = STORY.chapterOf(s.step), last = !STORY.upNext(s.step);
-    if (last || now > s.ch) { await scene(STORY.CH[p.ch].end); if (!last) { s.ch = now; store(); play.win(); town.at.set(0, 0, 1); town.goal = null; town.dist = 96; await nap(700); town.st = TW.plan(s); town.redo(); await nap(500); await new Promise((f) => { open(`<div class="hero" data-pet="mocha cheer"></div><p class="chap">町が広くなった！</p><h2>第${now + 1}章<br>${STORY.CH[now].name}</h2><button class="big pop" id="ok">すすむ</button>`); $('ok').onclick = () => { close(); f(); }; }); town.dist = 38; } }
+    for (const [i, id] of [...new Set(['mocha', ...p.post.map((q) => q[0])])].filter((q) => town.folk.has(q)).entries()) { const f = town.folk.get(id), q = town.door(b) || [32, 30]; f.path = []; f.act = null; f.sit = 0; f.pose = null; [f.x, f.y] = [q[0] + (i ? 0.9 : -0.3), q[1] + 0.2]; f.hold = 5; f.joy = 3; }
+    await nap(1500); await scene(p.post); const now = STORY.chapterOf(s.step), was = p.rank || 1, after = STORY.upNext(s.step).rank || 1, big = (chap, head, btn) => new Promise((f) => { open(`<div class="hero" data-pet="mocha cheer"></div><p class="chap">${chap}</p><h2>${head}</h2><button class="big pop" id="ok">${btn}</button>`); $('ok').onclick = () => { close(); f(); }; });
+    if (after > was) { const gift = 500 * was; if (was === 1) await scene(STORY.CH[p.ch].end); else await scene([['', `町じゅうの建物が、ぜんぶ ★${was} になりました！`], ['mocha', pickOf([`でも、まだまだ上があるにゃ。つぎは ★${after} にゃ！`, `みんな、ありがとにゃ！ このまま ★${after} をめざすにゃ！`], was), 'cheer'], ['owner', `お祝いに、コイン${gift}枚をどうぞ。`]]); S.coins += gift; store(); town.at.set(...HOME()); town.goal = null; town.dist = 100; play.win(); await nap(900); await big(was === 1 ? '第二部 完！' : `町ぜんぶ ★${was} 達成！`, was === 1 ? `ここからは<br>ランクアップの日々` : `つぎの目標は<br>★${after}`, 'つづける'); town.dist = 38; }
+    else if (now > s.ch) { await scene(STORY.CH[p.ch].end); s.ch = now; store(); play.win(); town.at.set(...HOME()); town.goal = null; town.dist = 104; await nap(700); town.st = TW.plan(s); town.redo(); await nap(500); await big('町が広くなった！', `第${now + 1}章<br>${STORY.CH[now].name}`, 'すすむ'); town.dist = 38; }
     store();
   } finally { telling = false; $('gains').hidden = false; } idleTown(); townHud(); tell();
 };
 const speak = (id, t, ms = 2800) => { talk = { id, end: performance.now() + ms }; const b = document.createElement('b'); b.textContent = id === 'mocha' ? 'もちゃ' : PALS[id].name; $('says').replaceChildren(b, t); $('says').hidden = false; };
 const chat = (id) => {
   const dog = PALS[id]?.dog, h = town.hour(), p = STORY.upNext(S.town.step), pickOne = (a) => a[Math.floor(Math.random() * a.length)], e = dog ? 'わん' : 'にゃ', da = dog ? 'だわん' : 'にゃ';
-  const L = [`この町、だいすき${da}！`, `おさんぽ、たのしい${da}`, `パズルでコインをかせぐ${e}！`]; if (h > 18.5 || h < 5) L.push(`夜の町、きれい${da}`, `ねむくなってきた${e}…`); else L.push(`いい天気${da}！`); if (p) L.push(`${bname(p)}、たのしみ${da}！`);
-  const f = town.folk.get(id), at = f?.act, D = { cafe: [`コーヒー、おいしい${e}〜`, `ここの席、おちつく${da}`], bakery: [`やきたての、いい匂い${da}`], flower: [`どの花にしよう${e}…`], fish: [`どれも、ぴちぴち${da}！`], ramen: [`ずるずる…うまい${e}！`], post: [`友だちに手紙を出す${e}`], book: [`しーっ、いいところ${da}`], school: [`きょうは算数${da}…`], clinic: [`ちょっと、みてもらう${e}`], bath: [`ごくらく、ごくらく${da}〜`], salon: [`かわいくしてもらう${e}`], arcade: [`あと1回だけ${da}！`], cinema: [`いま、いいところ${da}`], stage: [`アンコール${da}！`], hall: [`町長に、おねがいがある${e}`], house: [`おうちは、おちつく${da}`], bench: [`ひとやすみ${e}〜`], park: [`すべり台、たのしい${da}！`], run: [`かけっこする${e}！`], fountain: [`お水がキラキラ${da}`] };
+  const L = [`この町、だいすき${da}！`, `おさんぽ、たのしい${da}`, `パズルでコインをかせぐ${e}！`]; if (h > 18.5 || h < 5) L.push(`夜の町、きれい${da}`, `ねむくなってきた${e}…`); else L.push(`いい天気${da}！`); L.push(p.rank ? `${bname(p)}が ★${p.rank} になるの、たのしみ${da}！` : `${bname(p)}、たのしみ${da}！`);
+  const f = town.folk.get(id), at = f?.act, D = { cafe: [`コーヒー、おいしい${e}〜`, `ここの席、おちつく${da}`], bakery: [`やきたての、いい匂い${da}`], flower: [`どの花にしよう${e}…`], fish: [`どれも、ぴちぴち${da}！`], ramen: [`ずるずる…うまい${e}！`], post: [`友だちに手紙を出す${e}`], book: [`しーっ、いいところ${da}`], school: [`きょうは算数${da}…`], clinic: [`ちょっと、みてもらう${e}`], bath: [`ごくらく、ごくらく${da}〜`], salon: [`かわいくしてもらう${e}`], arcade: [`あと1回だけ${da}！`], cinema: [`いま、いいところ${da}`], stage: [`アンコール${da}！`], hall: [`町長に、おねがいがある${e}`], house: [`おうちは、おちつく${da}`], bench: [`ひとやすみ${e}〜`], park: [`すべり台、たのしい${da}！`], run: [`かけっこする${e}！`], fountain: [`お水がキラキラ${da}`], station: [`電車、まだ${dog ? 'わん' : 'かにゃ'}`], factory: [`おやつが、流れてくる${e}！`], depot: [`この荷物、どこ行き${dog ? 'わん' : 'にゃ'}？`], bank: [`ちょきん、ちょきん${da}`], market: [`安い！ 買っちゃう${e}`], aquarium: [`クラゲ、きれい${da}…`], hotel: [`お部屋、ひろい${e}！`], green: [`ぽかぽか、ねむい${da}`], jam: [`いちごジャム、あまい${e}`], it: [`いま、コードを書いてる${da}`, `バグ、みつけた${e}！`, `キーボード、あったかい${da}`], lab: [`じっけん中${da}。どかん`], tv: [`本番、5秒前${e}！`], mall: [`どっちの服がいい${dog ? 'わん' : 'かにゃ'}？`], museum: [`ふむふむ…芸術${da}`], airport: [`どこへ行こう${dog ? 'わん' : 'かにゃ'}`], power: [`風が、つよい${da}〜`], port: [`お船、おっきい${e}！`], light: [`海が、きらきら${da}`], farm: [`にんじん、ぬけた${e}！`], ranch: [`ひつじ、もこもこ${da}`], rocket: [`いつか、月へ行く${e}`], castle: [`おしろの見はり番${da}`], tower: [`てっぺん、見えない${e}`] };
   if (at?.sat) { L.length = 0; L.push(...(at.i < 0 ? [`いらっしゃいませ${e}！`, `おしごと中${da}！`] : f.pose === 'lie' ? ['すやすや…', `むにゃむにゃ${e}…`] : D[at.k] || [`ひとやすみ${e}〜`])); } else if (f?.has) L.push(`いいもの買えた${e}！`, `いいもの買えた${e}！`);
   if (!L.length) L.push(`ひとやすみ${e}〜`); speak(id, pickOne(L)); play.pop(dog ? 1 : 5);
 };
 const info = (b) => {
   const d = TW.BUILD[b.k]; if (b.id === 'site') return nextCard(); if (!STORY.PLAN.some((p) => p.id === b.id)) return idleTown(); play.tap();
-  if (d.sale && b.d !== today()) { b.d = S.town.sale[b.id] = today(); S.coins += d.sale; play.ring(); store(); townHud(); }
+  if (d.sale && b.d !== today()) { b.d = S.town.sale[b.id] = today(); S.coins += saleOf(b); play.ring(); store(); townHud(); }
   const p = STORY.PLAN.find((q) => q.id === b.id), who_ = town.guests(b).map(myName);
-  bar(`${bname(p)}：${who_.length ? `${who_.slice(0, 3).join('、')}${who_.length > 3 ? `ほか${who_.length - 3}匹` : ''}がいるよ` : '今はだれもいないよ'}${d.sale ? `。売上 1日${d.sale}枚` : ''}`, ['中をのぞく', () => { play.tap(); idleTown(); town.peek(b, d.tall > 4 ? 11 : d.size[0] < 4 ? 5 : 7.4, 0.8); }, 'ok'], ['とじる', idleTown]);
+  bar(`${STORY.ranked(p.k, b.rank)}${b.rank > 1 ? ` ★${b.rank}` : ''}：${who_.length ? `${who_.slice(0, 3).join('、')}${who_.length > 3 ? `ほか${who_.length - 3}匹` : ''}がいるよ` : '今はだれもいないよ'}${d.sale ? `。売上 1日${saleOf(b)}枚` : ''}`, ['中をのぞく', () => { play.tap(); idleTown(); town.peek(b, d.tall > 3 ? 11 : d.size[0] < 4 ? 5 : 7.4, 0.8); }, 'ok'], ['とじる', idleTown]);
 };
 const gainAt = (b) => { const d = TW.BUILD[b.k], [w, l] = d.size; return town.screen(b.x + w / 2 - TW.N / 2, d.tall ? 3 : 2.9, b.y + l / 2 - TW.N / 2); };
 const waitTell = () => { if ($('town').hidden || telling) return; if (!veil.hidden || (!TEST && S.gift !== today() && later !== today())) return setTimeout(waitTell, 500); tell(); };
@@ -683,9 +685,9 @@ const mode = (on) => {
   if (!TEST) store(); else write(TESTKEY, S); TEST = on; S = fill(read(on ? TESTKEY : KEY)); if (on) { S.coins = INF; S.pals = [...new Set(S.pals)]; for (let n = 1; n <= COUNT; n++) S.stars[n] ??= 1; }
   close(); pick = null; who = 'mocha'; ticks = []; talk = null; $('says').hidden = true; if (town) refresh(); goTown(); if (on) setTimeout(lab, 300);
 };
-const jump = (i) => ({ ...STORY.fresh(), step: [3, 15, STORY.PLAN.length - STORY.START][i], told: 99 });
+const jump = (i) => ({ ...STORY.fresh(), step: [3, 23, STORY.MAIN, STORY.MAIN + STORY.PLAN.length * 5][i], told: 99 });
 const lab = () => {
-  open(`<h2>テストメニュー</h2><p class="fine">本番のデータは変わりません</p><p><b>お話の進みぐあい</b></p><div class="menu"><button data-b="0">第2章のはじめ</button><button data-b="1">第4章のはじめ</button><button data-b="2">完成した町</button><button id="t1">住民を全員よぶ</button><button id="t2">はじめの町へ</button><button id="t3">服・家具を全部</button></div><button class="wide hot" id="t4">負荷テスト（約20秒）</button><button class="wide" id="t5">本番の町を写してためす</button><button class="wide" id="t6">本番にもどる</button>`, close);
+  open(`<h2>テストメニュー</h2><p class="fine">本番のデータは変わりません</p><p><b>お話の進みぐあい</b></p><div class="menu"><button data-b="0">第2章のはじめ</button><button data-b="1">第6章のはじめ</button><button data-b="2">ぜんぶ建てた町</button><button data-b="3">町ぜんぶ ★6</button><button id="t1">住民を全員よぶ</button><button id="t2">はじめの町へ</button><button id="t3">服・家具を全部</button></div><button class="wide hot" id="t4">負荷テスト（約20秒）</button><button class="wide" id="t5">本番の町を写してためす</button><button class="wide" id="t6">本番にもどる</button>`, close);
   const done = (m) => { store(); refresh(); townHud(); close(); bar(m, ['メニュー', lab], ['とじる', idleTown, 'ok']); };
   card.querySelectorAll('[data-b]').forEach((b) => (b.onclick = () => { S.town = jump(+b.dataset.b); S.pals = []; done(`${b.textContent}まで進めたよ`); }));
   $('t1').onclick = () => { S.pals = Object.keys(PALS); done('住民を全員よんだよ'); }; $('t2').onclick = () => { S.town = STORY.fresh(); S.pals = ['tora']; S.team = ['tora']; done('はじめの町にもどしたよ'); };
@@ -694,8 +696,8 @@ const lab = () => {
 };
 const stress = async () => {
   close(); idleTown(); $('tbar').hidden = true; const keep = [S.town, S.pals, town.dist, town.turn], rows = []; probe = [];
-  for (const [i, n] of [['第2章', 4], ['第4章', 9], ['完成', 15]].entries()) {
-    S.town = jump(i); S.pals = Object.keys(PALS).slice(0, n[1]); refresh(); gainsOn = []; $('gains').innerHTML = ''; town.dist = 80; town.at.set(0, 0, 0); $('says').hidden = true; bar(`${n[0]}を測定中…（${i + 1}/3）`); $('tbar').hidden = true; await nap(1300); probe = []; for (let t = 0; t < 4; t++) { town.turn++; await nap(1200); if (document.hidden || $('town').hidden) { probe = null; break; } }
+  for (const [i, n] of [['第2章', 4], ['第6章', 14], ['全部', 19]].entries()) {
+    S.town = jump(i); S.pals = Object.keys(PALS).slice(0, n[1]); refresh(); gainsOn = []; $('gains').innerHTML = ''; town.dist = 80; town.at.set(...HOME()); $('says').hidden = true; bar(`${n[0]}を測定中…（${i + 1}/3）`); $('tbar').hidden = true; await nap(1300); probe = []; for (let t = 0; t < 4; t++) { town.turn++; await nap(1200); if (document.hidden || $('town').hidden) { probe = null; break; } }
     if (!probe || probe.length < 5) { probe = null; break; } const [a, w] = fpsOf(probe), f = town.r.info.render; rows.push([n[0], town.st.b.length, a, w, f.calls, f.triangles]);
   }
   const cut = !probe; probe = null; [S.town, S.pals, town.dist] = keep; town.turn = keep[3]; town.yaw = Math.PI / 4 + keep[3] * Math.PI / 2; refresh(); idleTown(); townHud(); if (cut) return bar('測定を中止しました。画面を開いたまま、もう一度ためしてね', ['メニュー', lab], ['とじる', idleTown, 'ok']);
@@ -706,7 +708,7 @@ const stress = async () => {
 $('lab').onclick = () => { play.tap(); idleTown(); lab(); };
 // ---- セーブと引き継ぎ ----
 const copy = async (b, t) => { try { await navigator.clipboard.writeText(t); b.textContent = 'コピーしました'; play.buy(); } catch { let a = $('raw'); if (!a) { a = document.createElement('textarea'); a.id = 'raw'; a.readOnly = true; b.after(a); } a.value = t; a.focus(); a.select(); b.textContent = '下の文字を長押しでコピー'; } };
-const summary = (s) => { const n = Object.keys(s.stars || {}).length, d = s.at ? new Date(s.at) : null; return `ステージ${n}クリア・コイン${s.coins}枚・${s.town?.v === 3 ? `町は第${STORY.chapterOf(s.town.step) + 1}章` : `建物など${s.town?.b?.length ?? 0}個`}・友達${s.pals?.length ?? 0}匹${d ? `（${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}）` : ''}`; };
+const summary = (s) => { const n = Object.keys(s.stars || {}).length, d = s.at ? new Date(s.at) : null; return `ステージ${n}クリア・コイン${s.coins}枚・${s.town?.v === 3 ? `町は${STORY.inChapter(s.town.step).title}` : `建物など${s.town?.b?.length ?? 0}個`}・友達${s.pals?.length ?? 0}匹${d ? `（${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}）` : ''}`; };
 const took = (s) => { const n = fill(s); if (TEST) TEST = false; if (Object.keys(S.stars).length || S.town) write(OLD, fill(read(KEY) || S)); S = n; store(); setSound(S.sound); speaker(); close(); pick = null; if (town) refresh(); home(); };
 const ask = (s) => { const now = fill(read(KEY)), p = (t, v) => { const e = document.createElement('p'), b = document.createElement('b'); b.textContent = t; e.append(b, document.createElement('br'), summary(v)); return e; }; open('<h2>このデータで<br>続ける？</h2><div id="two"></div><p class="fine">今のデータは入れかわりますが、「1つ前にもどす」で戻せます。</p><button class="big pop" id="ok">続ける</button><button class="sub" id="no">やめる</button>', close); $('two').append(p('読みこむデータ', s), p('今のデータ', now)); $('ok').onclick = () => took(s); $('no').onclick = close; };
 const saves = async () => {

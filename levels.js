@@ -46,6 +46,8 @@ const L = [
   [9, 9, 5, 'full', { Box: 'floor2' }, [1, 25]],
 ];
 const WAYS = Object.keys(PUT), FORM = Object.keys(SHAPE);
+// 61面からは、調整ずみの 21〜60面の形をもとに、終わりなく続ける
+const base = (n) => (n <= COUNT ? n : 21 + ((n * 17 + Math.floor((n - 61) / 40) * 7) % 40));
 const recipe = (n) => {
   if (n <= L.length) return L[n - 1];
   const r = rng(n * 7919), pick = (a) => a[Math.floor(r() * a.length)], w = 7 + Math.floor(r() * 3), h = 8 + Math.floor(r() * 2),
@@ -56,7 +58,7 @@ const recipe = (n) => {
 };
 const SIGN = { box: 'b', Box: 'B', mat: 'm', Mat: 'M', balloon: 'o' };
 export function level(n, force) {
-  const [w, h, base, form, put, want, fish] = recipe(n), colors = force ?? MOVES[n - 1]?.[1] ?? base, map = [], goals = {}, r = rng(n * 31 + 5);
+  const [w, h, hue, form, put, want, fish] = recipe(base(n)), colors = force ?? MOVES[base(n) - 1]?.[1] ?? hue, map = [], goals = {}, r = rng(n * 31 + 5);
   for (let y = 0; y < h; y++) {
     let s = '';
     for (let x = 0; x < w; x++) {
@@ -74,5 +76,5 @@ export function level(n, force) {
   if (num(/o/g)) goals.balloon = num(/o/g);
   if (want) { const c = Array.from({ length: colors }, (_, i) => (i + n) % 5); // 使う毛色はステージごとにずらす
     for (let i = 0; i < want[0]; i++) goals['c' + c.splice(Math.floor(r() * c.length), 1)[0]] = want[1]; }
-  return { n, w, h, colors, shift: n % 5, map, goals, fish: fish || 0, moves: MOVES[n - 1]?.[0] ?? 25, hard: n > 9 && n % 10 === 0 };
+  return { n, w, h, colors, shift: n % 5, map, goals, fish: fish || 0, moves: (MOVES[base(n) - 1]?.[0] ?? 25) + (n > COUNT ? 1 : 0), hard: n > 9 && n % 10 === 0 };
 }
