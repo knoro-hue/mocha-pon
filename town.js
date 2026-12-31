@@ -1,12 +1,12 @@
 // まち：斜め上から見下ろす3Dの箱庭。アニメ塗り（3段の明るさ）と、奥行きから拾った茶色の線で描く
 import * as T from './lib/three.js';
-import { skin, flank, coatOf } from './art.js';
-export const N = 18; // まちの1辺のマス
+import { skin, flank, coatOf, portrait } from './art.js';
+export const N = 26; // まちの1辺のマス
 // size [横,奥] / pt にぎわい / lv 建てられるまちレベル / sale 1日の売上
 export const BUILD = {
   hall: { tab: 0, name: '役場', price: 0, size: [3, 2], pt: 10, lv: 1, one: 1, h: 1.7, wall: '#fff1d6', roof: '#6fa8dc', top: 'gable', sign: 'paw', flag: 1 },
   house: { tab: 1, name: 'おうち', price: 250, size: [2, 2], pt: 12, lv: 1, h: 1.15, wall: '#ffe9cf', roof: '#f28b82', top: 'gable', chimney: 1, note: '友達を2匹よべる' },
-  cafe: { tab: 0, name: 'カフェ', price: 400, size: [2, 2], pt: 20, lv: 1, sale: 25, h: 1.3, wall: '#f7dcc0', roof: '#8d6e63', top: 'flat', awn: ['#c0796a', '#fff6e6'], sign: 'cup', table: 1 },
+  cafe: { tab: 0, name: 'カフェ', price: 400, size: [3, 3], pt: 20, lv: 1, sale: 25, h: 1.35, open: 1, wall: '#f7dcc0', roof: '#8d6e63', awn: ['#c0796a', '#fff6e6'], sign: 'cup' }, // 中が見える、屋根なしの客席つき
   flower: { tab: 0, name: '花屋', price: 350, size: [2, 2], pt: 18, lv: 1, sale: 20, h: 1.15, wall: '#e4f5e1', roof: '#81c784', top: 'gable', awn: ['#f8a5b8', '#fff6f8'], sign: 'flower', pots: 1 },
   bakery: { tab: 0, name: 'パン屋', price: 550, size: [2, 2], pt: 24, lv: 2, sale: 32, h: 1.25, wall: '#fff0cf', roof: '#e0a45c', top: 'gable', awn: ['#e8a04c', '#fff8ea'], sign: 'bread', chimney: 1 },
   fish: { tab: 0, name: 'さかな屋', price: 600, size: [2, 2], pt: 26, lv: 2, sale: 35, h: 1.15, wall: '#dcecf7', roof: '#4f8fc0', top: 'gable', awn: ['#5b9bd5', '#ffffff'], sign: 'fish', crates: 1 },
@@ -28,16 +28,32 @@ export const BUILD = {
 export const PAINT = { path: { name: '石の道', price: 4, pt: 0.4 }, brick: { name: 'れんが道', price: 6, pt: 0.6 }, sand: { name: '土の道', price: 2, pt: 0.2 }, pond: { name: '池', price: 12, pt: 0.8 }, fence: { name: 'さく', price: 6, pt: 0.4 } };
 export const TABS = ['おみせ', 'くらし', 'かざり', 'みち'];
 const STEPS = [0, 45, 110, 200, 320, 480, 700, 1000, 1400];
-export const fresh = () => ({ map: { ...Object.fromEntries(Array.from({ length: 7 }, (_, i) => [`8,${9 + i}`, 'path'])), ...Object.fromEntries(Array.from({ length: 7 }, (_, i) => [`${5 + i},12`, 'path'])) }, b: [{ k: 'hall', x: 7, y: 7, d: '' }, { k: 'house', x: 11, y: 9, d: '' }, { k: 'tree', x: 4, y: 7, d: '' }, { k: 'tree', x: 13, y: 7, d: '' }, { k: 'sakura', x: 5, y: 10, d: '' }, { k: 'bed', x: 6, y: 9, d: '' }, { k: 'lamp', x: 10, y: 11, d: '' }] });
-// テスト用の町。level 0=軽め 1=多め 2=限界
+const seed0 = () => ({ map: { ...Object.fromEntries(Array.from({ length: 7 }, (_, i) => [`8,${9 + i}`, 'path'])), ...Object.fromEntries(Array.from({ length: 7 }, (_, i) => [`${5 + i},12`, 'path'])) }, b: [{ k: 'hall', x: 7, y: 7, d: '' }, { k: 'house', x: 11, y: 9, d: '' }, { k: 'tree', x: 4, y: 7, d: '' }, { k: 'tree', x: 13, y: 7, d: '' }, { k: 'sakura', x: 5, y: 10, d: '' }, { k: 'bed', x: 6, y: 9, d: '' }, { k: 'lamp', x: 10, y: 11, d: '' }] });
+export const fresh = () => { const s = seed0(); grow(s); return s; };
+// 前の広さ（18マス）の町を、今の広さへ広げる。道の多い列を太くし、残りは町全体に通り道としてはさむ。置き場のないカフェの数を返す
+export const grow = (s) => {
+  if (s.n === N) return 0; const O = 18, cell = (a, x, y) => (a ? [y, x] : [x, y]);
+  for (const a of [0, 1]) {
+    const road = Array(O).fill(0), cut = Array(O).fill(0); for (const k in s.map) if (!['pond', 'fence'].includes(s.map[k])) road[+k.split(',')[a]]++;
+    for (const b of s.b) { const w = sizeOf(b.k === 'cafe' ? 'house' : b.k, b.r)[a], p = a ? b.y : b.x; for (let c = p; c < p + w - 1; c++) cut[c]++; }
+    const pick = []; for (const c of road.map((n, i) => [n, i]).filter(([n]) => n >= 5).sort((p, q) => q[0] - p[0]).map((p) => p[1])) for (let n = 0; n < 2 && pick.length < 4; n++) pick.push(c);
+    const rest = Array.from({ length: O - 2 }, (_, i) => i + 1); while (pick.length < 6) { const c = rest.map((q) => [Math.min(4, ...pick.map((p) => Math.abs(p - q))) * 2 - cut[q] * 1.2, q]).sort((p, q) => q[0] - p[0])[0][1]; pick.push(c); rest.splice(rest.indexOf(c), 1); }
+    for (const c of pick.sort((p, q) => q - p)) { const m = {}; for (const k in s.map) { const q = k.split(',').map(Number), v = s.map[k], e = [...q]; if (q[a] > c) e[a]++; m[e] = v; if (q[a] === c) { e[a]++; const next = [...q]; next[a]++; if (v !== 'fence' || s.map[next] === 'fence') m[e] = v; } } s.map = m; for (const b of s.b) { const k = a ? 'y' : 'x'; if (b[k] > c) b[k]++; } }
+  }
+  const m = {}; for (const k in s.map) { const [x, y] = k.split(',').map(Number); m[`${x + 1},${y + 1}`] = s.map[k]; } s.map = m; for (const b of s.b) { b.x++; b.y++; } s.n = N;
+  // カフェは席の分だけ広くなった。近くの空き地へ移す
+  const cafes = s.b.filter((b) => b.k === 'cafe'), used = new Set(); s.b = s.b.filter((b) => b.k !== 'cafe'); const take = (b) => { const [w, l] = sizeOf(b.k, b.r); for (let j = 0; j < l; j++) for (let i = 0; i < w; i++) used.add(`${b.x + i},${b.y + j}`); }; s.b.forEach(take); let spare = 0;
+  for (const b of cafes) { let best = null, d = 1e9; for (let y = 0; y <= N - 3; y++) for (let x = 0; x <= N - 3; x++) { let e = Math.hypot(x + 0.5 - b.x, y + 0.5 - b.y); for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) { const k = `${x + i},${y + j}`; if (used.has(k)) e = 1e9; else if (s.map[k]) e += 3; } if (e < d) { d = e; best = [x, y]; } } if (best) { [b.x, b.y] = best; for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) delete s.map[`${b.x + i},${b.y + j}`]; s.b.push(b); take(b); } else spare++; }
+  return spare;
+};
+// テスト用の町。2マス幅の通りで区切る。level 0=軽め 1=多め 2=限界
 export const bulk = (level) => {
-  const map = {}, b = [], used = new Set(), put = (k, x, y, r = 0) => { const [w, l] = sizeOf(k, r); if (x + w > N || y + l > N) return false; for (let j = 0; j < l; j++) for (let i = 0; i < w; i++) if (used.has(`${x + i},${y + j}`) || map[`${x + i},${y + j}`]) return false; for (let j = 0; j < l; j++) for (let i = 0; i < w; i++) used.add(`${x + i},${y + j}`); b.push({ k, x, y, r, d: 'x' }); return true; };
-  const shop = ['cafe', 'house', 'flower', 'wheel', 'bakery', 'house', 'fish', 'bath', 'book', 'post', 'clock', 'house', 'fountain'], deco = ['tree', 'sakura', 'lamp', 'bed', 'bench', 'stall', 'statue']; let n = 0, m = 0;
-  if (level < 2) for (let i = 0; i < N; i++) { for (const y of [2, 5, 8, 11, 14, 17]) if (level || y === 8 || y === 14) map[`${i},${y}`] = i % 2 ? 'path' : 'brick'; for (const x of [5, 12]) map[`${x},${i}`] ??= 'path'; }
-  put('hall', 7, 9 - (level === 2 ? 1 : 0)); const max = [10, 60, 200][level];
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (b.length < max && put(shop[n % shop.length], x, y)) n++; else if (b.length < max && !used.has(`${x},${y}`) && !map[`${x},${y}`] && put(['cafe', 'house', 'flower'][n % 3], x, y)) n++;
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if ((level || (x * 7 + y * 5) % 9 < 1) && put(deco[m % deco.length], x, y)) m++;
-  return { map, b };
+  const map = {}, b = [], used = new Set(), put = (k, x, y, r = 0) => { const [w, l] = sizeOf(k, r); if (x + w > N || y + l > N) return 0; for (let j = 0; j < l; j++) for (let i = 0; i < w; i++) if (used.has(`${x + i},${y + j}`) || map[`${x + i},${y + j}`]) return 0; for (let j = 0; j < l; j++) for (let i = 0; i < w; i++) used.add(`${x + i},${y + j}`); b.push({ k, x, y, r, d: 'x' }); return w; };
+  const shop = ['cafe', 'house', 'flower', 'wheel', 'bakery', 'house', 'fish', 'bath', 'book', 'post', 'clock', 'house', 'fountain'], deco = ['tree', 'sakura', 'lamp', 'bed', 'bench', 'stall', 'statue'], max = [10, 28, 99][level]; let n = 0, m = 0;
+  for (let i = 0; i < N; i++) for (let y = 0; y < N; y += level ? 5 : 10) for (const e of [0, 1]) if (y + e < N) map[`${i},${y + e}`] = level === 1 ? 'brick' : 'path'; for (let y = 0; y < N; y++) for (const x of [12, 13]) map[`${x},${y}`] = 'path';
+  put('hall', 8, 12); for (let y = 2; y < N; y += 5) for (let x = 0; x < N; ) { if (b.length < max && put(shop[n % shop.length], x, y)) { x += sizeOf(shop[n++ % shop.length])[0] + 1; } else x++; }
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if ((level === 2 || (x * 7 + y * 5) % (level ? 4 : 11) < 1) && put(deco[m % deco.length], x, y)) m++;
+  return { map, b, n: N };
 };
 export const score = (t) => Math.floor(t.b.reduce((a, b) => a + BUILD[b.k].pt, 0) + Object.values(t.map).reduce((a, k) => a + PAINT[k].pt, 0));
 export const rank = (t) => { const s = score(t); let l = 1; while (l < STEPS.length && s >= STEPS[l]) l++; return { lv: l, s, from: STEPS[l - 1], to: STEPS[l] ?? null }; };
@@ -93,7 +109,16 @@ const make = (k) => { // 見本を1つ作って使い回す。原点は敷地の
   if (shape[k]) return shape[k].clone();
   const d = BUILD[k], [w, l] = d.size, q = new Kit(), W = w - 0.36, D = l - 0.62, z = -0.12, F = z + D / 2; let sign = [];
   const win = (x, y, s = 0.42) => { q.box('plain', x, y - 0.05, F + 0.02, s + 0.14, s + 0.16, 0.06, '#fffaf0'); q.box('glass', x, y + 0.02, F + 0.045, s, s, 0.05, '#fff'); q.box('plain', x, y + 0.02, F + 0.06, 0.05, s, 0.05, '#fffaf0'); q.box('plain', x, y + s / 2, F + 0.06, s, 0.05, 0.05, '#fffaf0'); q.box('wood', x, y - 0.15, F + 0.08, s + 0.16, 0.12, 0.16, '#b9825a'); for (let i = -1; i < 2; i++) q.box('plain', x + i * s * 0.34, y - 0.04, F + 0.1, 0.1, 0.1, 0.1, ['#ff9fb0', '#ffe066', '#ffffff'][i + 1]); };
-  if (d.h) {
+  if (d.open) {
+    q.box('brick', 0, 0, 0, 2.92, 0.07, 2.92, '#c9b7a6').box('wood', 0, 0.07, 0, 2.8, 0.05, 2.8, '#ecc594');
+    q.box('plain', 0, 0.1, -1.34, 2.8, d.h, 0.12, d.wall); for (const e of [-1, 1]) { q.box('plain', e * 1.34, 0.1, -1.0, 0.12, d.h, 0.7, d.wall).box('wood', e * 1.36, 0.1, 0.32, 0.1, 0.3, 1.95, '#b98a63').box('leaf', e * 1.36, 0.38, 0.32, 0.18, 0.14, 1.85, '#86c98a'); for (let i = 0; i < 5; i++) q.ball('plain', e * 1.36 + 0.05, 0.53, -0.45 + i * 0.38, 0.06, ['#ff9fb0', '#ffe066', '#fff'][i % 3]); q.box('wood', e * 1.36, 0, 1.34, 0.1, 1.2, 0.1, '#b98a63').box('glow', e * 1.36, 1.2, 1.34, 0.17, 0.2, 0.17, '#fff0c0'); }
+    q.box('wood', 0, 0.1, -0.62, 2.0, 0.48, 0.3, '#b9825a').box('plain', 0, 0.58, -0.62, 2.1, 0.06, 0.38, '#fff6e6'); q.box('plain', -0.62, 0.64, -0.66, 0.34, 0.28, 0.24, '#d9534f').box('plain', -0.62, 0.7, -0.52, 0.2, 0.06, 0.06, '#5f463b'); for (const [x, c] of [[0.1, '#ffd9a0'], [0.36, '#ff9fb0'], [0.62, '#fff0cf']]) q.box('plain', x, 0.64, -0.6, 0.2, 0.03, 0.2, '#fff').ball('plain', x, 0.72, -0.6, 0.075, c);
+    for (const y of [0.72, 1.02]) { q.box('wood', 0, y, -1.22, 2.0, 0.04, 0.16, '#b98a63'); for (let i = 0; i < 8; i++) q.box('plain', -0.84 + i * 0.24, y + 0.04, -1.22, 0.11, 0.12, 0.1, ['#fff', '#a8d8ea', '#ffc9d3'][i % 3]); }
+    q.box('wood', 0, d.h + 0.1, -1.02, 2.96, 0.12, 0.86, d.roof).ears(0, d.h + 0.22, -0.8, 1.0, 0.24, d.roof); for (let i = 0; i < 14; i++) { const x = -1.3 + i * 0.2; q.quad('plain', [x - 0.1, 1.16, -0.28], [x + 0.1, 1.16, -0.28], [x + 0.1, 1.46, -0.6], [x - 0.1, 1.46, -0.6], d.awn[i % 2], 0.3, 0.6).box('plain', x, 1.08, -0.28, 0.196, 0.09, 0.03, d.awn[i % 2]); }
+    q.box('wood', 0, 1.56, -0.6, 0.64, 0.6, 0.06, '#8a5a3c'); sign.push(plane(0.54, 0.54, cv(128, 128, (g) => { g.scale(4, 4); g.fillStyle = '#fffaf0'; g.fillRect(0, 0, 32, 32); ICON.cup(g); }), 0, 1.86, -0.56));
+    for (const e of [-1, 1]) { q.box('wood', e * 0.72, 0.5, 0.46, 0.46, 0.05, 0.5, '#d9a06c').box('plain', e * 0.72, 0.12, 0.46, 0.08, 0.38, 0.08, '#8d6e63').box('plain', e * 0.72, 0.55, 0.34, 0.2, 0.02, 0.18, '#fff').box('plain', e * 0.72, 0.57, 0.34, 0.12, 0.07, 0.1, e < 0 ? '#ffb3c0' : '#ffe08a'); for (const x of [0.24, 1.17]) q.box('plain', e * x, 0.12, 0.46, 0.07, 0.2, 0.07, '#8d6e63').box('plain', e * x, 0.3, 0.46, 0.3, 0.07, 0.3, '#e0616e'); }
+  }
+  if (d.h && !d.open) {
     q.box('brick', 0, 0, z, W + 0.1, 0.14, D + 0.1, '#c9b7a6'); q.box(k === 'house' || k === 'bath' ? 'wood' : k === 'clock' || k === 'book' ? 'brick' : 'plain', 0, 0.1, z, k === 'clock' ? 1.15 : W, d.h, k === 'clock' ? 1.15 : D, d.wall);
     for (const x of [-1, 1]) if (k !== 'clock') q.box('wood', (x * W) / 2, 0.1, F, 0.11, d.h, 0.11, '#b98a63');
     const dx = k === 'clock' ? 0 : w > 2 ? 0 : -W * 0.22, fz = k === 'clock' ? z + 0.575 : F;
@@ -109,7 +134,6 @@ const make = (k) => { // 見本を1つ作って使い回す。原点は敷地の
     if (d.stack) { q.box('brick', W * 0.4, 0, z - D * 0.2, 0.34, 3.0, 0.34, '#d9a28a'); q.box('plain', W * 0.4, 3.0, z - D * 0.2, 0.42, 0.1, 0.42, '#8d6e63'); q.box('plain', dx, 0.66, F + 0.12, 0.8, 0.26, 0.02, '#4a78b0'); }
     if (d.flag) { q.box('wood', 0, top + 0.6, z, 0.06, 1.15, 0.06, '#8d6e63'); q.box('plain', 0.3, top + 1.35, z, 0.56, 0.36, 0.03, '#ff9fb0'); }
     if (d.sign) { const y = d.awn ? 1.46 : d.h > 1.5 ? 0.98 : 1.22, s = 0.52; sign.push(plane(s, s, cv(128, 128, (g) => { g.scale(4, 4); g.fillStyle = '#8a5a3c'; g.fillRect(1, 1, 30, 30); g.fillStyle = '#fffaf0'; g.fillRect(3, 3, 26, 26); ICON[d.sign](g); }), d.awn || w > 2 ? 0 : -W * 0.22 + 0.62, y, F + (d.awn ? 0.12 : 0.09))); q.box('wood', d.awn || w > 2 ? 0 : -W * 0.22 + 0.62, y - s / 2 - 0.03, F + 0.04, s + 0.08, s + 0.06, 0.06, '#8a5a3c'); }
-    if (d.table) for (const x of [0.62]) { q.box('wood', x, 0.3, l / 2 - 0.2, 0.42, 0.06, 0.34, '#d9a06c').box('wood', x, 0, l / 2 - 0.2, 0.08, 0.3, 0.08, '#8d6e63').box('plain', x, 0.36, l / 2 - 0.2, 0.1, 0.09, 0.1, '#fff'); }
     if (d.pots) for (const [x, c] of [[0.2, '#ff8fa3'], [0.48, '#ffe066'], [0.76, '#c9a0f0']]) q.box('brick', x, 0, l / 2 - 0.24, 0.2, 0.18, 0.2, '#d98f6a').ball('leaf', x, 0.3, l / 2 - 0.24, 0.14, c);
     if (d.crates) for (const x of [0.3, 0.68]) q.box('wood', x, 0, l / 2 - 0.24, 0.34, 0.2, 0.28, '#c99a6a').box('plain', x, 0.2, l / 2 - 0.24, 0.26, 0.05, 0.12, '#8fc3e6');
   }
@@ -220,23 +244,32 @@ const dots = (n, fn) => { const out = []; for (let i = 0; i < n; i++) { const y 
 const headFur = (pic, hr, hy) => { const at = picker(pic); return plant(dots(1500, (x, y, z, r, q) => { if (z > 0.52 - Math.max(0, y) * 0.1) return; const front = z >= -0.02, side = Math.max(0, 1 - Math.abs(y + 0.25) * 1.1) * Math.max(0, 1 - Math.max(0, z) * 1.2); return [[x * hr * 0.97, y * hy * 0.97, z * 0.281], [x, y, z], [x * 0.62 + (r - 0.5) * 0.22, y > 0.45 ? y * 0.75 - 0.25 + (q - 0.5) * 0.3 : y * 0.25 - 0.8 + (q - 0.5) * 0.2, z * 0.4 - 0.35], (y > 0.45 ? 0.075 : 0.05 + side * 0.12) * (0.7 + r * 0.6), 0.0125, at(front ? 0.25 + x * 0.2325 : 0.75 - x * 0.2325, 0.5 + y * 0.465, 0.88 + q * 0.2)]; })); };
 const bodyFur = (pic, bw, bh, bl, by, dressed) => { const at = picker(pic); return plant(dots(1700, (x, y, z, r, q) => { if ((dressed && z > -0.72) || (y < -0.8 && r > 0.4)) return; const chest = z > 0.35 && y > -0.5; return [[x * bw * 0.97, by + y * bh * 0.97, -0.14 + z * bl * 0.97], [x, y, z], [x * 0.42 + (r - 0.5) * 0.2, y * 0.2 - 0.75, chest ? z * 0.42 : -0.6 + (q - 0.5) * 0.2], (chest ? 0.15 : y < 0.3 ? 0.12 : 0.075) * (0.7 + r * 0.6), 0.0135, at(0.5 + z * 0.49, 0.5 + y * 0.49, 0.86 + q * 0.22)]; })); };
 // 住民。頭・胴・4本の足・しっぽ。長毛は毛の房が広がり、短毛はほっそり
-const pet3 = (id, wear = {}, four) => { // four=足を1本ずつ動かせる形（部屋用）
+const coatPic = (id) => cv(512, 256, (g) => { // 立った時の胴の絵。左半分が前、右半分が背中
+  const C = coatOf(id), mark = ['mocha', 'kiji', 'tora'].includes(id); g.fillStyle = C.patch; g.fillRect(0, 0, 512, 256); g.fillStyle = C.dark; if (mark) for (let i = 0; i < 6; i++) { const y = 28 + i * 38; for (const [a, b] of [[0, 34], [222, 290], [478, 512]]) { g.beginPath(); g.roundRect(a, y, b - a, 11, 6); g.fill(); } g.beginPath(); g.roundRect(330, y + 5, 108, 11, 6); g.fill(); }
+  if (mark) { g.beginPath(); g.roundRect(374, 0, 20, 256, 10); g.fill(); } g.fillStyle = C.solid ? C.shade : '#fffdf8'; g.beginPath(); g.ellipse(128, 130, C.solid ? 58 : 82, C.solid ? 84 : 124, 0, 0, 7); g.fill();
+});
+const standFur = (pic, bw, bh, bl, by, dressed) => { const at = picker(pic); return plant(dots(1300, (x, y, z, r, q) => { if ((dressed && y > -0.62) || (y < -0.86 && r > 0.4)) return; const f = z >= -0.02; return [[x * bw * 0.97, by + y * bh * 0.97, z * bl * 0.97], [x, y, z], [x * 0.45 + (r - 0.5) * 0.2, y * 0.2 - 0.8, z * 0.45], (f ? 0.09 : 0.1) * (0.7 + r * 0.6), 0.0135, at(f ? 0.25 + x * 0.2325 : 0.75 - x * 0.2325, 0.5 + y * 0.465, 0.87 + q * 0.2)]; })); };
+// four=足を1本ずつ動かせる形（部屋用） up=二足歩行（街用）
+const pet3 = (id, wear = {}, four, up) => {
   G3.ball ??= new T.SphereGeometry(1, 20, 14); G3.cone ??= new T.ConeGeometry(1, 1, 20); G3.tube ??= new T.CylinderGeometry(1, 1, 1, 24); G3.body ??= BALL(); G3.trunk ??= TRUNK(); const pics = [skin(id, wear, { open: 1 }), skin(id, wear, { open: 0 }), skin(id, wear, { eye: 'joy' })]; G3.bead ??= new T.SphereGeometry(1, 9, 7); G3.ear ??= (() => { const g = new T.ConeGeometry(1, 1, 12); g.translate(0, 0.5, 0); return g; })();
   const C = coatOf(id), L = !!C.long, P = part, white = C.solid ? C.base : '#fffdf8', root = new T.Group(), G = new T.Group(), H = new T.Group(), maps = pics.map((c) => tex(c)), mat = toon({ map: maps[0] });
   // 胴
-  const bw = L ? 0.255 : 0.195, bh = L ? 0.235 : 0.19, bl = L ? 0.37 : 0.35, by = L ? 0.33 : 0.34, trunk = P(G3.trunk, keepTex('f' + id, () => flank(id)), 0, by, -0.14, bw, bh, bl), keep = [trunk]; G.add(trunk);
-  if (CLOTH[wear.body]) { const cape = wear.body === 'cape', c = P(G3.trunk, cloth3(wear.body), 0, by + (cape ? 0.06 : 0.005), cape ? -0.17 : -0.1, bw * 1.13, bh * 1.1, bl * (cape ? 1.02 : 0.8)); if (cape) c.rotation.x = 0.12; keep.push(c); G.add(c); }
-  const chestZ = 0.17, furs = []; if (L) furs.push([G, bodyFur(flank(id), bw, bh, bl, by, !!CLOTH[wear.body])]); if (wear.body === 'bowtie' || wear.body === 'sailor') { const q = wear.body === 'bowtie' ? '#62b4f3' : '#ff7a8c'; for (const k of [-1, 1]) G.add(P(G3.ball, q, k * 0.075, 0.33, chestZ + 0.13, 0.075, 0.055, 0.04)); }
-  if (wear.body === 'scarf') { const c = P(G3.muffler ??= new T.TorusGeometry(1, 0.3, 10, 24), '#ff9d7e', 0, 0.44, 0.07, 0.21, 0.19, 0.21); c.rotation.x = Math.PI / 2 + 0.25; G.add(c, P(G3.ball, '#ff9d7e', 0.13, 0.31, chestZ + 0.1, 0.055, 0.13, 0.035)); }
-  if (wear.body === 'cape') G.add(P(G3.ball, '#ffd65c', 0, 0.38, chestZ + 0.13, 0.05));
+  const bw = up ? (L ? 0.235 : 0.2) : L ? 0.255 : 0.195, bh = up ? 0.26 : L ? 0.235 : 0.19, bl = up ? (L ? 0.2 : 0.17) : L ? 0.37 : 0.35, by = up ? 0.43 : L ? 0.33 : 0.34, trunk = up ? P(G3.body, keepTex('s' + id, () => coatPic(id)), 0, by, 0, bw, bh, bl) : P(G3.trunk, keepTex('f' + id, () => flank(id)), 0, by, -0.14, bw, bh, bl), keep = [trunk]; G.add(trunk);
+  if (up && CLOTH[wear.body]) { const cape = wear.body === 'cape', c = P(G3.body, cloth3(wear.body), 0, by + (cape ? 0.0 : 0.035), cape ? -0.05 : 0, bw * (cape ? 1.22 : 1.1), bh * (cape ? 1.02 : 0.88), bl * (cape ? 1.05 : 1.13)); keep.push(c); G.add(c); } else if (CLOTH[wear.body]) { const cape = wear.body === 'cape', c = P(G3.trunk, cloth3(wear.body), 0, by + (cape ? 0.06 : 0.005), cape ? -0.17 : -0.1, bw * 1.13, bh * 1.1, bl * (cape ? 1.02 : 0.8)); if (cape) c.rotation.x = 0.12; keep.push(c); G.add(c); }
+  const chestZ = up ? bl - 0.11 : 0.17, ny = up ? 0.27 : 0, furs = []; if (L) furs.push([G, up ? standFur(coatPic(id), bw, bh, bl, by, !!CLOTH[wear.body]) : bodyFur(flank(id), bw, bh, bl, by, !!CLOTH[wear.body])]); if (wear.body === 'bowtie' || wear.body === 'sailor') { const q = wear.body === 'bowtie' ? '#62b4f3' : '#ff7a8c'; for (const k of [-1, 1]) G.add(P(G3.ball, q, k * 0.075, 0.33 + ny, chestZ + 0.13, 0.075, 0.055, 0.04)); }
+  if (wear.body === 'scarf') { const c = P(G3.muffler ??= new T.TorusGeometry(1, 0.3, 10, 24), '#ff9d7e', 0, 0.44 + ny * 0.75, up ? 0.01 : 0.07, 0.21, 0.19, 0.21); c.rotation.x = Math.PI / 2 + (up ? 0 : 0.25); G.add(c, P(G3.ball, '#ff9d7e', 0.13, 0.31 + ny * 0.7, chestZ + 0.1, 0.055, 0.13, 0.035)); }
+  if (wear.body === 'cape') G.add(P(G3.ball, '#ffd65c', 0, 0.38 + ny * 0.8, chestZ + 0.13, 0.05));
   // 足。対角の2本ずつを組にして歩かせる
-  const legs = Array.from({ length: four ? 4 : 2 }, () => new T.Group()), lr = L ? 0.078 : 0.062; for (const [x, z, n] of [[-1, 0.08, 0], [1, 0.08, 1], [-1, -0.36, four ? 2 : 1], [1, -0.36, four ? 3 : 0]]) legs[n].add(P(G3.tube, z > 0 || !C.solid ? white : C.patch, x * bw * 0.6, 0.14, z, lr, 0.24, lr), P(G3.ball, white, x * bw * 0.6, 0.05, z + 0.035, lr * 1.2, 0.055, lr * 1.5)); G.add(...legs);
+  const legs = Array.from({ length: four ? 4 : 2 }, () => new T.Group()), arms = [], lr = L ? 0.078 : 0.062; if (up) {
+    const sl = ['sweater', 'sailor', 'hanten'].includes(wear.body) ? { sweater: '#7cb9ea', sailor: '#fffdf8', hanten: '#d96a5e' }[wear.body] : C.patch;
+    for (const k of [-1, 1]) { const e = legs[k < 0 ? 0 : 1]; e.position.set(k * 0.095, 0.25, 0); e.add(P(G3.tube, C.solid ? C.base : C.patch, 0, -0.11, 0, 0.066, 0.22, 0.066), P(G3.ball, white, 0, -0.2, 0.035, 0.075, 0.055, 0.105)); const a = new T.Group(); a.position.set(k * bw * 0.93, 0.585, 0.02); a.rotation.z = k * 0.22; a.add(P(G3.ball, sl, 0, -0.1, 0, 0.066, 0.14, 0.066), P(G3.ball, white, 0, -0.22, 0.005, 0.066, 0.066, 0.066)); arms.push(a); G.add(a); }
+  } else for (const [x, z, n] of [[-1, 0.08, 0], [1, 0.08, 1], [-1, -0.36, four ? 2 : 1], [1, -0.36, four ? 3 : 0]]) legs[n].add(P(G3.tube, z > 0 || !C.solid ? white : C.patch, x * bw * 0.6, 0.14, z, lr, 0.24, lr), P(G3.ball, white, x * bw * 0.6, 0.05, z + 0.035, lr * 1.2, 0.055, lr * 1.5)); G.add(...legs);
   // 頭
-  const hr = L ? 0.335 : 0.315, hy = L ? 0.285 : 0.285, top = P(G3.body, mat, 0, 0, 0, hr, hy, 0.29); H.add(top); H.position.set(0, L ? 0.68 : 0.67, 0.17); H.rotation.order = 'YXZ'; if (L) furs.push([H, headFur(pics[0], hr, hy)]); const earC = C.ear || C.patch, R = [];
+  const hr = L ? 0.335 : 0.315, hy = L ? 0.285 : 0.285, top = P(G3.body, mat, 0, 0, 0, hr, hy, 0.29); H.add(top); H.position.set(0, up ? 0.91 : L ? 0.68 : 0.67, up ? 0.03 : 0.17); H.rotation.order = 'YXZ'; if (L) furs.push([H, headFur(pics[0], hr, hy)]); const earC = C.ear || C.patch, R = [];
   for (const k of [-1, 1]) { const e = new T.Group(); if (C.dog === 'flop') { e.add(P(G3.ball, C.ear || C.dark, k * 0.05, -0.12, 0, 0.085, 0.17, 0.1)); e.position.set(k * 0.29, 0.16, 0.02); e.rotation.z = k * 0.28; } else { const s = (C.big ? 1.2 : 1) * (C.dog ? 0.95 : L ? 1 : 1.08); e.add(P(G3.ear, earC, 0, 0, 0, 0.115 * s, 0.24 * s, 0.075 * s), P(G3.ear, '#ffb9c0', 0, 0.015, 0.036 * s, 0.068 * s, 0.15 * s, 0.05 * s)); e.position.set(k * 0.185, 0.18, 0.0); e.rotation.z = -k * 0.32; } H.add(e); R.push(e); }
   if (HAT[wear.head]) { const h = new T.Group(); h.position.set(0, 0.26, 0); h.scale.setScalar(0.82); HAT[wear.head](h, P); H.add(h); } G.add(H);
   // しっぽ
-  const t = new T.Group(); t.position.set(0, by + 0.06, -0.14 - bl * 0.86);
+  const t = new T.Group(); t.position.set(0, up ? 0.29 : by + 0.06, up ? -bl * 0.85 : -0.14 - bl * 0.86);
   if (C.dog) { const s = L ? 0.12 : 0.085, c = P(G3.ring ??= new T.TorusGeometry(1, 0.5, 10, 20, 4.9), C.tail, 0, 0.13, 0.0, s); c.rotation.y = Math.PI / 2; t.add(c); }
   else {
     const mark = ['mocha', 'kiji', 'tora'].includes(id), spine = (u) => L ? [0, u * 0.48, -0.14 * Math.sin(u * 2.4) - 0.05 * u] : [0, u * 0.56, -0.13 * Math.sin(u * 3) - 0.08 * Math.max(0, u - 0.7)], wide = (u) => L ? 0.045 + 0.065 * Math.sin(Math.min(1, u * 1.05 + 0.06) * 2.7) : 0.047, hue = (u) => (u > 0.8 || (mark && Math.floor(u * 18) % 5 === 4) ? C.dark : C.tail);
@@ -244,7 +277,7 @@ const pet3 = (id, wear = {}, four) => { // four=足を1本ずつ動かせる形�
     if (L) furs.push([t, plant(Array.from({ length: 900 }, (_, i) => { const u = (i + 0.5) / 900, a = i * 2.39996, r = ((i * 7919) % 97) / 97, q = ((i * 104729) % 89) / 89, w = wide(u), p = spine(u), X = Math.cos(a), Z = Math.sin(a), end = Math.max(0, u - 0.8) * 5; return [[p[0] + X * w * 0.9, p[1], p[2] + Z * w * 0.9], [X, 0.3, Z], [X * (0.52 - end * 0.3) + (r - 0.5) * 0.2, 1, Z * (0.52 - end * 0.3) - 0.1], (0.085 + 0.05 * Math.sin(u * 3)) * (0.7 + r * 0.6), 0.0125, rgb(C.gold && q > 0.7 && u < 0.8 ? C.gold : hue(Math.min(1, u + (r - 0.5) * 0.05)), 0.88 + q * 0.2)]; }))]);
   }
   G.add(t); const hat = H.children.find((o) => o.isGroup && !R.includes(o)); if (hat) fuse(hat);
-  fuse(G, keep); fuse(H, [top]); fuse(t); legs.forEach((e) => fuse(e)); R.forEach((e) => fuse(e)); furs.forEach(([g, m]) => g.add(m)); root.add(G); return { root, G, H, legs, mat, maps, ears: R, tail: t };
+  fuse(G, keep); fuse(H, [top]); fuse(t); legs.forEach((e) => fuse(e)); arms.forEach((e) => fuse(e)); R.forEach((e) => fuse(e)); furs.forEach(([g, m]) => g.add(m)); root.add(G); return { root, G, H, legs, arms, mat, maps, ears: R, tail: t };
 };
 
 // 3Dの画面の土台（輪郭線つきの仕上げ、飛びちる粒、指の位置）。街と部屋で使う
@@ -265,13 +298,21 @@ export class Stage {
     const r = this.r; r.info.reset(); r.setRenderTarget(this.A); r.render(this.scene, this.cam); this.fs.material = this.blur; const u = this.blur.uniforms, W = this.B.width, H = this.B.height; let src = this.A; for (const [x, y] of [[1, 0], [0, 1], [2, 0], [0, 2]]) { const to = src === this.B ? this.C : this.B; u.m.value = src.texture; u.d.value.set(x / W, y / H); r.setRenderTarget(to); r.render(this.fscene, this.fcam); src = to; } this.fs.material = this.mix; this.mix.uniforms.a.value = this.A.texture; this.mix.uniforms.b.value = src.texture; this.mix.uniforms.z.value = this.A.depthTexture; this.mix.uniforms.px.value.set(1 / this.A.width, 1 / this.A.height); this.mix.uniforms.tilt.value = this.sd; r.setRenderTarget(null); r.render(this.fscene, this.fcam);
   }
 }
+// 手に持つもの
+const HOLD = {
+  cup: (P) => [P(G3.tube, '#fffdf8', 0, 0.03, 0.03, 0.058, 0.1, 0.058), P(G3.tube, '#8d5a44', 0, 0.082, 0.03, 0.045, 0.01, 0.045)], flower: (P) => [P(G3.cone, '#fff6e6', 0, 0.02, 0.05, 0.09, -0.22, 0.09), ...[['#ff8fa3', -0.05], ['#ffe066', 0.05], ['#c9a0f0', 0]].map(([c, x], i) => P(G3.ball, c, x, 0.16 + (i === 2 ? 0.05 : 0), 0.05, 0.055))],
+  bakery: (P) => [P(G3.tube, '#e9c79a', 0, -0.05, 0.05, 0.09, 0.2, 0.065), P(G3.ball, '#d9954a', -0.03, 0.09, 0.05, 0.04, 0.11, 0.04), P(G3.ball, '#e0a45c', 0.04, 0.07, 0.05, 0.04, 0.1, 0.04)], fish: (P) => [P(G3.ball, '#6fb0dc', 0, 0.02, 0.09, 0.06, 0.05, 0.15), P(G3.cone, '#4f8fc0', 0, 0.02, -0.07, 0.07, 0.1, 0.03)],
+  book: (P) => [P(G3.tube, '#8e6bb8', 0, 0.0, 0.06, 0.1, 0.05, 0.12)], bag: (P) => [P(G3.tube, '#ff9fb0', 0, -0.1, 0.04, 0.09, 0.17, 0.06), P(G3.ball, '#fff', 0, -0.09, 0.095, 0.03)],
+};
+// すわる所。[横, 奥, 向き, 高さ]。敷地の中央が原点で、+奥 が正面
+const SEATS = { cafe: [[-1.17, 0.46, 0.9, 0.37], [-0.24, 0.46, -0.9, 0.37], [0.24, 0.46, 0.9, 0.37], [1.17, 0.46, -0.9, 0.37]], bench: [[-0.2, 0.03, 0, 0.3], [0.21, 0.03, 0, 0.3]] };
 // ---- まち ----
 export class Town extends Stage {
   constructor(canvas, st, hooks) {
     super(); setup(); this.cv = canvas; this.st = st; this.on = hooks;
     const r = (this.r = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' })); r.info.autoReset = false; this.q = 2; r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap; r.shadowMap.autoUpdate = false; // 影は、町や時間が変わったときだけ描き直す
     this.scene = new T.Scene(); this.cam = new T.PerspectiveCamera(22, 1, 4, 140); this.at = new T.Vector3(0.6, 0, 1.6); this.dist = 38; this.turn = 0; this.yaw = Math.PI / 4; this.goal = null; this.time = 0; this.clock = null; this.night = 0;
-    this.hemi = new T.HemisphereLight(0xffffff, 0xb8c89a, 1.6); this.sun = new T.DirectionalLight(0xffffff, 2.6); const s = this.sun; s.castShadow = true; s.shadow.mapSize.set(2048, 2048); Object.assign(s.shadow.camera, { left: -15, right: 15, top: 15, bottom: -15, near: 1, far: 60 }); s.shadow.bias = -0.0008; s.shadow.normalBias = 0.03; this.scene.add(this.hemi, s, s.target);
+    this.hemi = new T.HemisphereLight(0xffffff, 0xb8c89a, 1.6); this.sun = new T.DirectionalLight(0xffffff, 2.6); const s = this.sun; s.castShadow = true; s.shadow.mapSize.set(2048, 2048); Object.assign(s.shadow.camera, { left: -21, right: 21, top: 21, bottom: -21, near: 1, far: 90 }); s.shadow.bias = -0.0008; s.shadow.normalBias = 0.03; this.scene.add(this.hemi, s, s.target);
     this.sea = new T.Mesh(new T.PlaneGeometry(120, 120), waterMat(1)); this.sea.rotation.x = -Math.PI / 2; this.sea.position.y = -0.55; this.scene.add(this.sea);
     const k = new Kit(); k.box('brick', 0, -0.9, 0, N, 0.86, N, '#d8b48a'); for (const e of [-1, 1]) k.box('plain', 0, -0.62, (e * (N + 0.5)) / 2, N + 1, 0.3, 0.5, '#f4e0b4').box('plain', (e * (N + 0.5)) / 2, -0.62, 0, 0.5, 0.3, N, '#f4e0b4'); this.scene.add(k.build());
     this.gc = cv(N * TP, N * TP, () => {}); this.gt = tex(this.gc); this.ground = new T.Mesh(new T.PlaneGeometry(N, N), toon({ map: this.gt })); this.ground.rotation.x = -Math.PI / 2; this.ground.receiveShadow = true; this.scene.add(this.ground);
@@ -298,7 +339,7 @@ export class Town extends Stage {
     this.occ = new Map(); for (const b of this.st.b) { const [w, l] = sizeOf(b.k, b.r); for (let j = 0; j < l; j++) for (let i = 0; i < w; i++) this.occ.set(this.key(b.x + i, b.y + j), b); }
     this.r.shadowMap.needsUpdate = true; this.floor(); this.things.clear(); this.lamps = []; this.live = [];
     for (const b of this.st.b) { const G = make(b.k); this.place(G, b.k, b.x, b.y, b.r); G.userData.b = b; this.things.add(G); const d = BUILD[b.k], p = G.position; if (d.lamp) this.lamps.push([p.x, 1.5, p.z + 0.35]); else if (d.h) { const a = G.rotation.y, f = d.size[1] / 2 + 0.7; this.lamps.push([p.x + Math.sin(a) * f, 0.9, p.z + Math.cos(a) * f]); }; if (d.wheel || d.fountain || d.chimney || d.stack || b.k === 'sakura') this.live.push([G, d, b.k]); }
-    this.merge();
+    this.merge(); this.settle();
   }
   place(G, k, x, y, r = 0) { const [w, l] = sizeOf(k, r); G.position.set(x + w / 2 - N / 2, 0, y + l / 2 - N / 2); G.rotation.y = (r * Math.PI) / 2; }
   floor() {
@@ -309,16 +350,47 @@ export class Town extends Stage {
   }
   // ---- 住民 ----
   people(ids, wear) {
-    const drop = (f) => { this.crowd.remove(f.m.root, f.s); f.m.root.traverse((o) => { if (o.isMesh && (o.material === paintMat || o.material === hairMat)) o.geometry.dispose(); }); f.m.maps.forEach((t) => t.dispose()); };
-    for (const [k, f] of this.folk) if (!ids.includes(k)) { drop(f); this.folk.delete(k); }
+    const drop = (f, all) => { if (all && f.pin) { this.scene.remove(f.pin); f.pin.material.map.dispose(); f.pin.material.dispose(); } this.crowd.remove(f.m.root, f.s); f.m.root.traverse((o) => { if (o.isMesh && (o.material === paintMat || o.material === hairMat)) o.geometry.dispose(); }); f.m.maps.forEach((t) => t.dispose()); };
+    for (const [k, f] of this.folk) if (!ids.includes(k)) { drop(f, 1); this.folk.delete(k); }
     ids.forEach((id, i) => {
-      let f = this.folk.get(id); const sig = JSON.stringify(wear[id] || {}); if (f && f.sig === sig) return; const m = pet3(id, wear[id] || {});
-      if (f) drop(f); else { const [x, y] = this.spot(i); f = { id, x, y, tx: x, ty: y, wait: rnd() * 3, t: i, a: this.yaw, joy: 0 }; this.folk.set(id, f); }
-      f.sig = sig; f.m = m; f.s ??= new T.Mesh((this.sg ??= new T.CircleGeometry(0.42, 20)), (this.sm ??= new T.MeshBasicMaterial({ color: 0x2f4a38, transparent: true, opacity: 0.26, depthWrite: false }))); f.s.rotation.x = -Math.PI / 2; m.root.userData.f = f; this.crowd.add(m.root, f.s);
+      let f = this.folk.get(id); const sig = JSON.stringify(wear[id] || {}); if (f && f.sig === sig) return; const m = pet3(id, wear[id] || {}, false, true);
+      if (f) drop(f); else { const [x, y] = this.spot(i); f = { id, x, y, path: [], act: null, wait: rnd() * 3, t: i * 1.7, a: this.yaw, joy: 0 }; this.folk.set(id, f); }
+  f.sig = sig; f.m = m; f.item = null; f.has = null; if (!f.pin) { f.pin = this.badge(id, wear[id]); this.scene.add(f.pin); } f.s ??= new T.Mesh((this.sg ??= new T.CircleGeometry(0.42, 20)), (this.sm ??= new T.MeshBasicMaterial({ color: 0x2f4a38, transparent: true, opacity: 0.26, depthWrite: false }))); f.s.rotation.x = -Math.PI / 2; m.root.userData.f = f; this.crowd.add(m.root, f.s);
     });
   }
   walk(x, y) { return x >= 0 && y >= 0 && x < N && y < N && !['pond', 'fence'].includes(this.st.map[this.key(x, y)]) && (!this.occ.get(this.key(x, y)) || this.occ.get(this.key(x, y)).k === 'run'); }
   spot(i) { const road = Object.keys(this.st.map).filter((k) => !['pond', 'fence'].includes(this.st.map[k])).map((k) => k.split(',').map(Number)).filter(([x, y]) => this.walk(x, y)); if (road.length) return road[(i * 5 + 2) % road.length]; for (let n = 0; n < 200; n++) { const p = [Math.floor(rnd() * N), Math.floor(rnd() * N)]; if (this.walk(...p)) return p; } return [9, 12]; }
+  // 建物のかげに入った子の目じるし
+  badge(id, wear) { const m = new T.Mesh((this.bg ??= new T.PlaneGeometry(1, 1)), new T.MeshBasicMaterial({ transparent: true, depthTest: false, depthWrite: false, map: tex(cv(128, 128, (g) => { g.fillStyle = '#fffaf1'; g.strokeStyle = '#5f463b'; g.lineWidth = 7; g.beginPath(); g.arc(64, 56, 48, 2.0, 1.14); g.lineTo(64, 122); g.closePath(); g.fill(); g.stroke(); g.beginPath(); g.arc(64, 56, 44, 0, 7); g.clip(); g.drawImage(portrait(id, 'idle', wear || {}, 260, 250), 0, 0, 260, 250, 8, 8, 112, 108); })) })); m.renderOrder = 9; m.visible = false; return m; }
+  // カメラから見えるマスか（手前の建物の高さと、見下ろす角度で決まる）
+  seen(x, y) { const u = Math.sin(this.yaw), v = Math.cos(this.yaw); for (let s = 0.7; s < 5.6; s += 0.45) { const b = this.occ.get(this.key(Math.round(x + u * s), Math.round(y + v * s))); if (!b) continue; const d = BUILD[b.k], h = d.open ? 0.5 : d.wheel ? 3.6 : d.h ? d.h + 0.55 : d.tree ? 1.45 : 0.5; if (h > s * 0.745 + 0.5) return false; } return true; }
+  // 敷地の中の場所を、町のマスに直す
+  inside(b, lx, lz) { const [w, l] = sizeOf(b.k, b.r), a = ((b.r || 0) * Math.PI) / 2; return [b.x + w / 2 + lx * Math.cos(a) + lz * Math.sin(a) - 0.5, b.y + l / 2 - lx * Math.sin(a) + lz * Math.cos(a) - 0.5]; }
+  door(b) { const [w, l] = BUILD[b.k].size, p = this.inside(b, w % 2 ? 0 : -0.5, l / 2 + 0.5).map(Math.round); return this.walk(...p) ? p : null; }
+  // 道を選んで歩く。道は楽、草はすこし遠い、かげは避ける
+  route(x, y, X, Y) {
+    const s = this.key(x, y), goal = this.key(X, Y), D = new Map([[s, 0]]), from = new Map(), Q = [[0, x, y]], done = new Set(); while (Q.length) { let m = 0; for (let i = 1; i < Q.length; i++) if (Q[i][0] < Q[m][0]) m = i; const [d, a, b] = Q[m]; Q[m] = Q[Q.length - 1]; Q.pop(); const k = this.key(a, b); if (done.has(k)) continue; done.add(k); if (k === goal) break;
+      for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const p = a + i, q = b + j, n = this.key(p, q); if (done.has(n) || !this.walk(p, q)) continue; const e = d + (this.st.map[n] ? 1 : 2.2) + (this.seen(p, q) ? 0 : 3); if (e < (D.get(n) ?? 1e9)) { D.set(n, e); from.set(n, [a, b]); Q.push([e, p, q]); } } }
+    if (!done.has(goal)) return null; const out = []; for (let p = [X, Y]; p; p = from.get(this.key(...p))) out.unshift(p); return out.slice(1);
+  }
+  // 次にすること：カフェでくつろぐ、買い物、ベンチで休む、さんぽ
+  plan(f, want) {
+    const x = Math.round(f.x), y = Math.round(f.y); if (!this.walk(x, y)) { [f.x, f.y] = this.spot(Math.floor(Math.random() * 40)); return; }
+    const o = []; for (const b of this.st.b) { const d = BUILD[b.k], S = SEATS[b.k]; if (S) S.forEach((s, i) => { if (![...this.folk.values()].some((q) => q.act?.b === b && q.act.i === i)) o.push([(b.k === 'cafe' ? 1.5 : 0.5) * Math.random() * (f.last === b.k ? 0.35 : 1), { k: b.k, b, i, s }]); }); else if (d.sale || b.k === 'fountain') o.push([1.1 * Math.random(), { k: d.sale ? 'shop' : 'look', b }]); }
+    for (let i = 0; i < 3; i++) o.push([0.75 * Math.random(), { k: 'stroll', at: this.spot(Math.floor(Math.random() * 200)) }]);
+    for (const [, act] of o.filter((q) => !want || q[1].k === want).sort((a, b) => b[0] - a[0]).slice(0, 5)) { const to = act.b ? this.door(act.b) : act.at; if (!to) continue; const p = this.route(x, y, ...to); if (!p) continue; f.act = act; f.last = act.b?.k; act.to = to; f.path = p; f.has = act.k === 'stroll' ? f.has : null; if (act.s) f.path.push(...(act.k === 'cafe' ? [this.inside(act.b, 0, 1.1)] : []), this.inside(act.b, act.s[0], act.s[1])); return; }
+    f.wait = 2;
+  }
+  arrive(f) {
+    const { act } = f; if (!act) return; const turn = ((act.b?.r || 0) * Math.PI) / 2;
+    if (act.out) { f.act = null; f.wait = 0.4 + Math.random(); return; }
+    if (act.s) { if (!act.sat) { act.sat = 1; f.sit = act.s[3]; f.face = turn + act.s[2]; f.wait = act.k === 'cafe' ? 14 + Math.random() * 16 : 7 + Math.random() * 9; if (act.k === 'cafe') f.has = 'cup'; return; } f.sit = 0; f.face = null; if (act.k === 'cafe') f.has = null; act.out = 1; f.path = [...(act.k === 'cafe' ? [this.inside(act.b, 0, 1.1)] : []), act.to]; return; }
+    if ((act.k === 'shop' || act.k === 'look') && !act.sat) { act.sat = 1; f.face = turn + Math.PI; f.wait = 2.5 + Math.random() * 2.5; return; }
+    if (act.k === 'shop') { f.has = HOLD[act.b.k] ? act.b.k : 'bag'; f.show = 1; } f.face = null; f.act = null; f.wait = act.k === 'stroll' ? 0.6 + Math.random() * 2 : 1;
+  }
+  settle() { for (const f of this.folk.values()) { if (f.act || f.sit) { const p = f.act?.to; if (f.sit || !this.walk(Math.round(f.x), Math.round(f.y))) [f.x, f.y] = p && this.walk(...p) ? p : this.spot(Math.floor(Math.random() * 40)); f.act = null; f.path = []; f.sit = 0; f.face = null; f.has = null; f.wait = Math.random(); } } }
+  guests(b) { return [...this.folk.values()].filter((f) => f.sit && f.act?.b === b).map((f) => f.id); }
+  peek(b) { const [x, y] = this.inside(b, 0, 0.2), k = 1.3; this.goal = new T.Vector3(x + 0.5 - N / 2 - Math.sin(this.yaw) * k, 0, y + 0.5 - N / 2 - Math.cos(this.yaw) * k); this.dist = 19; }
   // ---- 指 ----
   onGhost(x, y) { return this.ghost && this.ray(x, y).intersectObject(this.ghost.G, true).length > 0; }
   tileAt(x, y) { const p = this.ray(x, y).ray.intersectPlane((this.pl ??= new T.Plane(new T.Vector3(0, 1, 0), 0)), new T.Vector3()); return p && [Math.floor(p.x + N / 2), Math.floor(p.z + N / 2), p]; }
@@ -335,30 +407,32 @@ export class Town extends Stage {
     const up = (e) => { const had = P.delete(e.pointerId); gap = 0; if (!had || P.size || moved >= 7 || e.type === 'pointercancel') return; if (!this.brush) this.tap(e.clientX, e.clientY); }; c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
     c.addEventListener('wheel', (e) => { e.preventDefault(); this.zoom(e.deltaY > 0 ? 1.08 : 0.93); }, { passive: false });
   }
-  zoom(k) { this.dist = Math.max(15, Math.min(66, this.dist * k)); }
+  zoom(k) { this.dist = Math.max(13, Math.min(84, this.dist * k)); }
   bound() { this.at.x = Math.max(-N / 2 + 1, Math.min(N / 2 - 1, this.at.x)); this.at.z = Math.max(-N / 2 + 1, Math.min(N / 2 + 1, this.at.z)); }
   dab(e) { const t = this.tileAt(e.clientX, e.clientY); if (t) this.on.paint(this.brush, t[0], t[1]); }
   tap(x, y) {
     if (this.ghost) { if (this.onGhost(x, y)) return; const t = this.tileAt(x, y); if (t) { const [w, l] = sizeOf(this.ghost.k, this.ghost.r); this.aim(t[0] - Math.floor(w / 2), t[1] - Math.floor(l / 2)); } return; }
     // 1.浮いているコイン 2.いちばん手前にあるもの（裏にかくれた猫は選ばない） 3.猫のすぐ近く 4.その場所の建物
     const go = (b) => { const G = this.things.children.find((o) => o.userData.b === b); if (G) G.userData.pop = 0.4; this.on.build(b); }, coin = this.on.coin?.(x, y); if (coin) return go(coin);
-    const rc = this.ray(x, y), who = rc.intersectObjects(this.crowd.children.filter((q) => q.userData.f), true)[0], hit = rc.intersectObjects(this.things.children, true)[0], meet = (f) => { f.joy = 1.8; f.wait = 2.6; f.tx = f.x; f.ty = f.y; this.on.folk(f.id); };
+    const rc = this.ray(x, y), who = rc.intersectObjects(this.crowd.children.filter((q) => q.userData.f), true)[0], hit = rc.intersectObjects(this.things.children, true)[0], meet = (f) => { f.joy = 1.8; if (!f.sit) f.hold = 2.4; this.on.folk(f.id); };
     if (who && (!hit || who.distance < hit.distance + 0.3)) { let q = who.object; while (!q.userData.f) q = q.parent; return meet(q.userData.f); }
     if (hit) { let o = hit.object; while (o && !o.userData.b) o = o.parent; if (o) return go(o.userData.b); }
     const r = this.cv.getBoundingClientRect(), v = new T.Vector3(), near = [...this.folk.values()].map((f) => { v.copy(f.m.root.position); v.y += 0.5; v.project(this.cam); return [Math.hypot(r.left + ((v.x + 1) / 2) * r.width - x, r.top + ((1 - v.y) / 2) * r.height - y), f]; }).sort((a, b) => a[0] - b[0])[0]; if (near && near[0] < 24) return meet(near[1]);
     const tile = this.tileAt(x, y), b = tile && this.occ.get(this.key(tile[0], tile[1])); if (b) return go(b); this.on.none();
   }
   begin(k, b) { this.stop(); const rot = b?.r || 0, [w, l] = sizeOf(k, rot), G = make(k); G.traverse((o) => { if (o.isMesh) { o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = 0.8; o.castShadow = false; } }); this.pad = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ transparent: true, opacity: 0.5, depthWrite: false })); this.pad.rotation.x = -Math.PI / 2; this.scene.add(G, this.pad); this.ghost = { k, G, b, r: rot, x: 0, y: 0 }; if (b) this.things.children.forEach((o) => { if (o.userData.b === b) o.visible = false; });
-    let X = b ? b.x : Math.round(this.at.x + N / 2 - w / 2), Y = b ? b.y : Math.round(this.at.z + N / 2 - l / 2), best = [X, Y], d = 1e9; if (!b) for (let j = 0; j <= N - l; j++) for (let i = 0; i <= N - w; i++) { let e = Math.hypot(i - X, j - Y); if (e >= d || !this.free(i, j, w, l)) continue; for (let v = j; v < j + l; v++) for (let u = i; u < i + w; u++) if (this.st.map[this.key(u, v)]) e += 4; if (e < d) [best, d] = [[i, j], e]; } this.aim(...best); }
+    let X = b ? b.x : Math.round(this.at.x + N / 2 - w / 2), Y = b ? b.y : Math.round(this.at.z + N / 2 - l / 2), best = [X, Y], d = 1e9; if (!b) for (let j = 0; j <= N - l; j++) for (let i = 0; i <= N - w; i++) { let e = Math.hypot(i - X, j - Y); if (e >= d || !this.free(i, j, w, l) || !this.airy(k, i, j, w, l)) continue; for (let v = j; v < j + l; v++) for (let u = i; u < i + w; u++) if (this.st.map[this.key(u, v)]) e += 4; if (e < d) [best, d] = [[i, j], e]; } this.aim(...best); }
+  // 高い建物どうしは1マスあける（猫の通り道）
+  airy(k, x, y, w, l, skip) { const tall = (q) => BUILD[q].h || BUILD[q].wheel; if (!tall(k)) return true; for (let j = y - 1; j <= y + l; j++) for (let i = x - 1; i <= x + w; i++) { const b = this.occ.get(this.key(i, j)); if (b && b !== skip && tall(b.k)) return false; } return true; }
   spinGhost() { const g = this.ghost; if (!g) return; g.r = (g.r + 1) % 4; this.aim(g.x, g.y); }
-  aim(x, y) { const g = this.ghost, [w, l] = sizeOf(g.k, g.r); this.pad.scale.set(w, l, 1); g.x = Math.max(0, Math.min(N - w, x)); g.y = Math.max(0, Math.min(N - l, y)); g.ok = this.free(g.x, g.y, w, l, g.b); this.place(g.G, g.k, g.x, g.y, g.r); this.pad.position.set(g.G.position.x, 0.05, g.G.position.z); this.pad.material.color.set(g.ok ? 0x8fe39a : 0xff7a7a); this.on.aim?.(g.ok); }
+  aim(x, y) { const g = this.ghost, [w, l] = sizeOf(g.k, g.r); this.pad.scale.set(w, l, 1); g.x = Math.max(0, Math.min(N - w, x)); g.y = Math.max(0, Math.min(N - l, y)); g.ok = this.free(g.x, g.y, w, l, g.b); g.gap = g.ok && !this.airy(g.k, g.x, g.y, w, l, g.b); if (g.gap) g.ok = false; this.place(g.G, g.k, g.x, g.y, g.r); this.pad.position.set(g.G.position.x, 0.05, g.G.position.z); this.pad.material.color.set(g.ok ? 0x8fe39a : 0xff7a7a); this.on.aim?.(g.ok); }
   stop() { if (this.ghost) { this.scene.remove(this.ghost.G, this.pad); this.things.children.forEach((o) => (o.visible = true)); this.ghost = null; } this.brush = null; }
   // 頭の上など、街の中の場所を画面の位置に直す
-  head(id) { const f = this.folk.get(id); return f && this.screen(f.x + 0.5 - N / 2, 1.2, f.y + 0.5 - N / 2); }
+  head(id) { const f = this.folk.get(id); return f && this.screen(f.x + 0.5 - N / 2, 1.5, f.y + 0.5 - N / 2); }
   hour() { const d = new Date(); return this.clock ?? d.getHours() + d.getMinutes() / 60; }
   sky() {
     const h = this.hour(), K = [[0, '#34467c', '#8f9fe0', 1.75, '#a9b8ff', 1.0], [5, '#5a669c', '#a8a4dc', 1.6, '#cdb8ff', 1.0], [6.5, '#ffc9a8', '#ffd9c4', 1.25, '#ffb27a', 1.7], [9, '#a8e0f2', '#fdfaff', 1.45, '#fff0da', 2.2], [15, '#a8e0f2', '#fdfaff', 1.45, '#ffeccf', 2.2], [17.3, '#ffc39a', '#ffdcc8', 1.45, '#ffb684', 1.8], [18.6, '#7a68aa', '#b8a4e0', 1.55, '#d6a0dc', 1.1], [20, '#34467c', '#8f9fe0', 1.75, '#a9b8ff', 1.0], [24, '#34467c', '#8f9fe0', 1.75, '#a9b8ff', 1.0]]; let i = 0; while (i < K.length - 2 && h >= K[i + 1][0]) i++; const a = K[i], b = K[i + 1], t = (h - a[0]) / (b[0] - a[0]), C = (n) => new T.Color(a[n]).lerp(new T.Color(b[n]), t), L = (n) => a[n] + (b[n] - a[n]) * t;
-    this.r.shadowMap.needsUpdate = true; this.scene.background = C(1); this.scene.fog = new T.Fog(C(1), 60, 110); this.hemi.color = C(2); this.hemi.intensity = L(3); this.sun.color = C(4); this.sun.intensity = L(5); const s = Math.max(0.12, Math.min(0.88, (h - 5) / 14)) * Math.PI; { const a = this.yaw + 0.55 - Math.cos(s) * 0.5; this.sun.position.set(Math.sin(a) * 15, 11 + Math.sin(s) * 9, Math.cos(a) * 15); } const n = Math.max(0, Math.min(1, h > 12 ? (h - 17) / 1.6 : (6.6 - h) / 1.4)); this.night = n; glowMat.emissiveIntensity = n * 1.7; glassMat.emissiveIntensity = n * 1.5; const q = C(2).multiplyScalar(0.55 + 0.45 * (1 - n)); this.sea.material.uniforms.tint.value.copy(q); this.pond.uniforms.tint.value.copy(q); this.mix.uniforms.night.value = n;
+    this.r.shadowMap.needsUpdate = true; this.scene.background = C(1); this.scene.fog = new T.Fog(C(1), 60, 110); this.hemi.color = C(2); this.hemi.intensity = L(3); this.sun.color = C(4); this.sun.intensity = L(5); const s = Math.max(0.12, Math.min(0.88, (h - 5) / 14)) * Math.PI; { const a = this.yaw + 0.55 - Math.cos(s) * 0.5; this.sun.position.set(Math.sin(a) * 23, 17 + Math.sin(s) * 14, Math.cos(a) * 23); } const n = Math.max(0, Math.min(1, h > 12 ? (h - 17) / 1.6 : (6.6 - h) / 1.4)); this.night = n; glowMat.emissiveIntensity = n * 1.7; glassMat.emissiveIntensity = n * 1.5; const q = C(2).multiplyScalar(0.55 + 0.45 * (1 - n)); this.sea.material.uniforms.tint.value.copy(q); this.pond.uniforms.tint.value.copy(q); this.mix.uniforms.night.value = n;
   }
   frame(dt) {
     if (!this.A) { this.fit(); if (!this.A) return; } const t = (this.time += dt); if ((this.st1 = (this.st1 || 0) - dt) <= 0) { this.sky(); this.st1 = 5; }
@@ -372,10 +446,17 @@ export class Town extends Stage {
     this.drift(dt, t);
     const near = this.lamps.slice().sort((a, b) => Math.hypot(a[0] - this.at.x, a[2] - this.at.z) - Math.hypot(b[0] - this.at.x, b[2] - this.at.z)); this.lights.forEach((l, i) => { const p = near[i]; l.intensity = p ? this.night * 2.6 : 0; if (p) l.position.set(...p); });
     for (const f of this.folk.values()) {
-      f.t += dt; f.wait -= dt; f.joy -= dt; const dx = f.tx - f.x, dy = f.ty - f.y, l = Math.hypot(dx, dy); let hop = 0;
-      if (l > 0.02 && f.wait <= 0) { const v = Math.min(l, dt * 1.05); f.x += (dx / l) * v; f.y += (dy / l) * v; f.go = Math.atan2(dx, dy); hop = Math.abs(Math.sin(f.t * 8.5)) * 0.13; } else if (l <= 0.02) { f.x = f.tx; f.y = f.ty; if (f.wait <= 0) { const X = Math.round(f.x), Y = Math.round(f.y), o = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([i, j]) => this.walk(X + i, Y + j)).map(([i, j]) => [X + i, Y + j, (this.st.map[this.key(X + i, Y + j)] ? 4 : 1) * (f.last === this.key(X + i, Y + j) ? 0.1 : 1) * (0.4 + Math.random())]).sort((a, b) => b[2] - a[2])[0]; f.last = this.key(X, Y); if (o) [f.tx, f.ty] = o; else if (!this.walk(X, Y)) [f.x, f.y] = [f.tx, f.ty] = this.spot(Math.floor(Math.random() * 40)); if (Math.random() < 0.3) f.wait = 1 + Math.random() * 3.5; } }
-      const moving = hop > 0; if (f.joy > 0) hop = Math.abs(Math.sin(f.t * 9)) * 0.3; f.side ??= Math.random() < 0.5 ? -1 : 1; const want = f.joy > 0 || (!moving && f.wait > 0.4) ? this.yaw + f.side * 0.85 : (f.go ?? this.yaw), da = Math.atan2(Math.sin(want - f.a), Math.cos(want - f.a)); f.a += da * (1 - Math.exp(-dt * 7));
-      const { m } = f, q = m.maps[f.joy > 0 ? 2 : f.t % 3.4 < 0.13 ? 1 : 0]; if (m.mat.map !== q) m.mat.map = q; const X = f.x + 0.5 - N / 2, Z = f.y + 0.5 - N / 2, z = f.id === 'mocha' ? 1.14 : 0.92, b = Math.sin(f.t * 2.6) * 0.015 + (hop ? 0.05 * Math.cos(f.t * 17) : 0); m.root.position.set(X, hop, Z); m.root.rotation.y = f.a; m.root.scale.set(z * (1 - b), z * (1 + b), z * (1 - b)); m.G.rotation.z = moving ? Math.sin(f.t * 8.5) * 0.035 : 0; const look = Math.max(-0.95, Math.min(0.95, Math.atan2(Math.sin(this.yaw - f.a), Math.cos(this.yaw - f.a)))) * (moving ? 0.45 : 0.9); f.look = (f.look ?? look) + (look - (f.look ?? look)) * (1 - Math.exp(-dt * 6)); m.H.rotation.set(-0.3 + (moving ? Math.sin(f.t * 17) * 0.03 : 0), f.look, 0); m.legs.forEach((e, n) => { const w = moving ? Math.sin(f.t * 8.5 + n * Math.PI) : 0; e.position.set(0, Math.max(0, w) * 0.045, moving ? Math.cos(f.t * 8.5 + n * Math.PI) * 0.06 : 0); }); m.tail.rotation.z = Math.sin(f.t * (f.joy > 0 ? 14 : 3)) * 0.35; m.ears.forEach((e, n) => { e.rotation.x = f.t % 5 < 0.2 && n ? Math.sin(f.t * 40) * 0.12 : 0; }); f.s.position.set(X, 0.045, Z); f.s.scale.setScalar(z * (1 - hop));
+      f.t += dt; f.joy -= dt; f.hold = (f.hold || 0) - dt; let go = false;
+      if (f.path.length && f.hold <= 0) { const [X, Y] = f.path[0], dx = X - f.x, dy = Y - f.y, l = Math.hypot(dx, dy), v = dt * 1.15; if (l <= v) { f.x = X; f.y = Y; f.path.shift(); if (!f.path.length) this.arrive(f); } else { f.x += (dx / l) * v; f.y += (dy / l) * v; f.go = Math.atan2(dx, dy); } go = true; } else if (!f.path.length && (f.wait -= dt) <= 0) { if (f.act) this.arrive(f); else this.plan(f); }
+      const { m } = f, joy = f.joy > 0, sit = f.sit || 0, ez = (k, v, s = 9) => (f[k] = (f[k] ?? v) + (v - (f[k] ?? v)) * (1 - Math.exp(-dt * s))), ph = f.t * 9.5, sw = go ? Math.sin(ph) : 0, hop = sit ? 0 : joy ? Math.abs(Math.sin(f.t * 9)) * 0.28 : go ? Math.abs(sw) * 0.035 : 0; f.side ??= Math.random() < 0.5 ? -1 : 1;
+      const want = joy && !sit ? this.yaw : go ? f.go : (f.face ?? this.yaw + f.side * 0.55), da = Math.atan2(Math.sin(want - f.a), Math.cos(want - f.a)); f.a += da * (1 - Math.exp(-dt * 8));
+      const q = m.maps[joy || (f.has === 'cup' && sit && f.t % 7 > 4.6) ? 2 : f.t % 3.4 < 0.13 ? 1 : 0]; if (m.mat.map !== q) m.mat.map = q; const X = f.x + 0.5 - N / 2, Z = f.y + 0.5 - N / 2, z = f.id === 'mocha' ? 1.06 : 0.92, b = Math.sin(f.t * 2.6) * 0.012, sy = ez('sy', sit ? sit - 0.17 * z : 0, 10); m.root.position.set(X, hop + sy, Z); m.root.rotation.y = f.a; m.root.scale.set(z * (1 - b), z * (1 + b), z * (1 - b)); m.G.rotation.set(go ? 0.06 : 0, 0, go ? Math.sin(ph) * 0.04 : 0);
+      const look = Math.max(-0.9, Math.min(0.9, Math.atan2(Math.sin(this.yaw - f.a), Math.cos(this.yaw - f.a)))) * (go ? 0.4 : 0.75), sip = sit && f.has === 'cup' ? Math.max(0, Math.sin(f.t * 0.9)) ** 3 : 0, leg = ez('lg', sit ? 1 : 0, 9); m.H.rotation.set(-0.24 + (f.act?.k === 'shop' && f.act.sat ? 0.2 : 0) - sip * 0.12, ez('look', look, 6), joy ? Math.sin(f.t * 9) * 0.1 : 0);
+      m.legs.forEach((e, n) => { e.rotation.x = (n ? -sw : sw) * 0.62 - leg * 1.4; }); m.arms.forEach((e, n) => { const r = n === 1, c = f.has && r; e.rotation.x = ez('ar' + n, joy ? -2.7 : c ? (f.has === 'cup' ? -1.05 - sip * 0.95 : -0.95) : sit ? -0.55 : 0, 10) + (c || joy ? 0 : (n ? sw : -sw) * 0.55); e.rotation.z = (n ? 1 : -1) * (joy ? 0.45 + Math.sin(f.t * 15) * 0.2 : c ? -0.25 : 0.24); });
+      m.tail.rotation.set(sit ? -0.9 : -0.55, 0, Math.sin(f.t * (joy ? 14 : 2.6)) * 0.35); m.ears.forEach((e, n) => { e.rotation.x = f.t % 5 < 0.2 && n ? Math.sin(f.t * 40) * 0.12 : 0; });
+      if (f.item !== f.has) { f.item = f.has; f.hg?.parent?.remove(f.hg); f.hg = null; if (f.has) { f.hg = new T.Group(); f.hg.position.set(0, -0.25, 0.02); f.hg.add(...HOLD[f.has](part)); m.arms[1].add(f.hg); } } if (f.hg) f.hg.rotation.x = -m.arms[1].rotation.x;
+      f.s.position.set(X, 0.045, Z); f.s.visible = !sit; f.s.scale.setScalar(z * 0.8 * (1 - hop));
+      if ((f.ck = (f.ck ?? Math.random()) - dt) <= 0) { f.ck = 0.25; f.hid = !sit && !this.seen(f.x, f.y); } const pv = ez('pv', f.hid && !this.ghost ? 1 : 0, 9); f.pin.visible = pv > 0.02; if (f.pin.visible) { f.pin.position.set(X, 2.0 + Math.sin(f.t * 2.4) * 0.05, Z); f.pin.quaternion.copy(this.cam.quaternion); f.pin.scale.setScalar(pv * Math.max(0.95, this.sd * 0.03)); }
     }
     if (this.fog0 !== this.sd && this.scene.fog) { this.fog0 = this.sd; this.scene.fog.near = this.sd + 18; this.scene.fog.far = this.sd + 60; }
     this.draw();

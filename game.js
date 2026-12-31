@@ -580,23 +580,26 @@ const speak = (id, t, ms = 2800) => { talk = { id, end: performance.now() + ms }
 const chat = (id) => {
   const dog = PALS[id]?.dog, h = town.hour(), lv = rankNow().lv, want = Object.entries(TW.BUILD).filter(([k, d]) => d.tab < 2 && d.lv <= lv && !d.one && !S.town.b.some((b) => b.k === k)).map(([, d]) => d.name), have = S.town.b.map((b) => TW.BUILD[b.k]).filter((d) => d.sale), pickOne = (a) => a[Math.floor(Math.random() * a.length)], e = dog ? 'わん' : 'にゃ', da = dog ? 'だわん' : 'にゃ';
   const L = [`この町、だいすき${da}！`, `おさんぽ、たのしい${da}`, `パズルでコインをかせぐ${e}！`]; if (h > 18.5 || h < 5) L.push(`夜の町、きれい${da}`, `ねむくなってきた${e}…`); else L.push(`いい天気${da}！`); if (want.length) L.push(...[1, 2].map(() => `${pickOne(want)}がほしい${e}！`)); if (have.length) L.push(`${pickOne(have).name}に行ってきた${e}！`); if (dog && S.town.b.some((b) => b.k === 'run')) L.push('ドッグラン、さいこうだわん！');
-  speak(id, pickOne(L)); play.pop(dog ? 1 : 5);
+  const f = town.folk.get(id), at = f?.act; if (at?.sat) { L.length = 0; if (at.k === 'cafe') L.push(`コーヒー、おいしい${e}〜`, `ここの席、おちつく${da}`, `ケーキもたのんじゃった${e}`); else if (at.k === 'bench') L.push(`ひとやすみ${e}〜`, `風がきもちいい${da}`); else if (at.k === 'shop') L.push(`どれにしよう${dog ? 'わん' : 'かにゃ'}…`, `${TW.BUILD[at.b.k].name}でお買い物中${da}`); } else if (f?.has) L.push(`いいもの買えた${e}！`, `いいもの買えた${e}！`);
+  if (!L.length) L.push(`ひとやすみ${e}〜`); speak(id, pickOne(L)); play.pop(dog ? 1 : 5);
 };
 const info = (b) => {
   const d = TW.BUILD[b.k]; play.tap();
   if (d.sale && b.d !== today()) { b.d = today(); S.coins += d.sale; play.ring(); store(); townHud(); }
   const more = d.sale ? `売上は1日${d.sale}枚（今日は受取済み）` : d.note || (b.k === 'hall' ? 'この町のまんなか。まちレベルはここで決まるにゃ' : `にぎわい +${d.pt}`);
-  bar(`${d.name}：${more}`, ['うごかす', () => aimAt(b.k, b)], ...(d.one ? [] : [['しまう', () => { S.town.b.splice(S.town.b.indexOf(b), 1); S.box[b.k] = (S.box[b.k] || 0) + 1; idleTown(); changed(); }]]), ['とじる', idleTown]);
+  const in_ = b.k === 'cafe' ? town.guests(b).map((i) => (i === 'mocha' ? 'もちゃ' : PALS[i].name)) : [];
+  bar(b.k === 'cafe' ? (in_.length ? `${d.name}：${in_.join('、')}が、くつろいでいるよ` : `${d.name}：今は席があいてるよ。売上は1日${d.sale}枚`) : `${d.name}：${more}`, ...(b.k === 'cafe' ? [['のぞく', () => { play.tap(); idleTown(); town.peek(b); }]] : []), ['うごかす', () => aimAt(b.k, b)], ...(d.one ? [] : [['しまう', () => { S.town.b.splice(S.town.b.indexOf(b), 1); S.box[b.k] = (S.box[b.k] || 0) + 1; idleTown(); changed(); }]]), ['とじる', idleTown]);
 };
 const aimAt = (k, b) => { $('make').hidden = true; hold = { k, b }; town.begin(k, b); aimBar(); };
 const cost = (k) => (S.box[k] ? 0 : TW.BUILD[k].price);
 const aimBar = () => {
   if (!hold || !town.ghost) return; const { k, b } = hold, d = TW.BUILD[k], c = b ? 0 : cost(k), lack = c - S.coins, ok = town.ghost.ok;
-  bar(ok ? (lack > 0 ? `コインがあと${lack}枚たりないよ。パズルでかせごう！` : `${d.name}をどこに置く？ タップか指で動かせるよ`) : 'ここには置けないよ', ['やめる', idleTown], ['まわす', () => { play.tap(); town.spinGhost(); }], [c ? `おく ${c}` : 'おく', () => {
+  bar(ok ? (lack > 0 ? `コインがあと${lack}枚たりないよ。パズルでかせごう！` : `${d.name}をどこに置く？ タップか指で動かせるよ`) : town.ghost.gap ? '猫が通れるように、となりの建物と1マスあけてね' : 'ここには置けないよ', ['やめる', idleTown], ['まわす', () => { play.tap(); town.spinGhost(); }], [c ? `おく ${c}` : 'おく', () => {
     const g = town.ghost; if (!g?.ok || S.coins < c) return; if (b) { b.x = g.x; b.y = g.y; b.r = g.r; } else { S.coins -= c; if (S.box[k]) S.box[k]--; S.town.b.push({ k, x: g.x, y: g.y, r: g.r, d: d.sale ? today() : '' }); } play.box(); play.buy(); const again = !b && d.tab === 2 && (S.box[k] || S.coins >= d.price); idleTown(); changed(); const t = town.things.children.find((o) => o.userData.b === (b || S.town.b[S.town.b.length - 1])); if (t) t.userData.pop = 0.4; if (again && veil.hidden) aimAt(k);
   }, 'ok', !ok || lack > 0]);
 };
-const paintBar = (k) => { hold = { paint: k }; town.stop(); town.brush = k; const P = TW.PAINT[k]; $('make').hidden = true; bar(P ? `${P.name}：なぞって敷くよ（1マス${P.price}枚・のこり${money()}枚）` : 'なぞった道・池・さくを消すよ', [P ? 'けす' : '敷く', () => paintBar(P ? 'erase' : hold.back || 'path')], ['おわる', () => { idleTown(); store(); }, 'ok']); if (P) hold.back = k; };
+let wide = true; // 道の幅。ふだんは2マス
+const paintBar = (k) => { hold = { paint: k }; town.stop(); town.brush = k; const P = TW.PAINT[k]; $('make').hidden = true; bar(P ? `${P.name}：なぞって敷くよ（1マス${P.price}枚・のこり${money()}枚）` : 'なぞった道・池・さくを消すよ', [P ? 'けす' : '敷く', () => paintBar(P ? 'erase' : hold.back || 'path')], ...(['path', 'brick', 'sand'].includes(k) ? [[wide ? '幅：2マス' : '幅：1マス', () => { wide = !wide; play.tap(); paintBar(k); }]] : []), ['おわる', () => { idleTown(); store(); }, 'ok']); if (P) hold.back = k; };
 const shelf = () => {
   const lv = rankNow().lv; $('make').hidden = false; $('act').hidden = true; $('tbar').hidden = true;
   $('mtabs').innerHTML = TW.TABS.map((n, i) => `<button role="tab" aria-selected="${i === mtab}">${n}</button>`).join('') + '<button class="x" aria-label="とじる">×</button>'; [...$('mtabs').children].forEach((b, i) => (b.onclick = () => { play.tap(); if (i < 4) { mtab = i; shelf(); $('shelf').scrollTop = 0; } else idleTown(); }));
@@ -607,9 +610,10 @@ const shelf = () => {
 const goTown = async () => { roll();
   pet.set('idle'); for (const i of ['home', 'room', 'play', 'fx', 'bed']) $(i).hidden = true; $('town').hidden = false; G = null; song('town'); hush(); bar(''); $('coins3').textContent = money();
   try {
-    if (!TW) { $('lvt').textContent = '町をよみこみ中…'; TW = await import('./town.js'); } S.town ??= TW.fresh(); if ($('town').hidden) return;
+    if (!TW) { $('lvt').textContent = '町をよみこみ中…'; TW = await import('./town.js'); } plot(); if ($('town').hidden) return;
     town ??= new TW.Town($('view'), S.town, { folk: chat, build: info, none: () => { if (!hold) idleTown(); }, aim: () => aimBar(), coin: (x, y) => { const r = $('town').getBoundingClientRect(); let best = null, d = 30; gainsOn.forEach((b) => { const q = TW.BUILD[b.k], [w, l] = TW.sizeOf(b.k, b.r), p = town.screen(b.x + w / 2 - TW.N / 2, (q.h || 1.6) + 1.3, b.y + l / 2 - TW.N / 2), m = Math.hypot(r.left + p[0] - x, r.top + p[1] - y); if (m < d) { d = m; best = b; } }); return best; }, paint: (k, x, y) => {
-      const id = `${x},${y}`; if (x < 0 || y < 0 || x >= TW.N || y >= TW.N) return; const m = S.town.map; if (k === 'erase') { if (!m[id]) return; delete m[id]; } else { const p = TW.PAINT[k].price; if (m[id] === k || town.occ.get(id)) return; if (S.coins < p) return bar(`コインがたりないよ（1マス${p}枚）。パズルでかせごう！`, ['おわる', idleTown, 'ok']), (town.brush = null); m[id] = k; S.coins -= p; } play.pop(k === 'erase' ? 0 : 2); town.floor(); townHud(); paintBar(k);
+      let n = 0, poor = false; const m = S.town.map, big = wide && ['path', 'brick', 'sand'].includes(k); for (const [i, j] of big ? [[0, 0], [1, 0], [0, 1], [1, 1]] : [[0, 0]]) { const a = x + i, b = y + j, id = `${a},${b}`; if (a < 0 || b < 0 || a >= TW.N || b >= TW.N) continue; if (k === 'erase') { if (m[id]) { delete m[id]; n++; } } else { const p = TW.PAINT[k].price; if (m[id] === k || town.occ.get(id) || (big && (i || j) && ['pond', 'fence'].includes(m[id]))) continue; if (S.coins < p) { poor = p; break; } m[id] = k; S.coins -= p; n++; } }
+      if (poor) return bar(`コインがたりないよ（1マス${poor}枚）。パズルでかせごう！`, ['おわる', idleTown, 'ok']), (town.brush = null); if (!n) return; play.pop(k === 'erase' ? 0 : 2); town.floor(); townHud(); paintBar(k);
     } });
     town.fit(); setQ(); town.people(['mocha', ...S.pals], S.wear); idleTown(); $('lab').hidden = $('meter').hidden = !TEST; townHud(); store(); setTimeout(greet, 900);
     if (!S.sawTown) { S.sawTown = 1; store(); const hello = () => (veil.hidden ? speak('mocha', 'ここがぼくたちの町にゃ！パズルで稼いで、お店を建てるにゃ', 6000) : setTimeout(hello, 500)); setTimeout(hello, 1300); }
@@ -648,7 +652,8 @@ const gauge = () => {
   if (!qSet && !probe) { slowFor = f < 40 ? slowFor + 1 : 0; if (slowFor > 6 && qAuto > 0) { qAuto--; slowFor = -4; setQ(); } }
 };
 // ---- テストモード ----
-const refresh = () => { S.town ??= TW.fresh(); town.st = S.town; town.stop(); town.redo(); town.people(['mocha', ...S.pals], S.wear); };
+const plot = () => { S.town ??= TW.fresh(); if (S.town.n === TW.N) return; const spare = TW.grow(S.town); if (spare) S.box.cafe = (S.box.cafe || 0) + spare; store(); setTimeout(() => { if (!$('town').hidden) toast(`町が広くなったよ！ 道も広げておいたにゃ${spare ? `（カフェ${spare}軒は「もってる」に入れたよ）` : ''}`); }, 1200); };
+const refresh = () => { plot(); town.st = S.town; town.stop(); town.redo(); town.people(['mocha', ...S.pals], S.wear); };
 const mode = (on) => {
   if (!TEST) store(); else write(TESTKEY, S); TEST = on; S = fill(read(on ? TESTKEY : KEY)); if (on) { S.coins = INF; S.pals = [...new Set(S.pals)]; for (let n = 1; n <= COUNT; n++) S.stars[n] ??= 1; S.sawTown = 1; }
   close(); pick = null; who = 'mocha'; ticks = []; talk = null; $('says').hidden = true; if (town) refresh(); goTown(); if (on) setTimeout(lab, 300);
@@ -664,7 +669,7 @@ const lab = () => {
 const stress = async () => {
   close(); idleTown(); $('tbar').hidden = true; const keep = [S.town, S.pals, town.dist, town.turn], nap = (ms) => new Promise((f) => setTimeout(f, ms)), rows = []; probe = [];
   for (const [i, n] of [['軽め', 4], ['多め', 9], ['限界', 15]].entries()) {
-    S.town = TW.bulk(i); S.pals = Object.keys(PALS).slice(0, n[1]); refresh(); gainsOn = []; $('gains').innerHTML = ''; town.dist = 46; town.at.set(0, 0, 0); $('says').hidden = true; bar(`${n[0]}を測定中…（${i + 1}/3）`); $('tbar').hidden = true; await nap(1300); probe = []; for (let t = 0; t < 4; t++) { town.turn++; await nap(1200); if (document.hidden || $('town').hidden) { probe = null; break; } }
+    S.town = TW.bulk(i); S.pals = Object.keys(PALS).slice(0, n[1]); refresh(); gainsOn = []; $('gains').innerHTML = ''; town.dist = 62; town.at.set(0, 0, 0); $('says').hidden = true; bar(`${n[0]}を測定中…（${i + 1}/3）`); $('tbar').hidden = true; await nap(1300); probe = []; for (let t = 0; t < 4; t++) { town.turn++; await nap(1200); if (document.hidden || $('town').hidden) { probe = null; break; } }
     if (!probe || probe.length < 5) { probe = null; break; } const [a, w] = fpsOf(probe), f = town.r.info.render; rows.push([n[0], S.town.b.length, a, w, f.calls, f.triangles]);
   }
   const cut = !probe; probe = null; [S.town, S.pals, town.dist] = keep; town.turn = keep[3]; town.yaw = Math.PI / 4 + keep[3] * Math.PI / 2; refresh(); idleTown(); townHud(); if (cut) return bar('測定を中止しました。画面を開いたまま、もう一度ためしてね', ['メニュー', lab], ['とじる', idleTown, 'ok']);
