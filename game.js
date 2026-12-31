@@ -1,6 +1,6 @@
 // 画面と進行。ルールは engine.js、絵は art.js
 import { RUSH, Game, giftFor } from './engine.js';
-import { level, rankOf, COUNT } from './levels.js';
+import { level, rankOf, COUNT, compact } from './levels.js';
 import { DEBUT } from './gen.js';
 import { COLOR, INK, RAINBOW, Pet, sprite, resize, icon, portrait, coatOf, sky, drawPaw, hand, drawStar, rocket } from './art.js';
 import { play, music, playing, SONGS, setSound, wake, voice, lips, hush } from './sound.js';
@@ -14,6 +14,7 @@ const $ = (id) => document.getElementById(id), calm = matchMedia('(prefers-reduc
 // 演出の軽さ。0=きれい 1=ふつう 2=かるい。「自動」では、画面の小さい機種（iPhone SE・12 mini など）は軽めから始め、カクついたら1段ずつ下げて覚える
 let qSet = Number(read('mocha-pon-q')) || 0;
 const SMALL = Math.min(screen.width, screen.height) <= 375, SHORT = Math.max(screen.width, screen.height) <= 667;
+compact(SMALL || innerHeight < 600); // 小さい画面では、マスの少ない盤を使う
 let fxAuto = Math.max(SMALL ? (SHORT ? 2 : 1) : 0, Number(read('mocha-pon-fx')) || 0), lag = 0;
 const lite = () => (qSet ? qSet - 1 : fxAuto), few = () => !lite() || Math.random() < (lite() > 1 ? 0.3 : 0.6);
 // 合体の時に盤へ出す文字
@@ -498,7 +499,7 @@ const frame = (ms) => {
   for (const v of top) charge(v);
   if (nova) drawNova(dt); if (shards.length) drawShards(dt);
   // もちゃ。左下から、体をかたむけてのぞきこむ（右手で遊んでもかくれない）
-  const left = Math.max(0, $('play').getBoundingClientRect().left); g.save(); g.setTransform(dpr, 0, 0, dpr, 0, 0); /* 画面が揺れても、猫は揺らさない */ pet.side = 1; pet.talk = lips(); pet.step(dt); const big = innerHeight < 600 ? 34 : innerWidth < 355 ? 42 : 50; pet.draw(g, left + big, innerHeight + 7, big, 0.07); g.restore();
+  const left = Math.max(0, $('play').getBoundingClientRect().left); g.save(); g.setTransform(dpr, 0, 0, dpr, 0, 0); /* 画面が揺れても、猫は揺らさない */ pet.side = 1; pet.talk = lips(); pet.step(dt); const big = innerHeight < 640 ? 34 : innerWidth < 355 ? 42 : 50; pet.draw(g, left + big, innerHeight + 7, big, 0.07); g.restore();
   // 光・輪・ロケット・粒・飛ぶ目標
   g.lineCap = g.lineJoin = 'round'; glow = glow.filter((e) => (e.t += dt) < 0.75);
   for (const e of glow) if (e.t > 0) {

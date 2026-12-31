@@ -32,9 +32,10 @@ export const goalsOf = (map, want, fish) => {
   if (fish) g.fish = fish; return g;
 };
 // 組み立てる。成り立たない時は null
-export const build = (n, seed) => {
+// small は、画面の小さい機種用。縦横が1〜2マス少ない
+export const build = (n, seed, small = false) => {
   const r = rng(n * 7919 + seed * 104729 + 13), pick = (a) => a[Math.floor(r() * a.length)], hard = tier(n), fresh = NEW[n] || NEW[n - 1], soft = hard === 0;
-  const w = pick([8, 9, 9, 9, 9, 10, 10]), h = pick([10, 11, 11, 11, 12]), out = pick(OUTS), inn = r() < 0.5 || NEW[n] ? 'none' : pick(INS), g = [];
+  const w = pick(small ? [8, 8, 8, 9] : [8, 9, 9, 9, 9, 10, 10]), h = pick(small ? [9, 9, 10] : [10, 11, 11, 11, 12]), out = pick(OUTS), inn = r() < 0.5 || NEW[n] ? 'none' : pick(INS), g = [];
   for (let y = 0; y < h; y++) g.push(Array.from({ length: w }, (_, x) => { const u = Math.min(x, w - 1 - x), v = Math.min(y, h - 1 - y); return OUT[out](u, v, x, y, w, h) || IN[inn](u, v, x, y, w, h) ? '#' : '.'; }));
   const count = (c) => g.reduce((s, v) => s + v.filter((e) => e === c).length, 0), size = count('.');
   if (size < w * h * 0.68) return null;

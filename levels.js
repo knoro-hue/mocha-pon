@@ -2,7 +2,10 @@
 import { rng } from './engine.js';
 import { FIRST, build, goalsOf, tier } from './gen.js'; // 21面からの盤の組み立て
 import { COUNT, EASY, CODE } from './stages.js'; // 選別ずみの種と手数
+import { EASY as EASY_S, CODE as CODE_S } from './stages-s.js'; // 画面の小さい機種用
 export { COUNT };
+let small = false;
+export const compact = (v) => { small = !!v; last = null; }; // 画面の大きさで、使う盤を切りかえる
 // 盤の形。# は盤の外
 const SHAPE = {
   full: () => false,
@@ -47,8 +50,8 @@ const L = [
   [9, 11, 3, 'full', { Box: 'floor2' }, [1, 36]],
 ];
 const SIGN = { box: 'b', Box: 'B', mat: 'm', Mat: 'M', balloon: 'o' };
-export const easy = (n) => {
-  const [w, h, colors, form, put, want, fish = 0] = L[n - 1], map = [], r = rng(n * 31 + 5), more = {};
+export const easy = (n, small = false) => {
+  const [W, H, colors, form, put, want, fish = 0] = L[n - 1], w = small ? 8 : W, h = small ? 9 : H, map = [], r = rng(n * 31 + 5), more = {};
   for (let y = 0; y < h; y++) {
     let s = '';
     for (let x = 0; x < w; x++) {
@@ -71,6 +74,6 @@ export const rankOf = (n) => (n < FIRST ? (n % 10 === 0 ? 2 : 1) : Math.max(1, t
 let last = null;
 export function level(n) {
   if (last?.n === n) return last;
-  const b = base(n), at = (b - FIRST) * 3, s = b < FIRST ? easy(b) : build(b, NUM(CODE[at]) * 64 + NUM(CODE[at + 1]));
-  return (last = { belt: [], ...s, n, v: 3, moves: b < FIRST ? EASY[b - 1] : NUM(CODE[at + 2]), rank: rankOf(n), hard: rankOf(n) > 1 });
+  const b = base(n), at = (b - FIRST) * 3, C = small ? CODE_S : CODE, s = b < FIRST ? easy(b, small) : build(b, NUM(C[at]) * 64 + NUM(C[at + 1]), small);
+  return (last = { belt: [], ...s, n, v: small ? 4 : 3, moves: b < FIRST ? (small ? EASY_S : EASY)[b - 1] : NUM(C[at + 2]), rank: rankOf(n), hard: rankOf(n) > 1 });
 }
