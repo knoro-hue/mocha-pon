@@ -1,7 +1,9 @@
 // へや（3D）：もちゃが、置いてある家具でひとりで遊ぶ。家具はタップで遊ばせ、つまんで動かす。何もない所を横になぞると部屋が回る
 import * as T from './lib/three.js';
-import { Stage, Kit, toon, tex, cv, setup, pet3, part, fuse, discard } from './town.js';
+import { Stage, Kit, toon, tex, cv, setup, pet3, part, fuse, discard, snapshot } from './town.js';
 import { owner, LOOKS } from './owner.js';
+import { more, WAYS, WIDE3 } from './goods3.js';
+import { portrait } from './art.js';
 import { GOODS, WALL, FLOOR, paint, ground } from './room.js';
 const W = 14, D = 15, H = 3.9, Z = 1.55, PI = Math.PI, INKC = '#7a5a48';
 const geo = {}, G3 = (k, f) => (geo[k] ??= f());
@@ -107,8 +109,11 @@ const MAKE = {
   art: (G) => { G.add(new Kit().box('wood', 0, -0.47, 0.05, 1.3, 0.94, 0.1, '#d99b58').build(), put(pic(1.08, 0.74, 150, (g) => { g.translate(0.54, 0.37); GOODS.art.draw(g); }), 0, 0, 0.11)); },
   garland: (G) => { const C = ['#ff8597', '#ffce4a', '#62b4f3', '#6fcb80', '#ad87ea', '#ff8597', '#ffce4a'], q = new Kit(), y = (u) => 0.12 - 1.5 * u * (1 - u); for (let i = 0; i < 48; i++) { const u = i / 47; G.add(ball(INKC, -2.4 + 4.8 * u, y(u), 0.06, 0.055, 0.02, 0.02)); } C.forEach((c, i) => { const u = (i + 0.7) / 7.4, x = -2.4 + 4.8 * u, Y = y(u); q.tri('plain', [x, Y - 0.42, 0.08], [x + 0.21, Y, 0.07], [x - 0.21, Y, 0.07], c); }); G.add(q.build()); },
 };
+Object.assign(MAKE, more({ T, Kit, ball, tube, cone, ring, pic, put, part, G3, toon, heroOf: () => portrait('mocha', 'idle', {}, 420, 400) }));
+// 一覧に出す写真
+export const photo = (k) => { const G = new T.Group(); MAKE[k](G); G.updateMatrixWorld(true); const v = new T.Vector3(), a = [9, 9, 9], b = [-9, -9, -9]; G.traverse((o) => { for (const c of o.children) c.userData.tick?.(c, 1.3); }); G.updateMatrixWorld(true); G.traverse((o) => { if (!o.isMesh) return; o.geometry.computeBoundingBox(); const { min, max } = o.geometry.boundingBox; for (let i = 0; i < 8; i++) { v.set(i & 1 ? max.x : min.x, i & 2 ? max.y : min.y, i & 4 ? max.z : min.z).applyMatrix4(o.matrixWorld); [v.x, v.y, v.z].forEach((n, j) => { a[j] = Math.min(a[j], n); b[j] = Math.max(b[j], n); }); } }); const c = a.map((n, j) => (n + b[j]) / 2), R = Math.max(Math.hypot(b[0] - a[0], (b[2] - a[2]) * 0.6), (b[1] - a[1]) * 1.05, 0.9) * 3.05; return snapshot(G, 150, [[c[0] + R * 0.38, c[1] + R * (GOODS[k].flat ? 0.75 : 0.36), c[2] + R * 0.85], c]); };
 const wallOf = (k) => !!GOODS[k]?.wall;
-const SOLID = { owner: 1.0, bed: 0.95, tower: 0.95, plant: 0.45, scratch: 0.75, lamp: 0.38, kotatsu: 1.4, shelf: 0.85, tank: 0.9 };
+const SOLID = { owner: 1.0, bed: 0.95, tower: 0.95, plant: 0.45, scratch: 0.75, lamp: 0.38, kotatsu: 1.4, shelf: 0.85, tank: 0.9, ...WIDE3 };
 const heart = (g) => { g.fillStyle = '#ff7f96'; g.beginPath(); g.moveTo(32, 54); g.bezierCurveTo(-6, 28, 14, 2, 32, 20); g.bezierCurveTo(50, 2, 70, 28, 32, 54); g.fill(); }, zed = (g) => { g.fillStyle = '#7f95d6'; g.font = '900 52px sans-serif'; g.textAlign = 'center'; g.fillText('z', 32, 48); };
 
 export class Den extends Stage {
@@ -117,7 +122,7 @@ export class Den extends Stage {
     this.scene = new T.Scene(); this.scene.background = tex(cv(256, 512, (g) => { const q = g.createLinearGradient(0, 0, 0, 512); q.addColorStop(0, '#ffe3d6'); q.addColorStop(1, '#fdeedd'); g.fillStyle = q; g.fillRect(0, 0, 256, 512); g.fillStyle = 'rgba(255,255,255,.55)'; for (let j = 0; j < 9; j++) for (let i = 0; i < 4; i++) { const x = 32 + i * 72 + (j % 2) * 36, y = 24 + j * 60; g.beginPath(); g.ellipse(x, y + 5, 7, 6, 0, 0, 7); for (const [a, b] of [[-8, -3], [-3, -8], [3, -8], [8, -3]]) { g.moveTo(x + a, y + b); g.ellipse(x + a, y + b, 2.6, 3.2, 0, 0, 7); } g.fill(); } })); this.cam = new T.PerspectiveCamera(22, 1, 4, 140); this.time = 0; this.yaw = this.yawTo = 0.12; this.zoom = this.zoomTo = 1; this.look = new T.Vector3(0, 0.6, 0.2); this.sd = 30;
     this.hemi = new T.HemisphereLight(0xffffff, 0xf0dcc8, 1.5); const s = (this.sun = new T.DirectionalLight(0xfff0dc, 2.2)); s.position.set(-7, 16, 12); s.castShadow = true; s.shadow.mapSize.set(2048, 2048); Object.assign(s.shadow.camera, { left: -11, right: 11, top: 11, bottom: -11, near: 2, far: 46 }); s.shadow.bias = -0.0008; s.shadow.normalBias = 0.03; this.scene.add(this.hemi, s, s.target);
     this.items = new Map(); this.c = { id: null, x: 0.4, y: 0, z: 1, a: 0, look: 0, sit: 0, loaf: 0, t: 0 }; this.b = { x: 0, z: 0, y: 0, vx: 0, vz: 0, vy: 0 }; this.hi = 0; this.joy = 0; this.shell = new T.Group(); this.scene.add(this.shell, (this.fixed = home()));
-    this.dust(); for (const [k, f] of [['heart', heart], ['zed', zed]]) this.bm[k] = new T.MeshBasicMaterial({ map: tex(cv(64, 64, f)), transparent: true, alphaTest: 0.3, depthWrite: false }); this.post(); this.input(); this.run = this.life();
+    this.dust(); for (const [k, f] of [['heart', heart], ['zed', zed], ['note', (g) => { g.fillStyle = '#7f95d6'; g.font = '900 50px sans-serif'; g.textAlign = 'center'; g.fillText('♪', 32, 48); }]]) this.bm[k] = new T.MeshBasicMaterial({ map: tex(cv(64, 64, f)), transparent: true, alphaTest: 0.3, depthWrite: false }); this.post(); this.input(); this.run = this.life();
   }
   quality(q) { if (q === this.q) return; this.q = q; const m = this.sun.shadow; m.mapSize.set(q > 1 ? 2048 : 1024, q > 1 ? 2048 : 1024); m.map?.dispose(); m.map = null; this.fit(); }
   // かべ・ゆか・家具・猫を、今の状態に合わせる
@@ -233,7 +238,7 @@ export class Den extends Stage {
     if (this.c.y < -0.02) { yield* this.leap(4.7, 0, -0.1); this.towel(false); }
     if (this.c.y > 0.02) { const c = this.c; if (this.wet) { yield* this.leap(4.7, 0, -0.1); this.towel(false); return yield* this.life(); } const by = (k, r) => Math.hypot(c.x - SPOT[k].x, c.z - SPOT[k].z) < r; yield* this.leap(c.x + (by('sofa', 2) ? -1.5 : by('hbed', 2.2) ? 1.7 : 0), 0, by('sofa', 2) || by('hbed', 2.2) ? c.z : clamp(c.z + 1, -D / 2 + 1, D / 2 - 0.8)); } let last = null;
     for (;;) {
-      let k = this.next; this.next = null; if (!k) { const own = [...this.items.keys()].filter((q) => PLAY[q] && q !== last && q !== this.making), o = [...own, ...own, ...(last === 'owner' ? [] : ['owner', 'owner']), 'tail', 'wash', 'stroll', 'stroll', 'roll', 'sofa', 'hbed', 'meal', 'bath', 'shower'].filter((q) => q !== last); k = o[Math.floor(Math.random() * o.length)]; }
+      let k = this.next; this.next = null; if (!k && this.only) k = this.only; if (!k) { const own = [...this.items.keys()].filter((q) => PLAY[q] && q !== last && q !== this.making), o = [...own, ...own, ...(last === 'owner' ? [] : ['owner', 'owner']), 'tail', 'wash', 'stroll', 'stroll', 'roll', 'sofa', 'hbed', 'meal', 'bath', 'shower'].filter((q) => q !== last); k = o[Math.floor(Math.random() * o.length)]; }
       if (k === 'owner' && this.ow && this.ow.mode !== 'sit') k = this.ow.mode === 'lie' ? 'hbed' : 'stroll'; if ((k === 'bath' || k === 'shower') && (this.ow?.tub || this.ow?.wait)) k = 'wash'; // かいぬしが入っている間は、おふろは待つ
       last = this.at = k; yield* PLAY[k](this, this.items.get(k === 'help' ? this.making : k)?.position ?? SPOT[k] ?? GENKAN); this.at = null; yield* this.stay(rand(0.5, 1.4), (p) => { p.sit = 1; });
     }
@@ -259,7 +264,7 @@ export class Den extends Stage {
     // 夜はすこし暗くして、ランプをつける
     if ((this.ck = (this.ck || 0) - dt) <= 0) { this.ck = 20; const h = hour(), n = h > 17 ? clamp((h - 17) / 1.6, 0, 1) : clamp((6.6 - h) / 1.4, 0, 1), lit = this.items.has('lamp'); this.hemi.intensity = 1.5 - n * 0.35; this.hemi.color.set(n > 0.5 ? '#dcd6ff' : '#ffffff'); this.sun.intensity = 2.2 - n * 1.0; this.sun.color.set(n > 0.5 ? '#ffd9b8' : '#fff0dc'); this.dark = n; if (lit) this.ck = 5; }
     for (const [k, G] of this.items) { const u = G.userData; if (u.pop > 0) { u.pop -= dt; const e = Math.max(0, u.pop) / 0.35, s = Math.sin((1 - e) * 12) * e * 0.12; G.scale.set(1 - s * 0.5, 1 + s, 1 - s * 0.5); } else G.scale.setScalar(this.held === k ? 1.06 : 1); u.shake = Math.max(0, (u.shake || 0) - dt * 0.9);
-      for (const o of G.children) { if (o.name === 'sway') { o.rotation.z = Math.sin(t * 1.4) * 0.03 + Math.sin(t * 13) * u.shake * 0.3; } else if (o.name === 'fish') { const a = t * 0.7 + o.userData.o, s = Math.cos(a); o.position.set(Math.sin(a) * 0.48, o.userData.y + Math.sin(a * 2.3) * 0.05, Math.cos(a) * 0.14); o.rotation.y = s > 0 ? 0 : PI; } else if (o.name === 'shade') o.material.emissiveIntensity = (this.dark || 0) * 0.9; else if (o.name === 'light') o.intensity = (this.dark || 0) * 5; } }
+      for (const o of G.children) { o.userData.tick?.(o, t); if (o.name === 'sway') { o.rotation.z = Math.sin(t * 1.4) * 0.03 + Math.sin(t * 13) * u.shake * 0.3; } else if (o.name === 'fish') { const a = t * 0.7 + o.userData.o, s = Math.cos(a); o.position.set(Math.sin(a) * 0.48, o.userData.y + Math.sin(a * 2.3) * 0.05, Math.cos(a) * 0.14); o.rotation.y = s > 0 ? 0 : PI; } else if (o.name === 'shade') o.material.emissiveIntensity = (this.dark || 0) * 0.9; else if (o.name === 'light') o.intensity = (this.dark || 0) * 5; } }
     this.living(dt, t);
     // 姿勢をなめらかに体へ伝える
     const ease = (k, v, s = 9) => (c[k] = (c[k] ?? 0) + (v - (c[k] ?? 0)) * (1 - Math.exp(-dt * s))), happy = this.joy > 0, hop = happy ? Math.abs(Math.sin(t * 9)) * 0.35 : 0; if (happy) c.a += turnTo(c.a, this.yaw) * (1 - Math.exp(-dt * 7));
@@ -312,3 +317,18 @@ const PLAY = {
   *help(d, o) { const k = o.x > -3.5 && zone(o.x - 1.9, o.z) === zone(o.x, o.z) ? -1 : 1; yield* d.go(o.x + k * 2.0, Math.min(o.z + 1.0, D / 2 - 0.7), 0.15, 1.9); while (d.making) { yield* d.face(o.x, o.z); yield* d.stay(0.4, (p, t) => { p.sit = 1; p.tail = 9; const s = d.job && d.job.at < 0.45; p.paw = s ? [1.3 * Math.abs(Math.sin(t * 16)), 1.3 * Math.abs(Math.cos(t * 16))] : [0, 0]; p.eye = s ? 2 : 0; }); } },
   *call(d) { const [x, z] = d.goal; yield* d.go(x, z, 0.1, 1.6); yield* d.front(1.4, (p) => { p.sit = 1; p.eye = 2; p.tail = 8; }); d.love(2); },
 };
+// 追加の家具の遊び。種類ごとに、同じ動きを使う
+const note = (d, x, y, z) => d.spark(Math.random() < 0.5 ? 'note' : 'heart', x, y, z, [rand(-0.25, 0.25), rand(0.4, 0.7), 0.1], rand(1, 1.5), 2.4);
+const beside = function* (d, o, r, far = 0.55) { const k = zone(o.x - r - far, o.z) === zone(o.x, o.z) && o.x - r - far > -W / 2 + 0.5 ? -1 : 1; yield* d.go(o.x + k * (r + far), o.z + 0.55); yield* d.face(o.x, o.z); };
+const WAY = {
+  *nap(d, o, k, h) { const r = WIDE3[k]; yield* d.go(o.x, Math.min(o.z + r + 0.75, D / 2 - 0.5)); yield* d.leap(o.x, h, o.z + 0.08, 0.48); yield* d.stay(0.9, (p) => { d.c.a += 0.07; p.walk = 0.5; }); let z = 1; yield* d.front(rand(6, 9), (p, t) => { p.loaf = 1; p.eye = t % 5 < 3.8 ? 1 : 0; p.hx = 0.18; p.hz = 0.12; p.tail = 1.2; if (t > z) { z = t + 1.3; d.spark('zed', d.c.x + 0.45, h + 1.0, d.c.z + 0.3, [0.16, 0.42, 0], 1.7, 2.6); } }); yield* d.leap(o.x, 0, Math.min(o.z + r + 0.8, D / 2 - 0.5), 0.48); },
+  *look(d, o, k, music) { yield* beside(d, o, WIDE3[k]); let n = 0; yield* d.stay(rand(4, 6), (p, t) => { p.sit = 1; p.hx = -0.25; p.tail = 7; p.eye = t % 4 > 2.6 ? 2 : 0; if (music) { p.hz = Math.sin(t * 6) * 0.14; if (t > n) { n = t + 0.55; note(d, o.x + rand(-0.4, 0.4), 1.5, o.z + 0.5); } } else if (t % 2.2 > 1.8) p.paw[0] = 1.1; }); yield* d.front(0.9, (p) => { p.sit = 1; p.eye = 2; }); },
+  *warm(d, o) { yield* d.go(o.x + 0.2, o.z + 1.9); yield* d.face(o.x, o.z); yield* d.stay(1.2, (p) => { p.sit = 1; p.hx = -0.1; }); yield* d.front(rand(6, 9), (p, t) => { p.loaf = 1; p.eye = t % 5 < 4 ? 1 : 2; p.hz = 0.1; p.tail = 1; }); },
+  *key(d, o, k, z, h) { yield* beside(d, { x: o.x, z: o.z + z }, 0.5, 0.6); yield* d.leap(o.x - 0.05, h, o.z + z, 0.4); yield* d.face(o.x - 0.05, o.z - 2); let n = 0, i = 0; const tune = [0, 2, 4, 4, 2, 4, 5, 4, 2, 1, 2, 4, 2, 0, 1, 2]; yield* d.stay(8, (p, t) => { p.sit = 1; p.hx = 0.22; p.hz = Math.sin(t * 2.6) * 0.1; p.eye = t % 3 > 1.6 ? 2 : 0; p.paw = [Math.max(0, Math.sin(t * 9)) * 1.0, Math.max(0, -Math.sin(t * 9)) * 1.0]; if (t > n) { n = t + (k === 'grand' ? 0.3 : 0.38); d.onNote?.(tune[i++ % tune.length] + (k === 'grand' ? 3 : 0)); if (i % 2) note(d, o.x + rand(-0.7, 0.7), 1.6, o.z + 0.4); } }); yield* d.leap(o.x + 1.2, 0, o.z + z + 0.3, 0.4); yield* d.front(1.1, (p) => { p.sit = 1; p.eye = 2; p.tail = 9; }); },
+  *dig(d, o) { yield* d.go(o.x, Math.min(o.z + 1.25, D / 2 - 0.5)); yield* d.face(o.x, o.z); yield* d.stay(rand(2.6, 3.8), (p, t) => { p.crouch = 0.4; p.hx = 0.45; p.paw = [Math.max(0, Math.sin(t * 15)) * 1.3, Math.max(0, -Math.sin(t * 15)) * 1.3]; p.tail = 11; if (Math.random() < 0.05) d.spark('petal', o.x + rand(-0.3, 0.3), 0.9, o.z + 0.2, [rand(-0.8, 0.8), rand(0.8, 1.6), 0.4], 0.8, 2); }); yield* PLAY.roll(d); },
+  *ride(d, o) { yield* d.go(o.x, Math.min(o.z + 2.1, D / 2 - 0.5)); const { c } = d; yield* d.leap(o.x, 0.36, o.z + 0.85, 0.5); let a = PI / 2; yield* d.stay(rand(9, 12), (p, t) => { a -= 0.6 / 60; a = PI / 2 - t * 0.6; c.x = o.x + Math.cos(a) * 0.85; c.z = o.z + Math.sin(a) * 0.85; c.y = 0.36 + Math.max(0, Math.sin(t * 2.4)) * 0.16; c.a = Math.atan2(Math.sin(a), -Math.cos(a)); p.sit = 1; p.eye = t % 3 > 1 ? 2 : 0; p.tail = 9; }); yield* d.leap(o.x, 0, Math.min(o.z + 2.1, D / 2 - 0.5), 0.5); yield* d.stay(1.4, (p, t) => { c.a += Math.sin(t * 5) * 0.05; p.hz = Math.sin(t * 6) * 0.3; p.sit = 1; p.eye = 1; }); },
+  *climb(d, o) { yield* d.go(o.x - 0.7, o.z + 1.4); yield* d.leap(o.x - 0.62, 1.03, o.z + 0.15); yield* d.leap(o.x + 0.62, 1.73, o.z + 0.1, 0.5); yield* d.leap(o.x, 2.7, o.z + 0.05, 0.5); yield* d.front(rand(4, 6), (p, t) => { p.sit = 1; p.hy = Math.sin(t * 0.9) * 0.7; p.eye = t > 2.6 && t < 3.8 ? 2 : 0; }); yield* d.leap(o.x - 0.62, 1.03, o.z + 0.15, 0.5); yield* d.leap(o.x - 0.7, 0, o.z + 1.4); },
+  *roll(d, o) { yield* d.go(o.x, o.z + 0.3); yield* PLAY.roll(d); },
+  *gaze(d, o) { yield* PLAY.window(d, o); },
+};
+for (const k in WAYS) { const [way, ...a] = WAYS[k]; PLAY[k] = (d, o) => WAY[way](d, o, k, ...a); }

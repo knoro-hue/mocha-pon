@@ -17,6 +17,7 @@ export const WALL = {
 };
 export const FLOOR = { wood: { name: 'もくめ', price: 0, c: '#e9bf8b', l: '#d3a46b' }, white: { name: 'しろい木', price: 150, c: '#f3e8d8', l: '#dccab0' }, tatami: { name: 'たたみ', price: 250, c: '#cfd79a', l: '#a9b56c', t: 1 }, check: { name: 'チェック', price: 300, c: '#ffd9df', l: '#fff6f2', k: 1 } };
 // at は置き始めの場所（横, 縦）。wall:1 はかべに掛けるもの
+const plain = (g) => { R(g, '#d9a878', -0.6, -0.9, 1.2, 0.9, 0.12); O(g, '#fff0cf', 0, -0.45, 0.26, 0.26, null); }; // 3Dが使えない時の、かわりの絵
 export const GOODS = {
   window: { name: 'まど', price: 0, wall: 1, at: [0.24, 0.42], draw: (g) => { R(g, '#fffaf1', -0.85, -0.75, 1.7, 1.5, 0.14); P(g, '#a8def3', () => g.roundRect(-0.7, -0.6, 1.4, 1.2, 0.06)); O(g, '#fff', 0.2, 0.1, 0.3, 0.1, null); O(g, '#fff', 0.12, 0.02, 0.16, 0.13, null); L(g, INK, 0.05, [0, -0.6], [0, 0.6]); L(g, INK, 0.05, [-0.7, 0], [0.7, 0]); for (const k of [-1, 1]) P(g, '#ffc2cc', () => { g.moveTo(k * 0.9, -0.8); g.lineTo(k * 0.35, -0.8); g.quadraticCurveTo(k * 0.45, -0.1, k * 0.86, 0.3); g.closePath(); }); } },
   rug: { name: 'まるいラグ', price: 100, at: [0.5, 0.6], flat: 1, draw: (g) => { O(g, '#ffd6dd', 0, 0, 1.7, 0.6); O(g, null, 0, 0, 1.4, 0.46, '#fff', 0.07); O(g, '#ffb7c4', 0, 0.02, 0.26, 0.12, null); for (const [x, y] of [[-0.3, -0.14], [-0.1, -0.22], [0.1, -0.22], [0.3, -0.14]]) O(g, '#ffb7c4', x, y, 0.09, 0.06, null); } },
@@ -32,6 +33,37 @@ export const GOODS = {
   clock: { name: 'とけい', price: 110, wall: 1, at: [0.56, 0.3], draw: (g) => { for (const k of [-1, 1]) P(g, '#ffe066', () => { g.moveTo(k * 0.34, -0.22); g.lineTo(k * 0.36, -0.58); g.lineTo(k * 0.08, -0.4); g.closePath(); }); O(g, '#ffe066', 0, 0, 0.44, 0.44); O(g, '#fffaf1', 0, 0, 0.32, 0.32, INK, 0.035); const d = new Date(), h = (d.getHours() + d.getMinutes() / 60) * 0.5236, m = d.getMinutes() * 0.10472; L(g, INK, 0.05, [0, 0], [Math.sin(h) * 0.16, -Math.cos(h) * 0.16]); L(g, INK, 0.035, [0, 0], [Math.sin(m) * 0.25, -Math.cos(m) * 0.25]); } },
   art: { name: 'おさかなの絵', price: 140, wall: 1, at: [0.8, 0.4], draw: (g) => { R(g, '#d99b58', -0.62, -0.45, 1.24, 0.9, 0.05); R(g, '#e6f5fb', -0.5, -0.33, 1.0, 0.66, 0.02, INK, 0.035); P(g, '#ff9d7e', () => { g.moveTo(-0.32, 0.02); g.bezierCurveTo(-0.2, -0.22, 0.06, -0.2, 0.15, 0); g.lineTo(0.34, -0.15); g.lineTo(0.32, 0.18); g.lineTo(0.15, 0.04); g.bezierCurveTo(0.04, 0.22, -0.2, 0.22, -0.32, 0.02); }, INK, 0.035); } },
   garland: { name: 'はたかざり', price: 170, wall: 1, at: [0.5, 0.08], draw: (g) => { P(g, null, () => { g.moveTo(-2.4, -0.1); g.quadraticCurveTo(0, 0.55, 2.4, -0.1); }, INK, 0.045); ['#ff8597', '#ffce4a', '#62b4f3', '#6fcb80', '#ad87ea', '#ff8597', '#ffce4a'].forEach((c, i) => { const t = (i + 0.7) / 7.4, x = -2.4 + 4.8 * t, y = -0.1 + 1.3 * t * (1 - t); P(g, c, () => { g.moveTo(x - 0.2, y - 0.03); g.lineTo(x + 0.2, y - 0.03); g.lineTo(x, y + 0.36); g.closePath(); }, INK, 0.04); }); } },
+  // ---- 3Dだけの家具。grade 1=ふつう 2=いいもの 3=高級 0=お話でもらう（絵は3Dから撮る） ----
+  cushion: { name: 'まるクッション', price: 80, grade: 1, at: [0.149, 0.897], v3: 1, draw: plain },
+  beans: { name: 'ビーズソファ', price: 260, grade: 1, at: [0.256, 0.94], v3: 1, draw: plain },
+  flowers: { name: '花びんの台', price: 130, grade: 1, at: [0.019, 0.514], v3: 1, draw: plain },
+  radio: { name: 'ラジカセ', price: 240, grade: 1, at: [0.05, 0.457], v3: 1, draw: plain },
+  globe: { name: 'ちきゅうぎ', price: 280, grade: 1, at: [0.385, 0.202], v3: 1, draw: plain },
+  toys: { name: 'おもちゃ箱', price: 220, grade: 1, at: [0.454, 0.954], v3: 1, draw: plain },
+  wreath: { name: 'お花のリース', price: 150, grade: 1, wall: 1, at: [0.33, 0.45], v3: 1, draw: plain },
+  rack: { name: 'かざり棚', price: 200, grade: 1, wall: 1, at: [0.18, 0.35], v3: 1, draw: plain },
+  rocking: { name: 'ゆらゆらチェア', price: 1500, grade: 2, at: [0.164, 0.543], v3: 1, draw: plain },
+  dresser: { name: 'ドレッサー', price: 1800, grade: 2, at: [0.347, 0.259], v3: 1, draw: plain },
+  scope: { name: 'ぼうえんきょう', price: 2200, grade: 2, at: [0.073, 0.968], v3: 1, draw: plain },
+  steps: { name: 'キャットウォーク', price: 2400, grade: 2, wall: 1, at: [0.2, 0.2], v3: 1, draw: plain },
+  piano: { name: 'アップライトピアノ', price: 2600, grade: 2, at: [0.332, 0.479], v3: 1, draw: plain },
+  bigrug: { name: 'ペルシャじゅうたん', price: 2800, grade: 2, flat: 1, at: [0.302, 0.741], v3: 1, draw: plain },
+  juke: { name: 'ジュークボックス', price: 3200, grade: 2, at: [0.515, 0.457], v3: 1, draw: plain },
+  hearth: { name: 'レンガのだんろ', price: 3800, grade: 2, at: [0.149, 0.457], v3: 1, draw: plain },
+  bigtower: { name: '大きな木のタワー', price: 4200, grade: 2, at: [0.546, 0.585], v3: 1, draw: plain },
+  portrait: { name: 'もちゃの肖像画', price: 9000, grade: 3, wall: 1, at: [0.42, 0.45], v3: 1, draw: plain },
+  antique: { name: '大きな古時計', price: 11000, grade: 3, at: [0.576, 0.45], v3: 1, draw: plain },
+  grand: { name: 'グランドピアノ', price: 12000, grade: 3, at: [0.21, 0.557], v3: 1, draw: plain },
+  falls: { name: 'おへやの滝', price: 14000, grade: 3, at: [0.424, 0.514], v3: 1, draw: plain },
+  canopy: { name: 'お姫さまベッド', price: 16000, grade: 3, at: [0.149, 0.84], v3: 1, draw: plain },
+  crystal: { name: 'クリスタルランプ', price: 18000, grade: 3, at: [0.592, 0.656], v3: 1, draw: plain },
+  bigtank: { name: '大水槽', price: 20000, grade: 3, at: [0.317, 0.472], v3: 1, draw: plain },
+  throne: { name: '王さまのいす', price: 22000, grade: 3, at: [0.317, 0.585], v3: 1, draw: plain },
+  carousel: { name: 'メリーゴーランド', price: 26000, grade: 3, at: [0.271, 0.727], v3: 1, draw: plain },
+  goldcat: { name: '金のもちゃ像', price: 32000, grade: 3, at: [0.569, 0.528], v3: 1, draw: plain },
+  carrier: { name: '思い出のキャリー', price: 0, grade: 0, gift: 1, at: [0.073, 0.855], v3: 1, draw: plain },
+  memory: { name: 'ふたりの写真', price: 0, grade: 0, gift: 1, wall: 1, at: [0.3, 0.4], v3: 1, draw: plain },
+  starlamp: { name: 'ながれ星のランプ', price: 0, grade: 0, gift: 1, at: [0.408, 0.883], v3: 1, draw: plain },
 };
 // 前の1部屋の時の置き場所を、広いリビング（手前）の中へうつす
 const move = (k, [x, y]) => (GOODS[k]?.wall ? [0.5 + (x - 0.5) * 0.883, y] : [0.5 + ((x - 0.5) * 6.5 * 1.22) / 10.1, ((-2.15 + y * 4.3) * 1.05 + 2.75 + 5.05) / 10.1]).map((v) => +v.toFixed(3));
@@ -41,7 +73,7 @@ const move2 = (k, [u, v]) => { if (GOODS[k]?.wall) return [u, v]; let x = (u - 0
 const move3 = (k, [u, v]) => { if (GOODS[k]?.wall) return [u, v]; let x = (u - 0.5) * 13.1, z = v * 14.1 - 7.05; if (x > 1.1 && x < 3.5 && z > 2.9) x = 1.1; if (x >= 3.5 && z > -1.6 && z < 2.3) { x = 5.6; z = 2.8; } return [x / 13.1 + 0.5, (z + 7.05) / 14.1].map((n) => +n.toFixed(3)); };
 const each = (r, f) => { r.items = Object.fromEntries(Object.entries(r.items).map(([k, v]) => [k, f(k, v)])); r.owner = f('owner', r.owner); };
 export const widen = (r) => { if (r.ldk === 3) return false; if (!r.ldk) each(r, move); if (r.ldk !== 2) each(r, move2); each(r, move3); r.ldk = 3; return true; };
-for (const k in GOODS) GOODS[k].at = move3(k, move2(k, move(k, GOODS[k].at)));
+for (const k in GOODS) { GOODS[k].grade ??= 1; if (!GOODS[k].v3) GOODS[k].at = move3(k, move2(k, move(k, GOODS[k].at))); }
 export const thumb = (kind, id) => { // 一覧に出す小さな絵
   const c = document.createElement('canvas'); c.width = c.height = 150; const g = c.getContext('2d'); g.lineCap = g.lineJoin = 'round';
   if (kind === 'wall') { const w = WALL[id]; g.scale(75, 75); g.save(); g.beginPath(); g.roundRect(0.15, 0.15, 1.7, 1.7, 0.3); g.clip(); paint(g, w, 2, 2, 0.6); g.restore(); R(g, null, 0.15, 0.15, 1.7, 1.7, 0.3, INK, 0.06); }

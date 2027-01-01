@@ -9,6 +9,7 @@ import { WEAR, SLOT } from './wear.js';
 import { KEY, TESTKEY, OLD, read, write, pack, unpack, cloud, push } from './save.js';
 import * as STORY from './story.js';
 import * as ECON from './econ.js';
+import * as BOND from './bond.js';
 import { Room, widen, PALS, WALL, FLOOR, GOODS, thumb } from './room.js';
 
 const $ = (id) => document.getElementById(id), calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -281,11 +282,11 @@ const extra = (pay) => (S.town?.v === 3 ? Math.round((pay * ECON.bonus(S.town.st
 const goalLine = () => { const p = S.town?.v === 3 && STORY.upNext(S.town.step); return p ? `<p class="goal">${S.coins >= p.price ? `${bname(p)}${p.rank ? `を ★${p.rank} にできるよ！` : 'が建てられるよ！'}` : `${bname(p)}${p.rank ? ` ★${p.rank}` : ''}まで、あと${p.price - S.coins}枚`}</p>` : ''; };
 const finish = async (id) => {
   over = busy = true; const n = G.lv.n, left = G.moves, st = left / G.lv.moves >= 0.3 ? 3 : left / G.lv.moves >= 0.1 ? 2 : 1, first = !S.stars[n], pay = ((first ? 80 : 20) + left * 3 + S.team.length * 3 + (S.townLv || 1) * 5) * Math.max(1, G.lv.rank), plus = extra(pay);
-  S.stars[n] = Math.max(S.stars[n] || 0, st); S.coins += pay + plus; S.run = null; delete S.miss[n]; count('win'); store(); // 演出の途中で閉じても結果は残る
+  S.stars[n] = Math.max(S.stars[n] || 0, st); S.coins += pay + plus; S.run = null; delete S.miss[n]; count('win'); const near = BOND.add(S, (first ? 6 : 2) + st * 2); store(); // 演出の途中で閉じても結果は残る
   tip(''); play.win(); mood('cheer', 0); say('win', 9); await wait(700); if (id !== token) return;
   const ev = G.finale(); if (ev.length) { G.moves = 0; $('mvn').textContent = 0; await wait(show(ev) + 200); if (id !== token) return; await drop(id); if (id !== token) return; }
   await wait(450); if (id !== token) return; store();
-  open(`<div class="hero" data-pet="${['mocha', 'tora', 'mocha', 'kuro', 'mocha', 'shiro', 'mocha', 'blue'][n % 8]} cheer"></div><h2>クリア！</h2>${starSvg(st, 1)}<p>コイン +${pay}${plusLine(plus)}</p>${goalLine()}<button class="big pop" id="ok">つぎへ</button><button class="sub" id="again">もう一度</button><button class="sub" id="top">まちへ</button><p>もってるコイン ${S.coins}枚</p>`);
+  open(`<div class="hero" data-pet="${['mocha', 'tora', 'mocha', 'kuro', 'mocha', 'shiro', 'mocha', 'blue'][n % 8]} cheer"></div><h2>クリア！</h2>${starSvg(st, 1)}<p>コイン +${pay}${plusLine(plus)}</p><p class="near">なかよし度 +${near}${BOND.ready(S) ? '<br>おへやで、新しいお話が読めるよ！' : ''}</p>${goalLine()}<button class="big pop" id="ok">つぎへ</button><button class="sub" id="again">もう一度</button><button class="sub" id="top">まちへ</button><p>もってるコイン ${S.coins}枚</p>`);
   $('ok').onclick = () => { close(); if (rankOf(n + 1) > 1 || Object.values(DEBUT).includes(n + 1)) brief(n + 1, () => { close(); home(); }); else start(n + 1); }; $('again').onclick = () => { close(); start(n); }; $('top').onclick = () => { close(); goTown(); };
 };
 const failed = () => {
@@ -575,12 +576,26 @@ const best = () => { if (bestAt !== idle) { bestAt = idle; const q = G.groups().
 $('sky').innerHTML = sky();
 // ---- おへや ----
 // 部屋は3D。使えない端末だけ、平らな絵の部屋にする
-let den = null, denWait = null;
+let den = null, denWait = null, denMod = null, shelfOf = 'all';
+const SHELF = [['all', 'ぜんぶ'], [1, 'ふつう'], [2, 'いいもの'], [3, '高級'], ['own', 'もってる']], STARS = ['', '', '★', '★★'];
 const denUp = () => (denWait ??= (async () => {
-  try { if (no3d) throw 0; const { Den } = await import('./room3.js'); den = new Den($('denview')); }
+  try { if (no3d) throw 0; denMod = await import('./room3.js'); den = new denMod.Den($('denview')); }
   catch (e) { if (e) console.warn(e); const a = $('denview'), b = a.cloneNode(); a.replaceWith(b); den = new Room(b); }
-  den.onMove = () => { store(); }; den.onSfx = (k) => { if (!$('room').hidden && inRoom()) play[k](3); }; den.onCat = () => { play.pop(4); }; den.onPlay = (k) => { play.tap(); if (pick) return; if (k === 'owner' && den.ownerDoing !== 'sit') return toast(den.ownerDoing === 'sleep' ? 'かいぬしは、ぐっすり…' : 'かいぬしが、手をふってるにゃ'); if ((k === 'bath' || k === 'shower') && den.ownerDoing === 'bath') return toast('いま、かいぬしが入ってるにゃ'); const s = k === 'owner' ? 'かいぬしに、なでてもらいに行くよ' : { sofa: 'ソファで、ひとやすみ', hbed: 'かいぬしのベッドで、おひるね', meal: 'ごはんを食べに行くよ', bath: 'おふろに入るにゃ〜', shower: 'シャワーをあびるよ' }[k] || `${GOODS[k].name}で遊ぶみたい！`; if (pane) $('info').textContent = s; else toast(s); };
+  den.onMove = () => { store(); }; den.onSfx = (k) => { if (!$('room').hidden && inRoom()) play[k](3); }; den.onNote = (n) => { if (!$('room').hidden && inRoom()) play.pop(n); }; den.onCat = () => { play.pop(4); love(BOND.play(S, 'pet', 2)); }; den.onPlay = (k) => { play.tap(); if (pick) return; if (k === 'owner' && den.ownerDoing !== 'sit') return toast(den.ownerDoing === 'sleep' ? 'かいぬしは、ぐっすり…' : 'かいぬしが、手をふってるにゃ'); if ((k === 'bath' || k === 'shower') && den.ownerDoing === 'bath') return toast('いま、かいぬしが入ってるにゃ'); love(BOND.play(S, k, k === 'owner' || k === 'bath' ? 3 : 2)); const s = k === 'owner' ? 'かいぬしに、なでてもらいに行くよ' : { sofa: 'ソファで、ひとやすみ', hbed: 'かいぬしのベッドで、おひるね', meal: 'ごはんを食べに行くよ', bath: 'おふろに入るにゃ〜', shower: 'シャワーをあびるよ' }[k] || `${GOODS[k].name}で遊ぶみたい！`; if (pane) $('info').textContent = s; else toast(s); };
 })());
+// ---- もちゃとのお話 ---- なかよし度がたまると、つづきが読める
+const love = (n) => { if (!n) return; store(); bondHud(); if (!$('room').hidden && den?.look) { const e = document.createElement('div'); e.className = 'plusb'; e.textContent = `なかよし +${n}`; $('bond').append(e); e.animate([{ transform: 'translateY(6px)', opacity: 0 }, { transform: 'translateY(0)', opacity: 1, offset: 0.2 }, { transform: 'translateY(0)', opacity: 1, offset: 0.7 }, { transform: 'translateY(-8px)', opacity: 0 }], { duration: 1500 }).onfinish = () => e.remove(); } };
+const bondHud = () => { S.bond ??= BOND.fresh(S); const b = S.bond, e = BOND.EP[b.ep], on = BOND.ready(S); $('bondn').textContent = on ? '新しいお話！' : e ? `なかよし ${b.p}/${e.at}` : `なかよし ${b.p}`; $('bondb').style.width = `${BOND.progress(S) * 100}%`; $('bond').classList.toggle('dot', on); $('bond').hidden = !!pane || !!craft || reading; };
+let reading = false, askStory = 0;
+const readEp = async (i) => {
+  const e = BOND.EP[i], first = i === S.bond.ep; if (reading || !den?.look) return; reading = true; setPane(''); TW ??= await import('./town.js'); roomPost(); bondHud(); $('dock').hidden = true; if (den.ownerDoing === 'sit') { den.only = 'owner'; den.restart('owner'); } const g = den.items.get('owner').position; den.eyeAt = { x: g.x + 0.5, y: 1.1, z: g.z + 0.3 }; den.zoomTo = 0.42;
+  $('epname').innerHTML = `<small>第${i + 1}話</small>${e.name}`; $('epname').hidden = false; play.make(); await nap(1700); $('epname').hidden = true; await scene(e.lines, (q) => { $('room').classList.toggle('memo', !!q?.[3]); $('room').classList.toggle('rain', q?.[3] === 'r'); });
+  $('room').classList.remove('memo', 'rain'); $('dock').hidden = false; reading = den.only = false; den.eyeAt = null; den.zoomTo = WIDE; lookName(); if (!first) return bondHud();
+  S.bond.ep++; S.coins += e.coins; if (e.gift && !S.goods.includes(e.gift)) S.goods.push(e.gift); store(); $('coins2').textContent = money(); bondHud(); play.buy(); den.cheer('mocha');
+  open(`<div class="hero" data-pet="mocha cheer"></div><h2>第${i + 1}話 おしまい</h2><p>${e.name}</p><p>コイン +${e.coins}${e.gift ? `<br>思い出の品「${GOODS[e.gift].name}」をもらった！` : ''}</p>${BOND.EP[i + 1] ? `<p class="goal">つぎのお話は、なかよし度 ${BOND.EP[i + 1].at} で読めるよ</p>` : '<p class="goal">いまのお話は、ここまで。ふたりの毎日は、つづくにゃ</p>'}<button class="big pop" id="ok">とじる</button>`, close); $('ok').onclick = close;
+};
+const bondCard = () => { const b = S.bond, on = BOND.ready(S); open(`<h2>もちゃとのお話</h2><p>なかよし度 <b>${b.p}</b></p><p class="fine">ステージやバイトのクリア、家具の組み立て、町の建設、なでる・遊ぶで、たまります。高級な家具ほど、たくさん増えます。</p>${BOND.EP.map((e, i) => `<div class="q ${i > b.ep || (i === b.ep && !on) ? 'no' : ''}"><div>第${i + 1}話　${i < b.ep || (i === b.ep && on) ? e.name : '？？？'}<br><small>${i < b.ep ? '読んだ' : i === b.ep && on ? '読めるよ！' : `なかよし度 ${e.at}`}</small></div>${i < b.ep || (i === b.ep && on) ? `<button data-ep="${i}" class="${i === b.ep ? 'hot' : ''}">${i < b.ep ? 'もう一度' : '読む'}</button>` : ''}</div>`).join('')}`, close); card.querySelectorAll('[data-ep]').forEach((e) => (e.onclick = () => { close(); readEp(+e.dataset.ep); })); };
+$('bond').onclick = () => { play.tap(); if (BOND.ready(S)) readEp(S.bond.ep); else bondCard(); };
 // ---- 家具の宅配 ---- 注文 → 玄関に届く → 受け取る → 場所を決める → トンカン組み立て
 const SHIP = 20, HITS = 8, WIDE = 0.68, GATE = { x: 5.3, y: 1.0, z: 5.4 }; // 届くまでの秒数、たたく回数、ふだんの引き具合
 let craft = null, rang = '';
@@ -590,12 +605,13 @@ const postBar = (html, ...btn) => { const e = $('parcel'), sig = html + btn.map(
 const denWord = (t, [x, y, z]) => { const [X, Y] = den.screen(x, y, z), e = document.createElement('div'); e.className = 'tonkan'; e.textContent = t; $('denbox').append(e); const r = (Math.random() - 0.5) * 24; e.animate([{ transform: `translate(${X}px,${Y}px) translate(-50%,-50%) rotate(${r}deg) scale(.4)`, opacity: 0 }, { transform: `translate(${X}px,${Y - 26}px) translate(-50%,-50%) rotate(${r}deg) scale(1.2)`, opacity: 1, offset: 0.25 }, { transform: `translate(${X}px,${Y - 34}px) translate(-50%,-50%) rotate(${r}deg) scale(1)`, opacity: 1, offset: 0.7 }, { transform: `translate(${X}px,${Y - 52}px) translate(-50%,-50%) rotate(${r}deg) scale(1)`, opacity: 0 }], { duration: 620, fill: 'both' }).onfinish = () => e.remove(); };
 // かいぬしへのお願い。右のボタンからいつでも頼める。忙しい時は、終わってからやってくれる
 const orders = () => {
-  const e = $('orders'), on = !!den?.look && !!den.state && !pane && !craft; e.hidden = !on; if (!on) return; const now = den.ownerNow, zz = den.ownerDoing === 'sleep';
+  const e = $('orders'), on = !!den?.look && !!den.state && !pane && !craft && !reading; e.hidden = !on; if (!on) return; const now = den.ownerNow, zz = den.ownerDoing === 'sleep';
   for (const b of e.querySelectorAll('button')) { const k = b.dataset.o; b.classList.toggle('on', now === k); if (k === 'sleep') b.lastElementChild.textContent = zz ? 'おこす' : 'ねる'; }
 };
 for (const b of document.querySelectorAll('#orders button')) b.onclick = () => { const k = b.dataset.o, zz = den.ownerDoing === 'sleep', busy = den.ownerDoing === 'move' || den.ownerDoing === 'bath'; play.tap(); den.ask(k === 'sleep' && zz ? 'wake' : k); toast(`${busy ? 'つぎに、' : ''}${{ bath: 'おふろに入るね', sleep: zz ? 'おはよ〜…' : 'おやすみ〜', dress: 'お着替えするね' }[k]}`); orders(); };
 const roomPost = () => {
-  orders();
+  if (reading) { $('orders').hidden = true; return postBar(''); }
+  orders(); bondHud(); if (askStory && Date.now() > askStory) { askStory = 0; if (BOND.ready(S) && !craft && !pane && !reading && veil.hidden) return void readEp(S.bond.ep); } // 部屋に入った時だけ、自分から始まる
   if (!den?.look || !den.state || pane) return postBar(''); const all = parcelOf(), here = all.filter(([, q]) => !q.got && !late(q)), got = all.filter(([, q]) => q.got), ride = all.filter(([, q]) => !q.got && late(q)); den.parcels([...here, ...got].filter(([id]) => id !== craft?.id).map(([id]) => id), here.length > 0);
   if (craft) return;
   if (here.length) { const k = here.map(([id]) => id).join(); if (rang !== k) { rang = k; play.chime(); den.eyeAt = GATE; den.zoomTo = 0.42; lookName(); } return postBar(`<b>ピンポーン！</b>${here.map(([id]) => GOODS[id].name).join('と')}が届いたよ`, ['受け取る', () => { play.pop(5); for (const [, q] of here) q.got = 1; store(); rang = ''; toast('ありがとにゃ！ はこを開けて、組み立てよう'); roomPost(); }, 'ok']); }
@@ -609,12 +625,14 @@ const hammer = (id) => {
   const hit = () => { if (!craft || craft.id !== id || craft.n >= HITS) return true; craft.n++; const last = craft.n === HITS; say(); den.knock(craft.n / HITS, (k, p) => { play.knock(k); denWord(k ? 'カン！' : 'トン！', p); if (last && k) setTimeout(() => done(id), 380); }); return true; };
   den.onTap = hit; say();
 };
-const done = (id) => { if (craft?.id !== id) return; const spot = S.parcel[id].spot; delete S.parcel[id]; S.goods.push(id); S.room.items[id] = spot; craft = null; den.onTap = null; trial = null; den.built(); view(); store(); play.buy(); toast(`${GOODS[id].name}が、できあがったにゃ！`); postBar(''); setTimeout(() => { if (!craft && !pane && !$('room').hidden) { den.focus = null; den.zoomTo = WIDE; lookName(); } }, 2200); };
-setInterval(() => { if (!$('room').hidden) roomPost(); if (S?.parcel) $('toden').classList.toggle('dot', parcelOf().some(([, q]) => q.got || !late(q))); }, 500);
+const done = (id) => { if (craft?.id !== id) return; love(BOND.add(S, [0, 10, 40, 150][GOODS[id].grade])); const spot = S.parcel[id].spot; delete S.parcel[id]; S.goods.push(id); S.room.items[id] = spot; craft = null; den.onTap = null; trial = null; den.built(); view(); store(); play.buy(); toast(`${GOODS[id].name}が、できあがったにゃ！`); postBar(''); setTimeout(() => { if (!craft && !pane && !$('room').hidden) { den.focus = null; den.zoomTo = WIDE; lookName(); } }, 2200); };
+setInterval(() => { if (!$('room').hidden) roomPost(); if (S?.parcel) $('toden').classList.toggle('dot', parcelOf().some(([, q]) => q.got || !late(q)) || BOND.ready(S)); }, 500);
 // 部屋の画面。pane='' は部屋だけ、wear/pals は別の画面、goods/wall は部屋を見ながら置く
 let pane = '', tab = 'wear', who = 'mocha', pick = null, trial = null, tryPet = null, tryId = '';
 const TAB = { wear: 'ふく', pals: 'ともだち', goods: 'かぐ', wall: 'もよう' }, inRoom = () => pane !== 'wear' && pane !== 'pals';
 const arts = {}, art = (k, f) => (arts[k] ??= f()); // 一覧の絵は1度だけ描いて使い回す
+// 3Dの家具の写真は、画面が止まらないよう1枚ずつ撮る
+const shots = []; const shotOf = (id) => { const c = document.createElement('canvas'); c.width = c.height = 150; shots.push([c, id]); if (shots.length === 1) setTimeout(shoot, 30); return c; }, shoot = () => { const [c, id] = shots[0]; c.getContext('2d').drawImage(denMod.photo(id), 0, 0); shots.shift(); if (shots.length) setTimeout(shoot, 30); };
 const setPane = (p) => { if (craft) laterCraft(); pane = p; if (p) tab = p; pick = null; $('room').dataset.pane = p || 'main'; $('dent').textContent = p ? TAB[p] : 'もちゃのおへや'; if (den?.look) { den.focus = den.eyeAt = null; den.zoomTo = WIDE; } lookName(); shop(); $('goods').scrollTop = $('goods').scrollLeft = 0; den?.fit(); fitTry(); };
 const lookName = () => { $('look').lastElementChild.textContent = den?.look && den.zoomTo < 0.7 ? 'ぜんぶ' : 'もちゃ'; };
 // 試着姿。大きな絵で、その場で動く
@@ -638,11 +656,12 @@ const shop = () => {
   $('who').hidden = tab !== 'wear'; if (!S.pals.includes(who)) who = 'mocha';
   $('who').innerHTML = ['mocha', ...S.pals].map((k) => `<button data-w="${k}" aria-pressed="${k === who}">${k === 'mocha' ? 'もちゃ' : PALS[k].name}</button>`).join('');
   $('who').querySelectorAll('button').forEach((b) => (b.onclick = () => { who = b.dataset.w; shop(); }));
-  const box = $('goods'), top = box.scrollTop, side = box.scrollLeft, add = (id, name, art, own, on, d, act) => { const b = document.createElement('button'); b.className = (on ? 'on' : '') + (pick === id ? ' sel' : '') + (!own && tab === 'pals' ? ' far' : ''); b.append(art, name); const m = document.createElement('small'); m.textContent = own ? (tab === 'goods' && S.parcel[id] ? (late(S.parcel[id]) ? '配達中' : '玄関にある') : on ? (tab === 'goods' ? '置いてある' : 'つかい中') : tab === 'pals' ? '町にいる' : 'もってる') : tab === 'pals' ? `第${STORY.joinAt[id].ch + 1}章` : `${d.price}枚`; b.append(m); b.onclick = () => { play.tap(); if (own) { pick = null; act(); store(); } else pick = pick === id ? null : id; shop(); }; box.append(b); };
+  const box = $('goods'), top = box.scrollTop, side = box.scrollLeft, add = (id, name, art, own, on, d, act) => { const b = document.createElement('button'); b.className = (on ? 'on' : '') + (d?.grade > 1 ? ` g${d.grade}` : '') + (pick === id ? ' sel' : '') + (!own && tab === 'pals' ? ' far' : ''); b.append(art, name); const m = document.createElement('small'); m.textContent = own ? (tab === 'goods' && S.parcel[id] ? (late(S.parcel[id]) ? '配達中' : '玄関にある') : on ? (tab === 'goods' ? '置いてある' : 'つかい中') : tab === 'pals' ? '町にいる' : 'もってる') : tab === 'pals' ? `第${STORY.joinAt[id].ch + 1}章` : d.gift ? 'お話でもらえる' : `${d.price}枚`; b.append(m); b.onclick = () => { play.tap(); if (own) { pick = null; act(); store(); } else if (d.gift) { toast('もちゃとのお話を読むと、もらえるよ'); return; } else pick = pick === id ? null : id; shop(); }; box.append(b); };
   box.innerHTML = '';
   if (tab === 'wear') for (const id in WEAR) { const w = WEAR[id], on = S.wear[who]?.[w.slot] === id; add(id, w.name, art(`w:${id}`, () => portrait('mocha', 'idle', { [w.slot]: id }, 260, 250)), S.own.includes(id), on, w, () => { S.wear[who] = { ...S.wear[who], [w.slot]: on ? null : id }; }); }
   if (tab === 'pals') for (const id in PALS) add(id, `${PALS[id].name}\n${PALS[id].dog ? 'ワンコ' : coatOf(id).long ? '長毛' : '短毛'}`, art(`p:${id}${JSON.stringify(S.wear[id] || 0)}`, () => portrait(id, 'idle', S.wear[id], 260, 250)), S.pals.includes(id), false, PALS[id], () => { who = id; queueMicrotask(() => setPane('wear')); });
-  if (tab === 'goods') for (const id in GOODS) { const on = !!S.room.items[id]; add(id, GOODS[id].name, art(`g:${id}`, () => thumb('goods', id)), S.goods.includes(id) || !!S.parcel[id], on, GOODS[id], () => { if (S.parcel[id]) return; if (!on) S.room.items[id] = [...GOODS[id].at]; pick = id; }); } // 持っている家具は、選ぶと部屋に出る
+  if (tab === 'goods') { const w = $('who'); w.hidden = false; w.innerHTML = SHELF.map(([k, n]) => `<button data-f="${k}" aria-pressed="${String(shelfOf) === String(k)}">${n}</button>`).join(''); w.querySelectorAll('button').forEach((b) => (b.onclick = () => { play.tap(); shelfOf = b.dataset.f; pick = null; box.scrollLeft = 0; shop(); })); }
+  if (tab === 'goods') for (const id of Object.keys(GOODS).filter((id) => { const o = GOODS[id], mine = S.goods.includes(id) || S.parcel[id]; return (den?.look || !o.v3) && (!o.gift || mine || shelfOf === 'all') && (shelfOf === 'all' || (shelfOf === 'own' ? mine : o.grade === +shelfOf)); })) { const on = !!S.room.items[id]; add(id, `${STARS[GOODS[id].grade]}${GOODS[id].name}`, art(`g:${id}`, () => (GOODS[id].v3 && den?.look ? shotOf(id) : thumb('goods', id))), S.goods.includes(id) || !!S.parcel[id], on, GOODS[id], () => { if (S.parcel[id]) return; if (!on) S.room.items[id] = [...GOODS[id].at]; pick = id; }); } // 持っている家具は、選ぶと部屋に出る
   if (tab === 'wall') for (const [k, T, own] of [['wall', WALL, S.walls], ['floor', FLOOR, S.floors]]) for (const id in T) add(`${k}:${id}`, T[id].name, art(`${k}:${id}`, () => thumb(k, id)), own.includes(id), S.room[k] === id, T[id], () => { S.room[k] = id; });
   box.scrollTop = top; box.scrollLeft = side; view();
   const b = $('buy'); b.hidden = !pick;
@@ -663,10 +682,10 @@ $('buy').onclick = () => {
   pick = null; play.buy(); store(); shop(); if (inRoom()) den?.cheer('mocha'); else tryPet?.set('cheer', 1.6);
 };
 let denFrom = 0;
-const goDen = (from) => { denFrom = from; play.tap(); wake(); pick = null; $('home').hidden = $('town').hidden = true; $('room').hidden = false; setPane(''); denUp().then(() => { if ($('room').hidden) return; den.quality?.(town ? town.q : 2); den.fit(); view(); rang = ''; den.eyeAt = null; den.zoomTo = WIDE; lookName(); }); };
+const goDen = (from) => { denFrom = from; play.tap(); wake(); pick = null; $('home').hidden = $('town').hidden = true; $('room').hidden = false; setPane(''); denUp().then(() => { if ($('room').hidden) return; den.quality?.(town ? town.q : 2); den.fit(); view(); rang = ''; den.eyeAt = null; den.zoomTo = WIDE; lookName(); askStory = Date.now() + 1800; }); };
 $('den').onclick = () => goDen(0);
 for (const b of $('dock').children) b.onclick = () => { play.tap(); const p = b.dataset.p; if (p !== 'look') return setPane(p); if (den?.look) { den.eyeAt = null; den.zoomTo = den.zoomTo > 0.7 ? 0.36 : 1; lookName(); } }; // 虫めがね：部屋ぜんぶ ⇔ もちゃを追いかける
-$('denback').onclick = () => { if (craft) { S.parcel[craft.id].spot = trial?.items[craft.id] || S.parcel[craft.id].spot; laterCraft(); store(); return setPane(''); } play.tap(); store(); if (pane) return setPane(''); if (denFrom) goTown(); else home(); };
+$('denback').onclick = () => { if (reading) return; if (craft) { S.parcel[craft.id].spot = trial?.items[craft.id] || S.parcel[craft.id].spot; laterCraft(); store(); return setPane(''); } play.tap(); store(); if (pane) return setPane(''); if (denFrom) goTown(); else home(); };
 addEventListener('resize', () => { if (!$('room').hidden) { den?.fit(); fitTry(); } if (!$('town').hidden) town?.fit(); });
 
 // ---- まち ----
@@ -720,11 +739,11 @@ $('purse').onclick = () => { if (telling || !town) return; idleTown(); play.tap(
 // ---- お話 ----
 // 会話。画面をタップで次へ。[だれ, せりふ, 表情] の並び
 const faces = {};
-const faceOf = async (id, mood = 'idle') => { const k = id + mood; if (faces[k]) return faces[k]; if (id === 'owner') { const { owner } = await import('./owner.js'), o = owner(); for (let i = 0; i < 40; i++) o.step(1, 1 / 30, mood === 'cheer' ? 'wave' : 'watch', 0); return (faces[k] = TW.snapshot(o.root, 260, [[1.2, 2.3, 7.4], [0, 1.72, 0]])); } return (faces[k] = portrait(id, mood, S.wear[id], 260, 250)); };
-const scene = (lines) => new Promise((end) => {
+const faceOf = async (id, mood = 'idle') => { const k = id + mood; if (faces[k]) return faces[k]; if (id === 'owner') { const { owner } = await import('./owner.js'), o = owner(); for (let i = 0; i < 40; i++) o.step(1, 1 / 30, mood === 'cheer' ? 'wave' : 'watch', 0); return (faces[k] = TW.snapshot(o.root, 260, [[1.2, 2.3, 7.4], [0, 1.72, 0]])); } return (faces[k] = portrait(id, mood || 'idle', S.wear[id], 260, 250)); };
+const scene = (lines, onLine) => new Promise((end) => {
   const box = $('scene'); let i = -1, busyNow = false; box.hidden = false; $('says').hidden = true;
-  const done = () => { box.hidden = true; box.onclick = $('skip').onclick = null; end(); };
-  const next = async () => { if (busyNow) return; if (++i >= lines.length) return done(); busyNow = true; const [id, text, mood] = lines[i], f = $('sface'); $('sname').textContent = id ? myName(id) : ''; $('sname').hidden = !id; $('stext').textContent = text; f.replaceChildren(); f.hidden = !id; if (id) { f.append(await faceOf(id, mood)); f.style.animation = 'none'; void f.offsetWidth; f.style.animation = ''; } busyNow = false; };
+  const done = () => { box.hidden = true; box.onclick = $('skip').onclick = null; onLine?.(null); end(); };
+  const next = async () => { if (busyNow) return; if (++i >= lines.length) return done(); busyNow = true; onLine?.(lines[i]); const [id, text, mood] = lines[i], f = $('sface'); $('sname').textContent = id ? myName(id) : ''; $('sname').hidden = !id; $('stext').textContent = text; f.replaceChildren(); f.hidden = !id; if (id) { f.append(await faceOf(id, mood)); f.style.animation = 'none'; void f.offsetWidth; f.style.animation = ''; } busyNow = false; };
   box.onclick = () => { play.tap(); next(); }; $('skip').onclick = (e) => { e.stopPropagation(); play.tap(); done(); }; next();
 });
 // 進みぐあいを、町の形に直す。前の自由に置く町は、かかったコインにして返す
@@ -755,7 +774,7 @@ const raise = async () => {
   const s = S.town, p = STORY.upNext(s.step); if (telling || S.coins < p.price) return; telling = true; idleTown(); $('gains').hidden = true;
   const b = lotB(p), here = town.inside(b, 0, 0).map((v) => v + 0.5 - TW.N / 2), [w, l] = TW.BUILD[p.k].size, puff = (n, k = 'smoke', up = 0.9) => { for (let i = 0; i < n; i++) town.spark(k, here[0] + (Math.random() - 0.5) * w, 0.3 + Math.random() * 1.2, here[1] + (Math.random() - 0.5) * l, [(Math.random() - 0.5) * 1.2, up + Math.random() * 0.6, (Math.random() - 0.5) * 1.2], 0.9 + Math.random() * 0.5, k === 'smoke' ? 3 : 2); };
   try {
-    ECON.tick(s); S.coins -= p.price; s.step++; s.told = s.step - 1; const fresh = p.join && !S.pals.includes(p.join); if (fresh) { S.pals.push(p.join); if (S.team.length > 3) S.team.shift(); if (!S.team.includes(p.join)) S.team.push(p.join); } store(); townHud(); $('tbar').hidden = true;
+    ECON.tick(s); S.coins -= p.price; s.step++; BOND.add(S, 12); s.told = s.step - 1; const fresh = p.join && !S.pals.includes(p.join); if (fresh) { S.pals.push(p.join); if (S.team.length > 3) S.team.shift(); if (!S.team.includes(p.join)) S.team.push(p.join); } store(); townHud(); $('tbar').hidden = true;
     town.peek(b, TW.BUILD[p.k].tall > 3 ? 13 : 9, 2.6); await nap(900); for (let i = 0; i < 4; i++) { puff(9); play.box(); await nap(330); }
     town.st = TW.plan(s); town.redo(); const G = town.things.children.find((o) => o.userData.b.id === p.id); if (G) G.userData.pop = 0.4; puff(14, 'petal', 1.6); play.buy(); play.win(); town.people(['mocha', ...S.pals], S.wear);
     for (const [i, id] of [...new Set(['mocha', ...p.post.map((q) => q[0])])].filter((q) => town.folk.has(q)).entries()) { const f = town.folk.get(id), q = town.door(b) || [32, 30]; f.path = []; f.act = null; f.sit = 0; f.pose = null; [f.x, f.y] = [q[0] + (i ? 0.9 : -0.3), q[1] + 0.2]; f.hold = 5; f.joy = 3; }
@@ -823,7 +842,7 @@ const jobOn = {
   },
   coin: (x, y) => { const c = 4; S.coins += c; earned += c; soon(); jobHud(); const b = document.createElement('b'); b.className = 'tipc'; b.textContent = `+${c}`; b.style.left = x + 'px'; b.style.top = y + 'px'; document.body.append(b); setTimeout(() => b.remove(), 1150); },
   win: async (rank, cars) => {
-    const n = jobView.n, pay = (90 + cars * 2 + (S.townLv || 1) * 5) * [1, 1, 2, 3][rank], plus = extra(pay); S.coins += pay + plus; S.job.n = Math.max(S.job.n, n + 1); store(); play.win(); await new Promise((f) => setTimeout(f, 500)); if ($('job').hidden) return;
+    const n = jobView.n, pay = (90 + cars * 2 + (S.townLv || 1) * 5) * [1, 1, 2, 3][rank], plus = extra(pay); S.coins += pay + plus; S.job.n = Math.max(S.job.n, n + 1); BOND.add(S, 6); store(); play.win(); await new Promise((f) => setTimeout(f, 500)); if ($('job').hidden) return;
     open(`<div class="hero" data-pet="mocha cheer"></div><h2>おつかれさま！</h2><p>バイト代 +${pay}枚${[1, 1, 2, 3][rank] > 1 ? `（${JRANK[rank]} ${[1, 1, 2, 3][rank]}倍）` : ''}<br>送り出したお礼 +${earned}枚${plusLine(plus)}</p>${goalLine()}<button class="big pop" id="ok">つぎの仕事</button><button class="sub" id="top">まちへ</button><p>もってるコイン ${money()}枚</p>`); $('ok').onclick = () => { close(); goJob(n + 1); }; $('top').onclick = () => { close(); home(); };
   },
   lose: (left) => {
