@@ -15,7 +15,7 @@ g = mk(['k121', '1210', '0212', 'c002'], { chest: 1 }); g.grid[1][0] = g.grid[2]
 g = mk(['0121', 'Gg10', 'gg12', '0002'], { big: 1 }); assert(g.at(0, 1) === g.at(1, 2)); g.tap(0, 3); assert.equal(g.at(0, 1).hp, BIGHP - 2, '接した数だけへる'); { const c = Game.load(g.lv, JSON.parse(JSON.stringify(g.save()))); assert(c.at(0, 1) === c.at(1, 2), '再開しても1つの箱'); }
 g = mk(['0121', '1212', '2101', '0002'], {}, { belt: [[1, 1]], goals: { c0: 99 } }); const row = [...g.grid[1]]; g.tap(0, 3); g.grid[3] = [1, 2, 1, 2].map((c) => ({ k: 'cat', c })); g.after(); assert(g.grid[1][1] === row[0] && g.grid[1][0] === row[3], 'ベルトは輪');
 g = mk(['01212', '12121', 'P121P', '21212', '12121']); const p = g.grid[1][0]; g.grid[3][4] = g.grid[4][4] = null; const f = g.settle().fall.find((v) => v.p === p); assert.equal(f.x, 4, 'ワープで反対の列へ'); assert.equal(f.to, 4); assert.equal(f.wy, 2);
-g = mk(['....', '....', '....']); for (const hp of [1, 2]) { g.grid[1][3] = { k: 'box', hp }; g.goals.box = 1; g.grid[1][0] = { k: 'dash', d: 'h', c: 0 }; g.tap(0, 1); assert.equal(g.goals.box, 0, 'ロケットで段ボールは一発'); g.settle(); }
+g = mk(['....', '....', '....']); for (const hp of [1, 2]) { g.grid[1][3] = { k: 'box', hp }; g.goals.box = 1; g.grid[1][0] = { k: 'dash', d: 'h', c: 0 }; g.tap(0, 1); assert.equal(g.goals.box, hp - 1, 'ロケット1回で1へる'); assert.equal(g.at(3, 1)?.hp ?? 0, hp - 1); }
 // どの盤でも守られること：目標の数と盤の上の数が同じ、空きマスが残らない、保存して読み直しても同じ
 let N = 0; const KEEP = new Set(['box', 'web', 'ice', 'cbox', 'chest', 'big']);
 const sure = (g) => {

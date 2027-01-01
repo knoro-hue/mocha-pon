@@ -99,25 +99,25 @@ export class Game {
     if (p && isSp(p)) { if (!q.fired.has(p)) { q.fired.add(p); q.list.push({ p, x, y, t: t + 90 * q.quick }); } return; }
     if (this.mat[y][x] && !q.mats.has(y * 16 + x)) { q.mats.add(y * 16 + x); this.unmat(ev, x, y, t); }
     if (!p || p.k === 'fish' || p.k === 'key' || p.k === 'chest') return;
-    if (p.k === 'big') return this.dent(ev, p, 3, t); // 必殺は1マスにつき3へらす（4マスに当たれば一発）
+    if (p.k === 'big') return this.dent(ev, p, 1, t);
     if (p.k === 'ice') { if (!q.boxes.has(p)) { q.boxes.add(p); this.melt(ev, x, y, t); } return; }
-    if (p.k === 'box') { p.hp = 1; return this.box(ev, x, y, t); } // 段ボールは、リボンつきでも必殺なら一発
+    if (p.k === 'box') { if (!q.boxes.has(p)) { q.boxes.add(p); this.box(ev, x, y, t); } return; } // 必殺1回で1へる
     this.grid[y][x] = null;
     ev.push({ t, e: 'pop', x, y, p });
     if (p.k === 'cat') { this.popped++; this.got(ev, t, x, y, 'c' + p.c, p); } else this.lose(ev, t, x, y, p);
   }
   dent(ev, p, n, t) {
-    if (p.hp <= 0) return; p.hp = Math.max(0, p.hp - n); ev.push({ t, e: 'big', x: p.x, y: p.y, p, hp: p.hp });
+    if (p.hp <= 0) return; const was = p.hp; p.hp = Math.max(0, p.hp - n); ev.push({ t, e: 'big', x: p.x, y: p.y, p, hp: p.hp, was });
     if (!p.hp) { for (const [i, j] of [[0, 0], [1, 0], [0, 1], [1, 1]]) this.grid[p.y + j][p.x + i] = null; this.got(ev, t, p.x + 0.5, p.y + 0.5, 'big', p); }
   }
   melt(ev, x, y, t) {
-    const p = this.grid[y][x]; p.hp--; if (p.hp > 0) return void ev.push({ t, e: 'ice', x, y, p, hp: p.hp });
+    const p = this.grid[y][x]; p.hp--; if (p.hp > 0) return void ev.push({ t, e: 'ice', x, y, p, hp: p.hp, was: p.hp + 1 });
     const c = { k: 'cat', c: p.c }; this.grid[y][x] = c; ev.push({ t, e: 'thaw', x, y, p: c, old: p }); this.got(ev, t, x, y, 'ice', p);
   }
   lose(ev, t, x, y, p) { if (p.k === 'web') this.cut = true; this.got(ev, t, x, y, p.k, p); }
   box(ev, x, y, t) {
     const p = this.grid[y][x];
-    p.hp--; ev.push({ t, e: 'box', x, y, p, hp: p.hp });
+    p.hp--; ev.push({ t, e: 'box', x, y, p, hp: p.hp, was: p.hp + 1 });
     if (p.hp <= 0) { this.grid[y][x] = null; this.got(ev, t, x, y, 'box', p); }
   }
   unmat(ev, x, y, t) { this.mat[y][x]--; ev.push({ t, e: 'mat', x, y, n: this.mat[y][x] }); if (!this.mat[y][x]) this.got(ev, t, x, y, 'mat', { k: 'mat' }); }
