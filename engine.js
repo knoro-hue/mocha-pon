@@ -149,10 +149,12 @@ export class Game {
       } else this.hit(ev, i, j, at, q);
     });
   }
+  // 虹玉が1つだけの時に消す色。盤にある色から、くじで決める
+  anyColor() { const s = new Set(); for (let j = 0; j < this.h; j++) for (let i = 0; i < this.w; i++) { const p = this.at(i, j); if (p && p.k === 'cat') s.add(p.c); } const a = [...s]; return a.length ? a[Math.floor(this.r() * a.length)] : 0; }
   fire(ev, q) {
     while (q.list.length) {
       q.list.sort((a, b) => a.t - b.t);
-      const { p, x, y, t: t0 } = q.list.shift(), len = CHARGE[p.k] * q.quick * (q.n++ ? (q.n > 4 ? 0.3 : 0.55) : 1), t = t0 + len; // ため。連鎖の2発目からは短く
+      const { p, x, y, t: t0 } = q.list.shift(); if (p.k === 'bell') p.c = this.anyColor(); const len = CHARGE[p.k] * q.quick * (q.n++ ? (q.n > 4 ? 0.3 : 0.55) : 1), t = t0 + len; // ため。連鎖の2発目からは短く
       ev.push({ t: t0, e: 'charge', x, y, p, len });
       if (this.grid[y][x] === p) this.grid[y][x] = null;
       ev.push({ t, e: 'use', x, y, p });

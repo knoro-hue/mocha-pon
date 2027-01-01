@@ -66,7 +66,8 @@ more({
   ouji: ['#6fb2ea', '#fffef8', '#f7e3a5', '#dfb95c', '', 1], luna: ['#ffe58a', '#6a5b86', '#594b74', '#44395b', 'solid'], ten: ['#5aa7dc', '#ffffff', '#cfe6f8', '#9cc7e8', 'spot'],
   g0: ['#8fbd62', '#fff8ec', '#eab27a', '#c07f4c', 'stripe'], g1: ['#e6b13c', '#fdfdfd', '#9aa0a8', '#6d737c', 'stripe'], g2: ['#7db9e4', '#fffdf8', '#e9d2b4', '#c4a07a', 'spot'], g3: ['#f0cf4a', '#6b6470', '#59525e', '#454049', 'solid'],
   g4: ['#8fbd62', '#fff6ea', '#c9a27c', '#8d6a4e', ''], g5: ['#6fb2ea', '#fbf4ea', '#e6d3bd', '#84695a', 'point'], g6: ['#e5a23e', '#c6b3a0', '#b19c87', '#8f7a66', 'solid'], g7: ['#8fbd62', '#fffefb', '#fffefb', '#c98a55', 'spot'],
-  g8: ['#e08a5a', '#fff6f2', '#f2c0ae', '#d4937d', ''], g9: ['#e6b13c', '#aeb8c4', '#98a4b2', '#7a8796', 'solid'],
+  g8: ['#e08a5a', '#fff6f2', '#f2c0ae', '#d4937d', ''],  g10: ['#8fbd62', '#fff3e2', '#f0a860', '#c9783c', 'spot'], g11: ['#7db9e4', '#ffffff', '#f3f0ec', '#d8cfc6', ''], g12: ['#e5a23e', '#e9c9a0', '#dcb588', '#b98d60', 'solid'], g13: ['#8fbd62', '#fffdf8', '#77707e', '#4d4754', 'spot'], g14: ['#6fb2ea', '#fff8f0', '#f1d9c0', '#b07c5c', 'point'], g15: ['#f0cf4a', '#f5ede4', '#b9a08a', '#7d634f', 'stripe'],
+  g9: ['#e6b13c', '#aeb8c4', '#98a4b2', '#7a8796', 'solid'],
 });
 const markOf = (c) => COAT[c].mark || { kiji: 'stripe', tora: 'stripe', mocha: 'stripe', siam: 'point', buchi: 'spot' }[c];
 const rnd = (n) => { let a = n * 48271 + 11; return () => (a = (a * 48271) % 2147483647) / 2147483647; };
@@ -281,9 +282,9 @@ const DRAW = {
     g.fillStyle = '#4b5368'; g.strokeStyle = INK; g.lineWidth = 0.045; for (const k of [-1, 1]) { g.beginPath(); g.moveTo(k * 0.31 - 0.03, -0.1); g.lineTo(k * 0.29 - 0.03, -0.37); g.lineTo(k * 0.08 - 0.03, -0.25); g.fill(); g.stroke(); }
     oval(g, -0.03, 0.08, 0.37, 0.35, '#4b5368'); g.beginPath(); g.ellipse(-0.03, 0.08, 0.37, 0.35, 0, 0, 7); g.stroke(); oval(g, -0.19, -0.08, 0.08, 0.05, 'rgba(255,255,255,.65)', -0.6); drawPaw(g, -0.03, 0.09, 0.32, c.bg);
   },
-  bell(g, p) { // ふちの色＝1つだけで使ったときに消える色
-    const rim = COLOR[p.c]; g.save(); g.beginPath(); g.arc(0, 0, 0.42, 0, 7); g.clip(); RAINBOW.forEach((c, i) => { g.fillStyle = c; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, 0.6, (i * Math.PI) / 3 - 0.4, ((i + 1) * Math.PI) / 3 - 0.38); g.fill(); }); g.restore();
-    oval(g, 0, 0, 0.24, 0.24, 'rgba(255,255,255,.55)'); g.fillStyle = '#fff'; star(g, 0, 0, 0.22); if (rim) for (const [w, c] of [[0.2, INK], [0.125, rim.bg]]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.arc(0, 0, 0.375, 0, 7); g.stroke(); }
+  bell(g) {
+    g.save(); g.beginPath(); g.arc(0, 0, 0.45, 0, 7); g.clip(); RAINBOW.forEach((c, i) => { g.fillStyle = c; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, 0.6, (i * Math.PI) / 3 - 0.4, ((i + 1) * Math.PI) / 3 - 0.38); g.fill(); }); g.restore();
+    oval(g, 0, 0, 0.24, 0.24, 'rgba(255,255,255,.55)'); g.fillStyle = '#fff'; star(g, 0, 0, 0.22);
     g.strokeStyle = INK; g.lineWidth = 0.045; g.beginPath(); g.arc(0, 0, 0.455, 0, 7); g.stroke(); oval(g, -0.19, -0.22, 0.08, 0.05, 'rgba(255,255,255,.9)', -0.7);
   },
   box(g, p) {

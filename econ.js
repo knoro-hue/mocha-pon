@@ -8,7 +8,7 @@ export const MAKER = {
   salon: { bag: 1, k: 'mix', name: '色まぜ', min: 20, say: 'カラーをまぜて' }, depot: { bag: 1, k: 'slot', name: '場所+1', min: 30, say: '置き場所を空けて' }, port: { bag: 1, k: 'lift', name: 'つり上げ', min: 45, say: 'クレーンを用意して' },
 };
 const at = Object.fromEntries(PLAN.map((p, i) => [p.id, Math.max(0, i - START)])), of = Object.fromEntries(PLAN.map((p) => [p.id, p]));
-export const CYCLE = 30, AWAY = 180; // 何秒ごとに集金するか。留守番は何分ぶんまで（半分のペース）
+export const AWAY = 180; // 留守番は何分ぶんまで（半分のペース）
 export const CHARMUP = 8; // 1軒で増えるごほうび（%）
 export const staffed = (id) => !['house', 'fountain', 'park', 'run', 'clock', 'statue'].includes(of[id]?.k); // 店番のいる建物
 export const isShop = (id) => !CHARM.has(of[id]?.k);
