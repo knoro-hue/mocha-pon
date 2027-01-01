@@ -327,6 +327,13 @@ board.addEventListener('pointermove', (e) => { if (e.pointerId === finger && G &
 for (const k of ['pointerup', 'pointercancel']) board.addEventListener(k, (e) => { if (e.pointerId !== finger) return; finger = null; const a = aim; aim = null; if (k === 'pointerup' && a && G) act(a.x, a.y); });
 board.addEventListener('keydown', (e) => { const m = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (m) { e.preventDefault(); cur = cur ? [Math.max(0, Math.min(G.w - 1, cur[0] + m[0])), Math.max(0, Math.min(G.h - 1, cur[1] + m[1]))] : [G.w >> 1, G.h >> 1]; } else if ((e.key === 'Enter' || e.key === ' ') && cur) { e.preventDefault(); wake(); act(...cur); } });
 $('back').onclick = () => { if (over) return; token++; if (busy && S.run && !S.run.g) { while (G.settle().ev.length); if (G.after().length) while (G.settle().ev.length); S.run.g = G.save(); if (G.won() || G.moves <= 0) S.run = G.won() ? { n: G.lv.n, v: G.lv.v, g: S.run.g } : null; } store(); home(); };
+// ギブアップ。手を半分以上使っていたら、失敗と同じく「おたすけ」に近づく
+$('giveup').onclick = () => {
+  if (over) return; play.tap(); const n = G.lv.n, half = G.used * 2 >= G.lv.moves, off = () => { close(); idle = now; };
+  const quit = (then) => () => { if (over) return off(); token++; if (half) S.miss[n] = (S.miss[n] || 0) + 1; S.run = null; store(); close(); then(); };
+  open(`<div class="hero" data-pet="mocha sad"></div><h2>ギブアップする？</h2><p>ステージ ${n} のとちゅうの盤は消えます。</p><button class="big pop" id="ok">つづける</button><button class="sub" id="again">はじめからやり直す</button><button class="sub" id="top">ギブアップして、まちへ</button>`, off);
+  $('ok').onclick = off; $('again').onclick = quit(() => start(n)); $('top').onclick = quit(home);
+};
 document.addEventListener('pointerdown', wake, true);
 
 // ---- 毎コマ ----
