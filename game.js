@@ -832,7 +832,7 @@ const jobItem = (i) => {
 const jobHelp = (go) => open(`<h2>アルバイトする</h2><div class="how"><p>おむかえ係のお仕事です。お客さんを、同じ色のキャリーバッグに入れて送り出します。</p><ul><li><span>バッグをタップすると、<b>矢印の向き</b>に出ます。前がふさがっていると出られません</span></li><li><span>出たバッグは、上の<b>待つ場所</b>に入り、まわってきた同じ色のお客さんが入ります</span></li><li><span>満員になると風船で飛んでいき、<b>コイン</b>がもらえます</span></li><li><span>待つ場所が全部うまって、だれも入れなくなると止まります。<b>「＋」の枠</b>を解放すると続けられます。輪にいるお客さんの色を見て出そう</span></li><li><span>「？」のバッグは、道があくと色が分かります</span></li><li><span>下の「2倍」「3倍」は、<b>押している間だけ</b>早送り</span></li></ul></div><button class="big pop" id="ok">はじめる</button>`, go);
 const goJob = async (n = S.job.n) => {
   play.tap(); wake(); if (!jobView) { try { const { Job, jobIcon } = await import('./job.js'); jobArt = jobIcon; jobView = new Job($('jview'), jobOn, lite()); } catch (e) { console.error(e); return open('<h2>ひらけませんでした</h2><p>この端末では3D表示が使えないようです。</p><button class="big pop" id="ok">もどる</button>', close), ($('ok').onclick = close); } }
-  G = null; idleTown(); for (const i of ['home', 'room', 'play', 'fx', 'bed', 'town']) $(i).hidden = true; $('job').hidden = false; hush(); song('play'); earned = 0; jobView.start(n); jtip(n === 1 ? '矢印の向きに、バッグを出そう' : '', n === 1 ? 5000 : 0);
+  G = null; idleTown(); for (const i of ['home', 'room', 'play', 'fx', 'bed', 'town']) $(i).hidden = true; $('job').hidden = false; hush(); song('play'); earned = 0; jobView.start(n); { const hint = n > 1 && !S.job.hint; if (hint) { S.job.hint = 1; store(); } jtip(n === 1 ? '矢印の向きに、バッグを出そう' : hint ? '輪をまわっている色のバッグから出そう' : '', n === 1 || hint ? 6000 : 0); }
   if (!S.job.seen) { S.job.seen = 1; store(); jobView.lock = true; const go = () => { jobView.lock = false; close(); }; jobHelp(go); $('ok').onclick = go; }
 };
 const jobOn = {

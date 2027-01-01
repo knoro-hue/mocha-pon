@@ -206,14 +206,16 @@ export const SHAPES = [
 function inShape(shape, x, z) { const [a, b] = spin((x + 0.5) * GRID.cell - LOT.hx, (z + 0.5) * GRID.cell - LOT.hz), u = a / LOT.X, v = b / LOT.Z; return Math.abs(u) <= 1 && Math.abs(v) <= 1 && SHAPES[shape](u, v); }
 
 // ---------- 出庫順（取り除くほど有利になるので貪欲法で完全に判定できる） ----------
-export function exitOrder(vs, rnd) {
-  const alive = vs.map(() => true), order = [];
+// deep=いま道があいたばかりの車を続けて選ぶ割合。高いほど、奥の車を掘り出す順になり、手前に「まだいらない車」が残る
+export function exitOrder(vs, rnd, deep = 0) {
+  const alive = vs.map(() => true), order = []; let was = new Set();
   while (order.length < vs.length) {
     const occ = buildOcc(vs, (v, i) => alive[i]);
     const avail = [];
     vs.forEach((v, i) => { if (alive[i] && scanPath(v, occ, i).clear) avail.push(i); });
     if (!avail.length) return null;
-    const pick = rnd ? [avail[Math.floor(rnd() * avail.length)]] : avail;
+    const fresh = avail.filter((i) => !was.has(i)), from = deep && order.length && fresh.length && rnd() < deep ? fresh : avail; was = new Set(avail);
+    const pick = rnd ? [from[Math.floor(rnd() * from.length)]] : avail;
     for (const i of pick) { alive[i] = false; order.push(i); }
   }
   return order;
@@ -238,7 +240,8 @@ export function buildPassengers(vs, order, window, rnd) {
 export const jobRank = (n) => (n < 6 ? 0 : [1, 1, 1, 2, 0, 1, 1, 2, 1, 3][(n - 1) % 10]);
 export function params(n) {
   const k = jobRank(n), t = Math.min(1, n / 60);
-  return { rank: k, count: n < 6 ? 25 + n : Math.round(31 + t * 13 + k * 2), colors: n < 12 ? 7 : n < 30 ? 8 : 9, slots: n < 8 ? 5 : k === 3 ? (n > 40 ? 2 : 3) : k === 2 ? (n > 40 ? 3 : 4) : n % 3 ? 5 : 4, window: [2, 3, 3, 3][k], pL: n < 3 ? 0.1 : 0.2, pM: 0.36, shape: n < 4 ? n - 1 : n % SHAPES.length, hidden: n < 8 ? 0 : 0.08 + k * 0.06 };
+  // span=同じころに呼ばれる色の数。少ないほど、先に出しすぎた車が場所をふさぐ
+  return { rank: k, count: n < 4 ? 30 + n * 4 : Math.round(45 + t * 9 + k * 2), colors: n < 4 ? 7 : n < 15 ? 8 : 9, span: n < 3 ? 5 : [4, 3, 3, 3][k], turn: 1, deep: n < 3 ? 0 : [0.5, 0.8, 0.9, 0.9][k], slots: n < 3 ? 5 : k === 3 ? (n > 40 ? 2 : 3) : k === 2 ? (n > 40 ? 3 : 4) : 4, window: [2, 3, 3, 3][k], pL: n < 3 ? 0.08 : 0.14, pM: 0.32, shape: n < 4 ? n - 1 : n % SHAPES.length, hidden: n < 8 ? 0 : 0.08 + k * 0.06 };
 }
 
 // ---------- 生成 ----------
@@ -259,9 +262,9 @@ export function place(n, seed) {
     if (!best) continue; vs.push(best); for (const [x, z] of cellsOf(best)) occ[z * GRID.w + x] = vs.length - 1;
   }
   const hue = [...Array(NCOLORS).keys()]; for (let i = hue.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [hue[i], hue[j]] = [hue[j], hue[i]]; }
-  vs.forEach((v, i) => { v.color = hue[i < P.colors ? i : Math.floor(rnd() * P.colors)]; });
+  // 出る順に、呼ばれる色が少しずつ入れかわっていく。だから、まだ呼ばれていない色の車を出すと、待機場所がつまる
+  const order = exitOrder(vs, rnd, P.deep); order.forEach((id, i) => { const lo = Math.floor((i / order.length) * P.colors * P.turn); vs[id].color = hue[(lo + Math.floor(rnd() * P.span)) % P.colors]; });
   vs.forEach((v, i) => { if (rnd() < P.hidden && !scanPath(v, occ, i).clear) v.hidden = true; }); // ？の車は、道があくまで色が分からない
-  const order = exitOrder(vs, rnd);
   return { id: n, rank: P.rank, slots: P.slots, vehicles: vs, passengers: buildPassengers(vs, order, P.window, rnd), solution: order };
 }
 
