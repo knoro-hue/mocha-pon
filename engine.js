@@ -99,9 +99,9 @@ export class Game {
     if (p && isSp(p)) { if (!q.fired.has(p)) { q.fired.add(p); q.list.push({ p, x, y, t: t + 90 * q.quick }); } return; }
     if (this.mat[y][x] && !q.mats.has(y * 16 + x)) { q.mats.add(y * 16 + x); this.unmat(ev, x, y, t); }
     if (!p || p.k === 'fish' || p.k === 'key' || p.k === 'chest') return;
-    if (p.k === 'big') return this.dent(ev, p, 1, t);
+    if (p.k === 'big') return this.dent(ev, p, 3, t); // 必殺は1マスにつき3へらす（4マスに当たれば一発）
     if (p.k === 'ice') { if (!q.boxes.has(p)) { q.boxes.add(p); this.melt(ev, x, y, t); } return; }
-    if (p.k === 'box') { if (!q.boxes.has(p)) { q.boxes.add(p); this.box(ev, x, y, t); } return; }
+    if (p.k === 'box') { p.hp = 1; return this.box(ev, x, y, t); } // 段ボールは、リボンつきでも必殺なら一発
     this.grid[y][x] = null;
     ev.push({ t, e: 'pop', x, y, p });
     if (p.k === 'cat') { this.popped++; this.got(ev, t, x, y, 'c' + p.c, p); } else this.lose(ev, t, x, y, p);

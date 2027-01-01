@@ -24,7 +24,7 @@ struct G {
   void melt(int i) { if (--g[i].hp == 0) { P p; p.k = CAT; p.c = g[i].c; g[i] = p; got(GI); } }
   void boxh(int i) { if (--g[i].hp == 0) { g[i] = P(); got(GB); } }
   void lose(int i) { switch (g[i].k) { case CAT: got(g[i].c); break; case BALLOON: got(GO); break; case MOUSE: got(GN); break; case WEB: got(GW); cut = true; break; case CBOX: got(GC); break; } g[i] = P(); }
-  void hit(int i, Q &q) { if (!ok(i)) return; P p = g[i]; if (sp(p)) { q.l.push_back({i, p}); g[i] = P(); return; } if (mat[i] && !q.m[i]) { q.m[i] = 1; unmat(i); } switch (p.k) { case NO: case FISH: case KEY: case CHEST: return; case BIG: dent(p.o, 1); return; case ICE: if (!q.b[i]) { q.b[i] = 1; melt(i); } return; case BOX: if (!q.b[i]) { q.b[i] = 1; boxh(i); } return; } lose(i); }
+  void hit(int i, Q &q) { if (!ok(i)) return; P p = g[i]; if (sp(p)) { q.l.push_back({i, p}); g[i] = P(); return; } if (mat[i] && !q.m[i]) { q.m[i] = 1; unmat(i); } switch (p.k) { case NO: case FISH: case KEY: case CHEST: return; case BIG: dent(p.o, 3); return; case ICE: if (!q.b[i]) { q.b[i] = 1; melt(i); } return; case BOX: if (!q.b[i]) { q.b[i] = 1; (g[i].hp = 1, boxh(i)); } return; } lose(i); }
   void row(int y, Q &q) { if (y >= 0 && y < H) for (int x = 0; x < W; x++) hit(id(x, y), q); }
   void col(int x, Q &q) { if (x >= 0 && x < W) for (int y = 0; y < H; y++) hit(id(x, y), q); }
   void boom(int i, int R, Q &q) { int x = i % 16, y = i / 16; for (int b = max(0, y - R); b <= min(H - 1, y + R); b++) for (int a = max(0, x - R); a <= min(W - 1, x + R); a++) hit(id(a, b), q); }
