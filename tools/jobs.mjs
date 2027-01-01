@@ -1,7 +1,7 @@
 // アルバイトの面を選ぶ。node tools/jobs.mjs [300]。必ずクリアでき、でたらめに出すとほとんど失敗し、輪の色を見て出せば解ける面だけ残す
 import fs from 'node:fs';
 import { place, verify, jobRank, params } from '../jam.js';
-const TO = +(process.argv[2] ?? 300), LUCK = [0.35, 0.2, 0.1, 0.05], LOOK = [1, 0.9, 0.8, 0.6], out = [], log = []; // でたらめの勝率の上限、色を見た時の勝率の下限
+const TO = +(process.argv[2] ?? 300), LUCK = [0.25, 0.1, 0.05, 0], LOOK = [1, 0.9, 0.8, 0.6], out = [], log = []; // でたらめの勝率の上限、色を見た時の勝率の下限
 for (let n = 1; n <= TO; n++) {
   const k = jobRank(n), P = params(n), T = 12; let best = null;
   for (let s = 0; s < 300 && !(best && s > 60); s++) {

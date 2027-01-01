@@ -241,7 +241,7 @@ export const jobRank = (n) => (n < 6 ? 0 : [1, 1, 1, 2, 0, 1, 1, 2, 1, 3][(n - 1
 export function params(n) {
   const k = jobRank(n), t = Math.min(1, n / 60);
   // span=同じころに呼ばれる色の数。少ないほど、先に出しすぎた車が場所をふさぐ
-  return { rank: k, count: n < 4 ? 30 + n * 4 : Math.round(45 + t * 9 + k * 2), colors: n < 4 ? 7 : n < 15 ? 8 : 9, span: n < 3 ? 5 : [4, 3, 3, 3][k], turn: 1, deep: n < 3 ? 0 : [0.5, 0.8, 0.9, 0.9][k], slots: n < 3 ? 5 : k === 3 ? (n > 40 ? 2 : 3) : k === 2 ? (n > 40 ? 3 : 4) : 4, window: [2, 3, 3, 3][k], pL: n < 3 ? 0.08 : 0.14, pM: 0.32, shape: n < 4 ? n - 1 : n % SHAPES.length, hidden: n < 8 ? 0 : 0.08 + k * 0.06 };
+  return { rank: k, count: n < 4 ? 30 + n * 4 : Math.round(45 + t * 9 + k * 2), colors: n < 4 ? 7 : n < 15 ? 8 : 9, span: n < 3 ? 5 : [3, 2, 2, 2][k], turn: 1, deep: n < 3 ? 0 : [0.7, 0.95, 1, 1][k], slots: 5, window: [3, 3, 4, 4][k], pL: n < 3 ? 0.08 : 0.14, pM: 0.32, shape: n < 4 ? n - 1 : n % SHAPES.length, hidden: n < 8 ? 0 : 0.08 + k * 0.06 };
 }
 
 // ---------- 生成 ----------
