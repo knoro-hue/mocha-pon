@@ -35,8 +35,11 @@ export const GOODS = {
 };
 // 前の1部屋の時の置き場所を、広いリビング（手前）の中へうつす
 const move = (k, [x, y]) => (GOODS[k]?.wall ? [0.5 + (x - 0.5) * 0.883, y] : [0.5 + ((x - 0.5) * 6.5 * 1.22) / 10.1, ((-2.15 + y * 4.3) * 1.05 + 2.75 + 5.05) / 10.1]).map((v) => +v.toFixed(3));
-export const widen = (r) => { if (r.ldk) return false; r.ldk = 1; r.items = Object.fromEntries(Object.entries(r.items).map(([k, v]) => [k, move(k, v)])); r.owner = move('owner', r.owner); return true; };
-for (const k in GOODS) GOODS[k].at = move(k, GOODS[k].at);
+// 11×11 の間取りから、14×15（ろうかと玄関つき）の同じ部屋へうつす。ソファと重なる時は左へ
+const move2 = (k, [u, v]) => { if (GOODS[k]?.wall) return [u, v]; let x = (u - 0.5) * 10.1, z = -5.05 + v * 10.1; if (z < -0.9) { x += x < -0.7 ? -1.3 : 1.3; z -= 2; } else { x = -6.2 + (x + 5.05) * 0.85; z = -0.8 + (z + 0.9) * 1.27; if (x > 0.9 && z > 1.4 && z < 6.4) x = 0.9; } return [x / 13.1 + 0.5, (z + 7.05) / 14.1].map((n) => +n.toFixed(3)); };
+const each = (r, f) => { r.items = Object.fromEntries(Object.entries(r.items).map(([k, v]) => [k, f(k, v)])); r.owner = f('owner', r.owner); };
+export const widen = (r) => { if (r.ldk === 2) return false; if (!r.ldk) each(r, move); each(r, move2); r.ldk = 2; return true; };
+for (const k in GOODS) GOODS[k].at = move2(k, move(k, GOODS[k].at));
 export const thumb = (kind, id) => { // 一覧に出す小さな絵
   const c = document.createElement('canvas'); c.width = c.height = 150; const g = c.getContext('2d'); g.lineCap = g.lineJoin = 'round';
   if (kind === 'wall') { const w = WALL[id]; g.scale(75, 75); g.save(); g.beginPath(); g.roundRect(0.15, 0.15, 1.7, 1.7, 0.3); g.clip(); paint(g, w, 2, 2, 0.6); g.restore(); R(g, null, 0.15, 0.15, 1.7, 1.7, 0.3, INK, 0.06); }
