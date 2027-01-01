@@ -579,7 +579,7 @@ let den = null, denWait = null;
 const denUp = () => (denWait ??= (async () => {
   try { if (no3d) throw 0; const { Den } = await import('./room3.js'); den = new Den($('denview')); }
   catch (e) { if (e) console.warn(e); const a = $('denview'), b = a.cloneNode(); a.replaceWith(b); den = new Room(b); }
-  den.onMove = () => { store(); }; den.onCat = () => { play.pop(4); }; den.onPlay = (k) => { play.tap(); if (pick) return; const s = k === 'owner' ? 'かいぬしに、なでてもらいに行くよ' : { sofa: 'ソファで、ひとやすみ', hbed: 'かいぬしのベッドで、おひるね', meal: 'ごはんを食べに行くよ' }[k] || `${GOODS[k].name}で遊ぶみたい！`; if (pane) $('info').textContent = s; else toast(s); };
+  den.onMove = () => { store(); }; den.onSfx = (k) => { if (!$('room').hidden && inRoom()) play[k](3); }; den.onCat = () => { play.pop(4); }; den.onPlay = (k) => { play.tap(); if (pick) return; const s = k === 'owner' ? 'かいぬしに、なでてもらいに行くよ' : { sofa: 'ソファで、ひとやすみ', hbed: 'かいぬしのベッドで、おひるね', meal: 'ごはんを食べに行くよ', bath: 'おふろに入るにゃ〜', shower: 'シャワーをあびるよ' }[k] || `${GOODS[k].name}で遊ぶみたい！`; if (pane) $('info').textContent = s; else toast(s); };
 })());
 // ---- 家具の宅配 ---- 注文 → 玄関に届く → 受け取る → 場所を決める → トンカン組み立て
 const SHIP = 20, HITS = 8, WIDE = 0.68, GATE = { x: 5.3, y: 1.0, z: 5.4 }; // 届くまでの秒数、たたく回数、ふだんの引き具合
