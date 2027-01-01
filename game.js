@@ -832,11 +832,11 @@ const jobItem = (i) => {
 const jobHelp = (go) => open(`<h2>アルバイトする</h2><div class="how"><p>おむかえ係のお仕事です。お客さんを、同じ色のキャリーバッグに入れて送り出します。</p><ul><li><span>バッグをタップすると、<b>矢印の向き</b>に出ます。前がふさがっていると出られません</span></li><li><span>出たバッグは、上の<b>待つ場所</b>に入り、まわってきた同じ色のお客さんが入ります</span></li><li><span>満員になると風船で飛んでいき、<b>コイン</b>がもらえます</span></li><li><span>待つ場所が全部うまって、だれも入れなくなると止まります。<b>「＋」の枠</b>を解放すると続けられます。輪にいるお客さんの色を見て出そう</span></li><li><span>「？」のバッグは、道があくと色が分かります</span></li><li><span>下の「2倍」「3倍」は、<b>押している間だけ</b>早送り</span></li></ul></div><button class="big pop" id="ok">はじめる</button>`, go);
 const goJob = async (n = S.job.n) => {
   play.tap(); wake(); if (!jobView) { try { const { Job, jobIcon } = await import('./job.js'); jobArt = jobIcon; jobView = new Job($('jview'), jobOn, lite()); } catch (e) { console.error(e); return open('<h2>ひらけませんでした</h2><p>この端末では3D表示が使えないようです。</p><button class="big pop" id="ok">もどる</button>', close), ($('ok').onclick = close); } }
-  G = null; idleTown(); for (const i of ['home', 'room', 'play', 'fx', 'bed', 'town']) $(i).hidden = true; $('job').hidden = false; hush(); song('play'); earned = 0; jobView.start(n); { const hint = n > 1 && !S.job.hint; if (hint) { S.job.hint = 1; store(); } jtip(n === 1 ? '矢印の向きに、バッグを出そう' : hint ? '輪をまわっている色のバッグから出そう' : '', n === 1 || hint ? 6000 : 0); }
+  G = null; idleTown(); for (const i of ['home', 'room', 'play', 'fx', 'bed', 'town']) $(i).hidden = true; $('job').hidden = false; hush(); song('play'); earned = 0; setFast(1); jobView.start(n); { const hint = n > 1 && !S.job.hint; if (hint) { S.job.hint = 1; store(); } jtip(n === 1 ? '矢印の向きに、バッグを出そう' : hint ? '輪をまわっている色のバッグから出そう' : '', n === 1 || hint ? 6000 : 0); }
   if (!S.job.seen) { S.job.seen = 1; store(); jobView.lock = true; const go = () => { jobView.lock = false; close(); }; jobHelp(go); $('ok').onclick = go; }
 };
 const jobOn = {
-  hud: () => jobHud(), tip: (t) => { jtip(t); jobHud(); }, used: (i) => { S.job.items[i]--; store(); jobHud(); }, more: () => { // ＋の枠。アイテムがあれば使い、なければコインでその場で解放
+  laid: (y) => $('job').style.setProperty('--fy', `${Math.round(y)}px`), hud: () => jobHud(), tip: (t) => { jtip(t); jobHud(); }, used: (i) => { S.job.items[i]--; store(); jobHud(); }, more: () => { // ＋の枠。アイテムがあれば使い、なければコインでその場で解放
     if (S.job.items.slot) return jobItem('slot'); const c = JITEM.slot[2]; if (S.coins < c) return jtip(`枠の解放はコイン${c}枚（いま${S.coins}枚）`); play.tap(); jobView.lock = true; const off = () => { jobView.lock = false; close(); };
     open(`<h2>待つ場所をふやす</h2><p>コイン${c}枚で、枠を1つ解放します。</p><button class="big pop" id="ok">解放する<small>コイン${c}枚</small></button><button class="sub" id="top">やめる</button><p>もってるコイン ${money()}枚</p>`, off); $('ok').onclick = () => { off(); if (jobView.use('slot')) { S.coins -= c; store(); } jobHud(); }; $('top').onclick = off;
   },
@@ -853,7 +853,9 @@ const jobOn = {
   },
 };
 // 押している間だけ早送り
-for (const [id, k] of [['jf2', 2], ['jf3', 3]]) { const b = $(id), off = () => { b.classList.remove('on'); if (jobView?.fast === k) jobView.fast = 1; }; b.oncontextmenu = (e) => e.preventDefault(); b.addEventListener('pointerdown', (e) => { e.preventDefault(); if (!jobView) return; try { b.setPointerCapture(e.pointerId); } catch { /* 済み */ } jobView.fast = k; b.classList.add('on'); }); for (const e of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(e, off); addEventListener('blur', off); b.onkeydown = (e) => { if ((e.key === ' ' || e.key === 'Enter') && jobView) { e.preventDefault(); jobView.fast = k; b.classList.add('on'); } }; b.onkeyup = b.onblur = off; }
+// 早送り。1回押すと入ったまま、もう一度押すと元の速さ
+const setFast = (k) => { if (jobView) jobView.fast = k; for (const [id, n] of [['jf2', 2], ['jf3', 3]]) { $(id).classList.toggle('on', n === k); $(id).setAttribute('aria-pressed', n === k); } };
+for (const [id, k] of [['jf2', 2], ['jf3', 3]]) { const b = $(id); b.oncontextmenu = (e) => e.preventDefault(); b.onclick = () => { if (!jobView) return; play.tap(); setFast(jobView.fast === k ? 1 : k); }; }
 $('tojob').onclick = $('hjob').onclick = () => goJob(); $('jback').onclick = () => { play.tap(); home(); }; $('jhelp').onclick = () => { play.tap(); jobView.lock = true; const go = () => { jobView.lock = false; close(); }; jobHelp(go); $('ok').textContent = 'とじる'; $('ok').onclick = go; };
 $('gotown').onclick = () => { play.tap(); goTown(); }; $('build').onclick = () => nextCard(); $('tback').onclick = () => menu(); $('rot').onclick = () => { play.tap(); if (town) town.turn++; }; $('toden').onclick = () => { idleTown(); goDen(1); }; $('topz').onclick = () => { idleTown(); store(); const n = next(); if (S.run) start(S.run.n, S.run); else brief(n); };
 // 曲えらび。押すとその場で鳴り、そのまま決まる

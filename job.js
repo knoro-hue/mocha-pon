@@ -198,6 +198,7 @@ export class Job {
     // 下はボタンの上に駐車場の手前のはし、横は駐車場の幅。はみ出す分は行列の奥が見える
     const t = Math.tan((c.fov * Math.PI) / 360), low = LOT.Z + 0.35, high = -16.7, pad = (b.height < 600 ? 70 : 98) / b.height; let d = 5.75 / (t * c.aspect), z = 0; const set = () => { c.position.set(0, Math.sin(this.pitch) * d, z + Math.cos(this.pitch) * d); c.lookAt(0, 0, z); c.updateProjectionMatrix(); c.updateMatrixWorld(); }, Y = (w) => (1 - new T.Vector3(0, 0, w).project(c).y) / 2;
     for (let k = 0; k < 6; k++) { for (let i = 0; i < 12; i++) { set(); z += (Y(low) - (1 - pad)) * d * 0.42; } set(); if (Y(high) < (b.height < 600 ? 40 : 62) / b.height) d *= 1.05; else break; }
+    this.on.laid?.(this.screen(4, 0, ROAD + 0.1)[1] - b.top - (b.height < 600 ? 30 : 35)); // 倍速ボタンは、待つ場所のすぐ下の木の道に置く
     this.far = -12; while (this.far > -29 && Y(this.far) > -0.02) this.far -= 0.5; // これより奥の猫は見えないので描かない
   }
   level(n) { this.lite = n; this.fit(); }
