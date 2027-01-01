@@ -138,7 +138,8 @@ export class Den extends Stage {
   clear(a) { let x = (a[0] - 0.5) * (W - 0.9), z = -D / 2 + 0.45 + a[1] * (D - 0.9); for (const [v, p, s, t] of WALLS) { if (v && z > s - 0.3 && z < t + 0.3 && Math.abs(x - p) < 0.75) x = p + (x < p ? -0.75 : 0.75); if (!v && x > s - 0.3 && x < t + 0.3 && Math.abs(z - p) < 0.75) z = p + (z < p ? -0.75 : 0.75); } if (z < -D / 2 + 1.5 && x > PX) z = -D / 2 + 1.5; a[0] = +(x / (W - 0.9) + 0.5).toFixed(3); a[1] = +((z + D / 2 - 0.45) / (D - 0.9)).toFixed(3); }
   place(k) { const G = this.items.get(k), [x, y, z] = this.spotOf(k), key = `${x},${y},${z}`; if (G.userData.key === key) return; G.userData.key = key; G.position.set(x, y, z); if (k === 'ball') Object.assign(this.b, { x, z, y: 0, vx: 0, vz: 0, vy: 0 }); }
   // ---- かいぬしの一日 ---- すわる → おふろ → パジャマ → ねる → 起きて着替え → すわる
-  ask(k) { this.ow.ask = k; }
+  ask(k) { if (this.ow) this.ow.ask = k; }
+  get ownerNow() { return this.ow?.ask || this.ow?.now || ''; } // 頼まれたこと・いましていること
   get ownerDoing() { const w = this.ow; return !w ? '' : w.mode === 'sit' ? 'sit' : w.mode === 'lie' ? 'sleep' : w.tub ? 'bath' : 'move'; }
   living(dt, t) {
     const M = this.man, w = (this.ow ??= Object.assign(Object.create(Den.prototype), { c: { x: 0, y: 0, z: 0, a: 0 }, p: {}, items: this.items, at: 'owner', mode: 'sit', look: 0, k: 0 })), c = w.c, g = this.items.get('owner').position; this.hi -= dt;
@@ -156,20 +157,24 @@ export class Den extends Stage {
   *dress(k) { const c = this.ow.c; for (let i = 0; i < 16; i++) this.spark('smoke', c.x + rand(-0.7, 0.7), rand(0.3, 2.4), c.z + rand(0.2, 0.7), [rand(-0.3, 0.3), rand(0.1, 0.6), 0], rand(0.5, 0.9), 5); this.onSfx?.('pop'); yield* this.ow.stay(0.12); this.man.wear(k); yield* this.ow.stay(0.5); }
   *days(night) {
     const w = this.ow, c = w.c, rest = function* (s) { for (let t = 0; t < s && !w.ask; ) t += yield; const k = w.ask; w.ask = null; return k; }; let k = null; if (night) { this.man.wear('pj'); Object.assign(c, { x: -6.1, z: -5.3 }); w.mode = 'lie'; w.l = w.k = 1; k = 'in'; }
+    const closet = function* (d) { yield* w.go(-2.85, -5.65, 0.1, 1.1); yield* w.face(c.x, c.z - 2); }, daily = function* (d) { w.look = (w.look + 1) % LOOKS.length; yield* d.dress(LOOKS[w.look]); w.pj = 0; yield* w.face(c.x, c.z + 3); w.mood = 'wave'; yield* w.stay(1); w.mood = null; };
     for (;;) {
-      if (!k) { w.mode = 'sit'; w.mood = null; k = (yield* rest(rand(60, 100))) || 'bath'; }
+      w.now = k === 'in' ? 'sleep' : k || '';
+      if (!k) { w.mode = 'sit'; w.mood = null; k = (yield* rest(rand(60, 100))) || 'bath'; w.now = k; yield; w.mode = 'up'; yield* w.stay(0.5); if (k === 'wake') k = null; }
       if (k === 'bath') {
-        w.mode = 'up'; yield* w.stay(0.5); yield* w.go(4.45, 2.45, 0.1, 1.1); w.wait = 1; for (let n = 0; this.wet || zone(this.c.x, this.c.z) === 'U'; ) { n -= yield; if (!this.wet && n <= 0) { n = 8; this.restart('stroll'); } } w.wait = 0; w.tub = 1; yield* w.stay(0.5); yield* w.go(4.45, 1.0, 0.1); w.hide = 1; this.onSfx?.('shower'); yield* w.stay(4); this.onSfx?.('splash'); yield* w.stay(5); this.onSfx?.('splash'); yield* w.stay(1); this.man.wear('pj'); w.pj = 1; w.hide = 0; yield* w.go(4.45, 2.5, 0.1); w.tub = 0; yield* w.face(c.x, c.z + 3); w.mood = 'stretch'; yield* w.stay(1.3); w.mood = null; k = 'sleep';
+        yield* w.go(4.45, 2.45, 0.1, 1.1); w.wait = 1; for (let n = 0; this.wet || zone(this.c.x, this.c.z) === 'U'; ) { n -= yield; if (!this.wet && n <= 0) { n = 8; this.restart('stroll'); } } w.wait = 0; w.tub = 1; yield* w.stay(0.5); yield* w.go(4.45, 1.0, 0.1); w.hide = 1; this.onSfx?.('shower'); yield* w.stay(4); this.onSfx?.('splash'); yield* w.stay(5); this.onSfx?.('splash'); yield* w.stay(1); this.man.wear('pj'); w.pj = 1; w.hide = 0; yield* w.go(4.45, 2.5, 0.1); w.tub = 0; yield* w.face(c.x, c.z + 3); w.mood = 'stretch'; yield* w.stay(1.3); w.mood = null;
+        k = w.ask && w.ask !== 'wake' ? w.ask : 'sleep'; w.ask = null; continue;
       }
-      if (k === 'sleep') { w.mode = 'up'; if (!w.pj) { yield* w.go(-2.85, -5.65, 0.1, 1.1); yield* w.face(c.x, c.z - 2); yield* this.dress('pj'); w.pj = 1; } yield* w.go(-4.05, -5.0, 0.1, 1.1); if (this.at === 'hbed') this.restart('stroll'); yield* w.face(-6, -5); yield* w.stay(0.3); const x = c.x, z = c.z; yield* w.stay(0.5, (p, t, u) => { u = Math.min(1, u); c.x = x + (-6.1 - x) * u; c.z = z + (-5.3 - z) * u; w.mode = 'lie'; }); k = 'in'; }
-      if (k === 'in') { w.pj = 1; const h = hour(); yield* rest(h > 21 || h < 6 ? 240 : 45); w.mode = 'up'; const x = c.x; c.a = PI / 2; yield* w.stay(0.5, (p, t, u) => { c.x = x + (-4.05 - x) * Math.min(1, u); c.z = -5.2; }); yield* w.face(c.x + 0.6, c.z + 3); w.mood = 'stretch'; yield* w.stay(1.8); w.mood = null; yield* w.go(-2.85, -5.65, 0.1); yield* w.face(c.x, c.z - 2); w.look = (w.look + 1) % LOOKS.length; yield* this.dress(LOOKS[w.look]); w.pj = 0; yield* w.face(c.x, c.z + 3); w.mood = 'wave'; yield* w.stay(1); w.mood = null; }
-      const g = this.items.get('owner').position; yield* w.go(g.x, g.z, 0.1, 1.1); yield* w.face(c.x, c.z + 3); k = null;
+      if (k === 'dress') { yield* closet(this); yield* daily(this); k = w.ask; w.ask = null; if (k) continue; }
+      if (k === 'sleep') { if (!w.pj) { yield* closet(this); yield* this.dress('pj'); w.pj = 1; } yield* w.go(-4.05, -5.0, 0.1, 1.1); if (this.at === 'hbed') this.restart('stroll'); yield* w.face(-6, -5); yield* w.stay(0.3); const x = c.x, z = c.z; yield* w.stay(0.5, (p, t, u) => { u = Math.min(1, u); c.x = x + (-6.1 - x) * u; c.z = z + (-5.3 - z) * u; w.mode = 'lie'; }); k = 'in'; }
+      if (k === 'in') { w.pj = 1; const h = hour(); if (w.ask === 'sleep') w.ask = null; const next = yield* rest(h > 21 || h < 6 ? 240 : 45); w.now = next === 'bath' ? 'bath' : 'dress'; w.mode = 'up'; const x = c.x; c.a = PI / 2; yield* w.stay(0.5, (p, t, u) => { c.x = x + (-4.05 - x) * Math.min(1, u); c.z = -5.2; }); yield* w.face(c.x + 0.6, c.z + 3); w.mood = 'stretch'; yield* w.stay(1.8); w.mood = null; if (next === 'bath') { k = 'bath'; continue; } yield* closet(this); yield* daily(this); k = w.ask && w.ask !== 'wake' ? w.ask : null; w.ask = null; if (k) continue; }
+      w.now = ''; const g = this.items.get('owner').position; yield* w.go(g.x, g.z, 0.1, 1.1); yield* w.face(c.x, c.z + 3); k = null;
     }
   }
-  // ---- おふろ ---- バスタオルを巻いた、立ち姿のもちゃに着替える
+  // ---- おふろ ---- 頭にタオルをのせた、立ち姿のもちゃにかわる
   towel(on) {
     const c = this.c; if (!!this.wet === on) return; for (let i = 0; i < 9; i++) this.spark('smoke', c.x + rand(-0.5, 0.5), c.y + rand(0.2, 1.3), c.z + rand(0, 0.4), [rand(-0.3, 0.3), rand(0.2, 0.7), 0], rand(0.4, 0.7), 3.4);
-    if (on && !this.bather) { const m = (this.bather = pet3('mocha', {}, false, true)), w = '#fffdfa', k = '#ffb1be', q = (o) => { m.G.add(o); return o; }; q(tube(w, 0, 0.395, 0, 0.3, 0.32, 0.265)); q(ring(w, 0, 0.55, 0, 0.285, 0.1, 0.25)); q(ring(k, 0, 0.285, 0, 0.3, 0.05, 0.265)); q(ring(k, 0, 0.33, 0, 0.3, 0.05, 0.265)); q(ball(w, 0.12, 0.54, 0.235, 0.06, 0.05, 0.04)); const h = new T.Group(); h.add(new Kit().box('plain', 0, 0, 0, 0.36, 0.075, 0.24, w).box('plain', 0, 0.075, 0, 0.35, 0.03, 0.06, k).build()); h.position.set(0, 0.33, 0); h.rotation.x = -0.1; m.H.add(h); m.root.traverse((o) => { if (o.isMesh) o.castShadow = true; }); m.root.scale.setScalar(Z); this.scene.add(m.root); }
+    if (on && !this.bather) { const m = (this.bather = pet3('mocha', {}, false, true)), w = '#fffdfa', k = '#ffb1be'; const h = new T.Group(); h.add(new Kit().box('plain', 0, 0, 0, 0.36, 0.075, 0.24, w).box('plain', 0, 0.075, 0, 0.35, 0.03, 0.06, k).build()); h.position.set(0, 0.33, 0); h.rotation.x = -0.1; m.H.add(h); m.root.traverse((o) => { if (o.isMesh) o.castShadow = true; }); m.root.scale.setScalar(Z); this.scene.add(m.root); }
     this.wet = on; c.m.root.visible = !on; if (this.bather) this.bather.root.visible = on;
   }
   bathing(dt, t) {
@@ -292,7 +297,7 @@ const PLAY = {
   *sofa(d, o) { yield* d.go(o.x - 1.5, o.z); yield* d.leap(o.x - 0.15, 0.68, o.z, 0.45); yield* d.stay(0.9, (p) => { d.c.a += 0.07; p.walk = 0.5; }); yield* d.front(rand(6, 9), (p, t) => { p.loaf = 1; p.eye = t % 5 < 3.6 ? 1 : 0; p.hz = 0.1; p.tail = 1.2; }); yield* d.leap(o.x - 1.6, 0, o.z, 0.45); },
   *hbed(d, o) { const two = d.ow?.mode === 'lie'; o = { x: o.x + (two ? 0.55 : 0), z: o.z }; yield* d.go(o.x + (two ? 1.1 : 1.65), o.z); yield* d.leap(o.x, two ? 1.22 : 0.7, o.z + (two ? 0.3 : 0), 0.5); const { c } = d; yield* d.stay(2, (p, t) => { p.paw[Math.floor(t * 3) % 2] = 0.5; p.hx = 0.25; p.eye = 2; }); let z = 0; yield* d.front(rand(7, 10), (p, t) => { p.loaf = 1; p.eye = 1; p.hx = 0.28; p.hz = 0.12; p.tail = 0.8; if (t > z) { z = t + 1.1; d.spark('zed', c.x + 0.45, 1.7, c.z + 0.3, [0.16, 0.42, 0], 1.7, 2.6); } }); yield* d.leap(o.x + 1.7, 0, o.z, 0.5); },
   *meal(d, o) { yield* d.go(o.x - 0.2, o.z + 0.75); yield* d.face(o.x - 0.25, o.z - 0.2); yield* d.stay(rand(3.5, 5), (p, t) => { p.crouch = 0.5; p.hx = 0.62 + Math.sin(t * 11) * 0.08; p.hy = 0; p.eye = 2; p.tail = 6; }); yield* PLAY.wash(d); },
-  // おふろ。バスタオルを巻いて、シャワーをあびてから湯船へ
+  // おふろ。タオルを頭にのせて、シャワーをあびてから湯船へ
   *shower(d, o, more) {
     const { c } = d; yield* d.go(4.45, 0.75, 0.12, 1.3); d.towel(true); d.onSfx?.('pop'); yield* d.front(0.7, (p) => { p.eye = 2; }); yield* d.go(o.x, o.z, 0.06); yield* d.face(o.x + Math.sin(d.yaw), o.z + Math.cos(d.yaw)); d.onSfx?.('shower'); let n = 0;
     yield* d.stay(5, (p, t) => { p.scrub = t > 0.7 && t < 4.2; p.eye = t > 0.5 ? 2 : 1; p.hx = -0.05; if (t > 2.5 && t < 2.53) d.onSfx?.('shower'); while (n < t * 26) { n++; d.spark('drop', c.x + rand(-0.17, 0.17), 2.3, -0.92 + rand(-0.15, 0.2), [rand(-0.15, 0.15), -2.2, rand(0, 0.25)], 0.6, 0.9); if (n % 7 === 0 && p.scrub) d.spark('smoke', c.x + rand(-0.4, 0.4), rand(1.3, 1.9), c.z + 0.35, [rand(-0.25, 0.25), rand(0.15, 0.5), 0.1], rand(0.6, 1.1), 1.5); } });
